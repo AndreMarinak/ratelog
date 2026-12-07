@@ -34,6 +34,8 @@ class ApiGuideTest {
         createHandler = mock<CreateApiTokenHandler>(),
         revokeHandler = mock<RevokeApiTokenHandler>(),
         apiGuide = guide,
+        loginThrottle = org.ratelog.security.LoginThrottle(),
+        clientIp = org.ratelog.security.ClientIpResolver(),
     )
 
     @AfterEach

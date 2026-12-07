@@ -29,8 +29,11 @@
 
     <form th:action="@{/settings/api/tokens}" method="post" class="flex gap centered api-create-form">
         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-        <input type="text" name="name" required maxlength="100" class="w-100"
+        <input type="text" name="name" required maxlength="100" class="w-100" th:aria-label="#{api.token.name.placeholder}"
                th:placeholder="#{api.token.name.placeholder}" placeholder="Token name, e.g. Claude" />
+        <!--/* Fork (2026-12-07): the account password is needed to create a token (CreateApiTokenHandler). */-->
+        <input type="password" name="password" required maxlength="200" class="w-100" autocomplete="current-password"
+               th:aria-label="#{api.token.password.label}" th:placeholder="#{api.token.password.placeholder}" placeholder="Your password" />
         <button type="submit" class="primary" th:text="#{api.token.create}">Create token</button>
     </form>
 
@@ -61,6 +64,8 @@
 <link rel="stylesheet" href="/api-guide.css">
 <style>
     .api-new-token, .api-create-form, .api-token-row { margin-top: 1rem; }
+    .api-create-form { flex-wrap: wrap; }
+    .api-create-form input { flex: 1 1 12rem; min-width: 0; }
     .api-new-token input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 </style>
     <script src="/confirm.js" defer></script>

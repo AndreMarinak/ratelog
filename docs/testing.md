@@ -69,8 +69,9 @@ revoke every token they create, even when they fail (`finally`).
 
 Every suite must pass on a fresh database, on a database full of leftover data, and on a second run in a row. So:
 
-- **The runner makes its own API token** through `/settings/api` (named `uitest <stamp>`). It is kept in memory only: never
-  printed, never written to a file. It is revoked at the end.
+- **The runner makes its own API token** through `/settings/api` (named `uitest <stamp>`), typing the account password
+  (`--password`, the same one it signs in with) into the form, which asks for it since 2026-12-07. It is kept in memory
+  only: never printed, never written to a file. It is revoked at the end.
 - **Before anything runs, it snapshots** every rating and status of the account (`GET /api/v1/ratings`, `/api/v1/statuses`;
   since 2026-11-24 a status also records `onWatchlist`, so a Watched title on the watchlist is put back as both).
   At the end it puts back every rating / status that differs (whatever a step changed, even a title it picked at random) and

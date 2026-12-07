@@ -2,10 +2,16 @@
 // suite run against any database (fresh or long-lived) and leave it as it found it.
 const { sleep } = require('./browser');
 
-/** Creates a token named `name` through /settings/api in a logged-in page. The value is returned, never printed or written. */
-async function createToken(t, name) {
+/**
+ * Creates a token named `name` through /settings/api in a logged-in page. The value is returned, never printed or written.
+ * The form asks for the account password (2026-12-07); a page without that field (an older deploy) is still handled.
+ */
+async function createToken(t, name, password) {
   await t.go('/settings/api');
   await t.page.type('form.api-create-form input[name=name]', name);
+  if (await t.page.$('form.api-create-form input[name=password]')) {
+    await t.page.type('form.api-create-form input[name=password]', password);
+  }
   await Promise.all([t.page.waitForNavigation({ waitUntil: 'networkidle2' }), t.page.click('form.api-create-form [type=submit]')]);
   const token = await t.page.$eval('#newTokenValue', (el) => el.value);
   if (!/^rl_/.test(token || '')) throw new Error('token page did not show a new token');

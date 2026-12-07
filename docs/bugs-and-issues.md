@@ -115,6 +115,9 @@ Problems found while building and running the fork: what happened, the cause, an
 - **An official list's owner could rename it after it was marked** (review, 2026-12-07): the name every account sees could be
   changed without an admin. Now only admins rename official lists (`UpdateListHandler`; `403 official_name_locked`).
 
+- **Creating an API token didn't ask for the password** (review, 2026-12-07): a signed-in session was enough. The form now
+  asks for the account password, counted by the sign-in throttle (`CreateApiTokenHandler`, `ApiSettingsController`).
+
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
   (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".

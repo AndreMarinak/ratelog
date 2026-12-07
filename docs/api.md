@@ -5,7 +5,8 @@ JSON API for scripts and assistants (e.g. Claude) to manage your lists. Added in
 ## Auth
 
 1. In the web UI, open your profile and click the **key** icon (or go to `/settings/api`).
-2. Create a token. It is shown **once**; copy it.
+2. Create a token: give it a name and enter your account password (asked since 2026-12-07; wrong passwords count like failed
+   sign-ins). It is shown **once**; copy it.
 3. Send it on every request, either way:
    - `Authorization: Bearer rl_...`
    - `X-API-Key: rl_...`

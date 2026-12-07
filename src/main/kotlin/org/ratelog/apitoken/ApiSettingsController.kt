@@ -6,6 +6,8 @@ import org.ratelog.apitoken.create.CreateApiTokenError
 import org.ratelog.apitoken.create.CreateApiTokenHandler
 import org.ratelog.apitoken.revoke.RevokeApiTokenCommand
 import org.ratelog.apitoken.revoke.RevokeApiTokenHandler
+import org.ratelog.security.ClientIpResolver
+import org.ratelog.security.LoginThrottle
 import org.ratelog.user.User
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.MediaType
@@ -36,6 +38,9 @@ class ApiSettingsController(
     private val createHandler: CreateApiTokenHandler,
     private val revokeHandler: RevokeApiTokenHandler,
     private val apiGuide: ApiGuide,
+    /** Fork (2026-12-07): wrong passwords on the create form count like failed sign-ins, and a sign-in lock applies. */
+    private val loginThrottle: LoginThrottle,
+    private val clientIp: ClientIpResolver,
 ) {
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC)
 
@@ -69,15 +74,27 @@ class ApiSettingsController(
     fun create(
         @CurrentUser user: User,
         @RequestParam name: String,
+        @RequestParam(name = "password", required = false) password: String?,
+        request: HttpServletRequest,
         redirectAttributes: RedirectAttributes,
     ): String {
-        createHandler.handle(CreateApiTokenCommand(user.id!!, name)).fold(
+        // Fork (2026-12-07): the account password is asked for, under the sign-in throttle (security/LoginThrottle).
+        val username = user.username.value
+        val ip = clientIp.resolve(request)
+        if (loginThrottle.isLocked(username, ip)) {
+            redirectAttributes.addFlashAttribute("error", "api.token.error.locked")
+            return "redirect:/settings/api"
+        }
+        createHandler.handle(CreateApiTokenCommand(user.id!!, name, password.orEmpty())).fold(
             { error ->
+                if (error == CreateApiTokenError.WrongPassword && !password.isNullOrEmpty()) loginThrottle.recordFailure(username, ip)
                 redirectAttributes.addFlashAttribute(
                     "error",
                     when (error) {
                         CreateApiTokenError.InvalidName -> "api.token.error.name"
                         CreateApiTokenError.TokenLimitExceeded -> "api.token.error.limit"
+                        CreateApiTokenError.WrongPassword ->
+                            if (loginThrottle.isLocked(username, ip)) "api.token.error.locked" else "api.token.error.password"
                     }
                 )
             },

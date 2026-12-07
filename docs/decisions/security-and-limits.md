@@ -33,6 +33,12 @@ The user approved five fixes on 2026-12-07 after a private review of the API tok
 - **An official list's name is locked to admins** (`UpdateListHandler`; details in
   [official-and-saved-lists.md](official-and-saved-lists.md#standing-decisions)): its owner can't rename it after it is
   marked, so the name everyone sees can't be changed behind the admin's back. `403 official_name_locked` in the API.
+- **Creating a token asks for the account password** (`/settings/api` form, `CreateApiTokenHandler`): a signed-in browser
+  alone (an unlocked laptop, a copied remember-me cookie) can no longer make a lasting key. A wrong or missing password
+  makes no token ("Wrong password. No token was created."). Wrong passwords count as failed sign-ins in
+  `security/LoginThrottle` (the same username and address), and while a sign-in lock applies the form answers "Too many
+  wrong passwords. Wait 15 minutes" even for the right one. The password is only compared, never logged or stored. The
+  API itself has no token-creating endpoint, so nothing changed there.
 
 ## Limits pass (2026-12-06)
 
