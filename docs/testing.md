@@ -110,6 +110,14 @@ does not create yet.
 
 ## Status
 
+Poster ladder (2026-12-07, `feat/ladder`, fresh `ratelog_ladder` database, port 8234): full suite desktop / 390 / 375
+**389/390** (home 64, seen 56, tilerate 69 with the 6 new ladder steps, title 27, recs 25, backnav 39, listsuggest 17/18,
+savedlists 18, sharelinks 39, surprise 15). The one failure is an intermittent scroll race in the suggestions grid (passed at
+375 on a re-run, then failed at 430; logged under Open in bugs-and-issues.md). Release gate in Chromium 1440 and WebKit
+iPhone 13, 13 mini (375) and 14 Pro Max (430), 16 checks each: search per rung with labels, Home trending titles seeded at
+run time (rated / seen / watchlist / list), an upcoming title's ☰ top right clear of the badges, no ☰ in Up next, on your own
+list or the watchlist, Discover rows + grid, ☰ in and out in place from the poster; no console / CSP / HTTP errors, no overflow.
+
 Private share links (2026-12-07, `feat/privateshare`, fresh `ratelog_privateshare` database, port 8184): full suite desktop / 390 / 360 **334/337** (home 64, seen 56,
 tilerate 54, title 27, recs 25, backnav 39, savedlists 18, sharelinks 36/39, surprise 15): the 3 failures were the new step's
 deliberate 404s ("turned off" page) caught by the console check; with `allow` for `/s/` 404s, `sharelinks` re-run **39/39**.

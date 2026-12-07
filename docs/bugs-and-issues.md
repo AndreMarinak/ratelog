@@ -4,6 +4,13 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **Suggestions grid: Back can return to the top after a quick tap following a reload** (found 2026-12-07 by the suite, step
+  `listsuggest` "reload keeps the open grid...", intermittent: failed once at 375, then passed at 375 and failed at 430):
+  `list-suggest.js` `restoreScroll()` sets `restoring` for 950 ms and `saveGrid()` ignores everything meanwhile, the
+  link-click and `pagehide` saves too. A title tapped within a second of the grid coming back is opened without its scroll
+  position being recorded, so Back restores the older one (y≈2). Fix idea: let the click / `pagehide` saves through while
+  restoring (only skip the scroll-event saves). Not caused by the poster ladder (it adds no layout to the tiles).
+
 - **Tapping outside a sheet may not close it on an iPhone** (found 2026-12-06 in WebKit, iPhone 13 emulation, building
   Surprise me; not yet seen on a real device): `modal.js` closes a modal on a click on its backdrop, listened on `document`,
   but iOS Safari only turns a tap into a click on an element that listens for clicks itself. In WebKit the backdrop got
