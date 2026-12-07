@@ -410,10 +410,13 @@ class TileRateTemplatesTest {
     }
 
     @Test
-    fun `ladder - an upcoming title on your watchlist gets the saved mark alone in the corner`() {
+    fun `ladder - an upcoming title on your watchlist gets the saved mark top right, after the bookmark`() {
         val html = ladder(ladderTile(onWatchlist = true, date = LocalDate.parse("2026-12-18")))
         assertFalse(html.contains("tile-acts-bottom"))
         assertFalse(tag(html, "tile-act tile-saved").contains("hidden"))
+        // Clear of the Upcoming badge (bottom left, which nearly fills a phone poster): bookmark, ☰, then the list button.
+        assertTrue(html.indexOf("tile-act tile-watchlist") < html.indexOf("tile-act tile-saved"))
+        assertTrue(html.indexOf("tile-act tile-saved") < html.indexOf("tile-act tile-list"))
     }
 
     @Test

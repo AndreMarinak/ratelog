@@ -638,7 +638,7 @@ module.exports = {
       await posterAct('ladder-fc', 'lists');
       await t.waitFor(() => { const m = document.querySelector('[data-tile-sheet] #addToListModal'); return m && m.classList.contains('visible'); });
       assert(await tickLadder(), 'the ladder list is not in the sheet (2)');
-      page.once('dialog', (d) => d.accept());
+      // (the runner's page accepts the sheet's "Remove from ...?" confirm)
       await page.click('#tick-ladder');
       await t.toast();
       await t.waitFor(([k, n]) => document.querySelector(`[data-tile-actions][data-key="${k}"] .tile-saved`)?.dataset.lists === String(n), [key, lists], 10000);

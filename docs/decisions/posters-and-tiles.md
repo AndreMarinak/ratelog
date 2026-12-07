@@ -215,8 +215,9 @@ the watchlist and lists ideas into one ☰ icon.
 
 - **The ☰ rung:** Lucide `list` (three lines with bullets, reads as ☰ at 13-15px) in the accent colour of "In your lists" on
   the same dark chip as the eye and the score, no shadow (a status mark, not a button). Bottom right, overlaying the ★'s slot
-  (absolute inside `.tile-acts-bottom`, so nothing shifts when it comes or goes); upcoming titles, which have no ★ or eye,
-  get it alone in that corner, clear of the Upcoming badge. Title / aria-label say where it is: "On your watchlist",
+  (absolute inside `.tile-acts-bottom`, so nothing shifts when it comes or goes). **Upcoming titles** (no ★ or eye) get it
+  **top right** instead: the "Upcoming · Dec 18" badge nearly fills the bottom of a 98px phone poster and covered a
+  bottom-right ☰ (found by the release gate), so it sits under "⋯" on touch and on the bookmark's spot with a mouse. Title / aria-label say where it is: "On your watchlist",
   "In 2 of your lists", "On your watchlist and in 1 list" (`tile.saved.*`). Lists means **your own** lists (saved lists of
   other people don't count), like the list button's tick.
 - **Order** (`tile/TileLadder.kt`): only what the tile actually shows counts, so ★ (rated, released) beats the eye (seen,

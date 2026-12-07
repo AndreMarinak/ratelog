@@ -53,9 +53,10 @@
         <i th:data-lucide="${a.badgeIcon}" aria-hidden="true"></i>
     </span>
     <!--/* Upcoming: no eye and no ★, so the list button sits under the bookmark (the Upcoming badge is bottom left). */-->
-    <th:block th:if="${a.upcoming}"><a th:replace="~{fragments/tile-actions :: listButton(${a}, ${title}, ${inList})}"></a></th:block>
-    <!--/* Upcoming: nothing else is bottom right, so ☰ goes there on its own (tile-actions.css pushes it down). */-->
+    <!--/* Upcoming: the Upcoming badge fills the bottom of the poster, so ☰ goes top right: under "⋯" on touch, on the
+           bookmark's spot with a mouse (tile-actions.css; the bookmark takes it back on hover). */-->
     <th:block th:if="${a.upcoming}"><span th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></span></th:block>
+    <th:block th:if="${a.upcoming}"><a th:replace="~{fragments/tile-actions :: listButton(${a}, ${title}, ${inList})}"></a></th:block>
 
     <!--/* Bottom right, where your score badge always sat: Add to list, the Seen eye, then ★ ("★ 8.5" once rated).
            Seen and your score stay on the poster as quiet marks; everything else waits for hover (mouse) or the

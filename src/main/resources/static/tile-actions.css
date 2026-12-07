@@ -884,7 +884,8 @@ button.tile-menu-item {
    ☰ (on your watchlist or in any of your own lists) › nothing. The ☰ is a status mark like the eye: the same dark chip,
    no shadow, the accent of "In your lists". It overlays the ★'s slot (absolute, so nothing shifts when it comes or
    goes): with a mouse the ★ is invisible there at rest and takes the spot back on hover, when the bookmark and the
-   list button say the same thing. Upcoming titles have no ★ or eye, so their ☰ sits alone in the corner. */
+   list button say the same thing. Upcoming titles: the Upcoming badge fills the bottom of a narrow poster (it overlapped
+   the ☰ there), so their ☰ goes top right instead: under "⋯" on touch, over the bookmark's spot with a mouse. */
 .tile-saved {
   display: grid;
   place-items: center;
@@ -911,8 +912,12 @@ button.tile-menu-item {
   bottom: 0;
 }
 
-.tile-actions > .tile-saved {
-  margin-top: auto;
+/* Upcoming (a direct child, after the bookmark / badge): pulled up one slot onto the bookmark's spot with a mouse. On
+   touch the bookmark is not shown, so it simply follows "⋯". */
+@media (hover: hover) {
+  .tile-actions > .tile-saved {
+    margin-top: calc(-1 * (var(--tile-act-size) + 5px));
+  }
 }
 
 /* Rated or seen outranks it (tile-actions.js also sets `hidden`; this keeps the order if a script is late), list
