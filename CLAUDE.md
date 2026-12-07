@@ -101,8 +101,10 @@ the testing afterwards ("prioritize the testing and UI for iphone and laptop, pu
 4. **After the push:** the full walkthrough suite `node tools/uitest/run.js --base http://localhost:PORT` (all suites, 1440 / 390 /
    360; it seeds and cleans up its own data, `--suite home,seen` to narrow it) and any other checks (other widths, unchanged pages).
    A failure there is fixed straight away in a follow-up push and logged in `docs/bugs-and-issues.md`.
-5. Write the update note for the user (2026-12-06): a new file `../Movies/updates/YYYY-MM-DD_HHMM_<what>.md` (local time of the
-   push: what changed in plain words, why, where to see it, what was tested) and a line at the top of `../Movies/updates/README.md`.
+5. Write the update note for the user (2026-12-06). There is ONE file, `../Movies/UPDATES_YYYY-MM-DD_HHMM.md`.
+   - Add an entry at its top, condensed and feature by feature: one bullet per feature (bold name, then one line on what it
+     does or where it is), then one "Tested:" line.
+   - Then rename the file to this push's local time.
    That folder is private and outside this repo.
 
 ## Code conventions (follow upstream's style)
