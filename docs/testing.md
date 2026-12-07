@@ -93,6 +93,11 @@ does not create yet.
 
 ## Status
 
+Updated for the surprise branch (2026-12-06, `feat/surprise` on master `47d96a4`): new `surprise` suite (15 steps). Run on a
+fresh `ratelog_surprise` database, port 8154, desktop / 390 / 360: **328/328** (home 64, seen 56, tilerate 54, title 27, recs
+25, backnav 39, savedlists 18, sharelinks 30, surprise 15). Also checked in Chromium 1440 and WebKit iPhone 13: each list tab
+over 10 picks, the Watchlist Movies / TV tabs, Pick again, Open + Back, ✕ / Esc / tap outside, the Share button beside it.
+
 Official list categories + share links (2026-12-06, `feat/officialshare`, fresh `ratelog_officialshare` database, port 8124,
 desktop / 390 / 360): **313/313** (home 64, seen 56, tilerate 54, title 27, recs 25, backnav 39, savedlists 18, sharelinks 30).
 New suite `sharelinks`; `savedlists` reads the Saved row of `/lists/official` (its All tab is rows now) and `home` makes a list
