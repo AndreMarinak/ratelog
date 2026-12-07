@@ -136,6 +136,16 @@ Code: `customlist/official/OfficialCategory.kt` (`OfficialCategory`, `OfficialCa
   order (most recently active), since saved lists are already up top. A **tab** is that category as a grid, saved lists
   first, as the whole page was before. `?category=series` is the tab; `?type=movie|tv` (Discover's "See all") is kept on
   every tab. An unknown or empty category shows All.
+- **All can be one grid: Sections | Grid (2026-12-07).** User: "I do want a see all where it's not just in those categories so I
+  can easily scroll through. The categories make it a little hard sometimes, but I still like that." A small segmented
+  switch at the top right of the All view (only there, also logged out): **Sections** (default, the rows) and **Grid**
+  (`?view=grid`): every official list in one `official-grid` with the same cards as a tab, saved lists first, then the
+  handler's usual order. The Movies / TV `type` filter is kept (`?view=grid&type=tv`). It applies in place and replaces the
+  URL like the tabs (`view-swap.js`, links group `view`), so reload and Back from a list keep it, and one Back leaves the
+  page. A category tab or the Saved tab ignores `view=grid`; the All tab's link goes back to Sections. In
+  `OfficialListsPageView`: `allGrid`, `showRows` (rows only), `isAll` still means "the All tab is open" (the switch).
+  Signed in, the grid's cards open `/list/{id}?from=official&cat=grid` (`OfficialListOrigin.grid`), so the list's
+  "← Official lists" goes back to the grid, not to Sections.
 - **Tabs and "See all" apply in place and replace the URL** (`view-swap.js`, region `#officialView`, links group
   `category`): they change how the same page is shown, so one Back leaves the page ("One Back leaves the page",
   [navigation-and-reloads.md](navigation-and-reloads.md#one-back-leaves-the-page-filters-replace-navigation-pushes-2026-11-23)).

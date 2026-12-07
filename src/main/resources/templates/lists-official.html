@@ -35,7 +35,7 @@
 
     <div th:if="${officialPage.isEmpty}" class="empty-state" th:text="#{lists.official.empty}">No official lists yet.</div>
     <div th:unless="${officialPage.isEmpty}" th:fragment="officialView" id="officialView" class="official-view" data-view data-view-fallback="category"
-         th:attr="data-active-tab=${officialPage.activeKey}">
+         th:attr="data-active-tab=${officialPage.activeKey},data-all-view=${officialPage.allGrid} ? 'grid' : null">
         <nav class="official-tabs" th:aria-label="#{official.category.tabs.aria}" data-view-links="category">
             <a th:each="tab : ${officialPage.tabs}" th:href="${tab.href}" class="official-tab" th:data-tab="${tab.key}"
                th:classappend="${tab.active} ? 'active' : ''" th:aria-current="${tab.active} ? 'page' : null">
@@ -44,8 +44,18 @@
             </a>
         </nav>
 
+        <!--/* All only: Sections | Grid (?view=grid), applied in place like the tabs. */-->
+        <nav th:if="${officialPage.isAll}" class="official-view-switch" th:aria-label="#{official.view.aria}" data-view-links="view">
+            <a th:href="${officialPage.sectionsHref}" class="official-view-opt" data-view-opt="sections"
+               th:classappend="${officialPage.allGrid} ? '' : 'active'" th:aria-current="${officialPage.allGrid} ? null : 'true'"
+               th:text="#{official.view.sections}">Sections</a>
+            <a th:href="${officialPage.gridHref}" class="official-view-opt" data-view-opt="grid"
+               th:classappend="${officialPage.allGrid} ? 'active' : ''" th:aria-current="${officialPage.allGrid} ? 'true' : null"
+               th:text="#{official.view.grid}">Grid</a>
+        </nav>
+
         <!--/* All: the Saved row, then one row per category ("See all" opens its tab in place). */-->
-        <div th:if="${officialPage.isAll}" class="official-rows" data-saved-refresh="#official-saved">
+        <div th:if="${officialPage.showRows}" class="official-rows" data-saved-refresh="#official-saved">
             <th:block th:if="${officialPage.savedRow != null}">
                 <section th:replace="~{fragments/official-lists :: row(${officialPage.savedRow}, 'official-page-row')}"></section>
             </th:block>
@@ -55,7 +65,7 @@
         </div>
 
         <!--/* A tab: its lists as a grid, saved ones first. */-->
-        <div th:unless="${officialPage.isAll}" class="lists-grid official-grid" data-saved-first>
+        <div th:unless="${officialPage.showRows}" class="lists-grid official-grid" data-saved-first>
             <th:block th:each="card : ${officialPage.cards}">
                 <th:block th:replace="~{fragments/saved-lists :: card(${card})}"></th:block>
             </th:block>

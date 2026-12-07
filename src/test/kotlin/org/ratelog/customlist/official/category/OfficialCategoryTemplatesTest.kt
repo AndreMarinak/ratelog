@@ -93,6 +93,50 @@ class OfficialCategoryTemplatesTest {
         assertFalse(html.contains("data-saved-first"), "category rows keep their order; the Saved row holds saved lists")
     }
 
+    private fun names(html: String) = Regex("""class="lists-grid official-grid"(.*)""", RegexOption.DOT_MATCHES_ALL).find(html)!!.groupValues[1]
+
+    @Test
+    fun `All as a grid has every list, saved first, and the switch`() {
+        val view = OfficialListsPageView.of(lists, null, null, gridRequested = true)
+        val html = render("lists-official", "officialView", mapOf("officialPage" to view))
+
+        assertTrue(view.isAll && view.allGrid && !view.showRows)
+        assertEquals(4, view.cards.size)
+        assertTrue(html.contains("""class="lists-grid official-grid" data-saved-first"""))
+        assertFalse(html.contains("official-rows"))
+        val grid = names(html)
+        val order = listOf("AFI 100", "Top 30 Horror Movies", "Star Wars Movies in Order", "Best TV Shows of All Time").map { grid.indexOf(">$it<") }
+        assertTrue(order.all { it >= 0 } && order == order.sorted(), "all four, saved one first: $order")
+        assertTrue(html.contains("""data-view-links="view""""))
+        assertTrue(html.contains("""href="/lists/official?view=grid""""))
+        assertTrue(Regex("""official-view-opt active"[^>]*data-view-opt="grid"|data-view-opt="grid"[^>]*class="official-view-opt active"""").containsMatchIn(html))
+        assertTrue(html.contains("""data-tab="all""""))
+    }
+
+    @Test
+    fun `the switch is on All only, Sections by default, and keeps the type filter`() {
+        val all = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, null, null)))
+        assertTrue(all.contains("official-view-switch") && all.contains("official-rows"))
+        assertTrue(Regex("""class="official-view-opt active"[^>]*data-view-opt="sections"|data-view-opt="sections"[^>]*class="official-view-opt active"""").containsMatchIn(all))
+        val tab = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, OfficialCategory.SERIES, null, gridRequested = true)))
+        assertFalse(tab.contains("official-view-switch"), "a category tab ignores view=grid")
+        val saved = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, null, null, savedRequested = true, gridRequested = true)))
+        assertFalse(saved.contains("official-view-switch"))
+        val tv = OfficialListsPageView.of(lists, null, org.ratelog.MediaType.tvshow, gridRequested = true)
+        assertEquals("/lists/official?view=grid&type=tv", tv.gridHref)
+        assertEquals("/lists/official?type=tv", tv.sectionsHref)
+    }
+
+    @Test
+    fun `logged out the grid is read-only`() {
+        val view = OfficialListsPageView.of(lists, null, null, readOnly = true, gridRequested = true)
+        val html = render("lists-official", "officialView", mapOf("officialPage" to view))
+        assertEquals(4, view.cards.size)
+        assertTrue(view.cards.all { it.seenCount == null && it.saved == null })
+        assertTrue(html.contains("official-view-switch"))
+        assertFalse(html.contains("data-saved-card"))
+    }
+
     @Test
     fun `a tab is a grid with saved lists first`() {
         val html = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, OfficialCategory.SERIES, null)))

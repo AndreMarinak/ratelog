@@ -191,6 +191,7 @@ usage meter `V1155` (`api_usage_daily`). Next free: `V1156`.
   follows it; the Lists tab's row leaves them out with a "Movie series in order · N lists" line to the Series tab. API:
   `officialCategory` on `PATCH` / `POST /api/v1/lists`, `category` on official lists ([docs/api.md](api.md#official-lists)).
   Details in [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#official-list-categories-2026-12-06).
+  Since 2026-12-07 the All tab also has a **Sections | Grid** switch (`?view=grid`): every official list in one grid, saved first (user: "I do want a see all where it's not just in those categories so I can easily scroll through").
 - [x] **40. Share links for official lists** (asked by the user 2026-12-06: "they can see the movies in list but if clicked on
   it would have to be logged in", without using API quota): `/lists/official` and every official, public list's page open
   without login, read-only (the list's name, size and posters with rank, title and year; the site's name and "Log in" instead

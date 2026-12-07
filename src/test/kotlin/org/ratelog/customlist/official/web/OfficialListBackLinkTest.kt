@@ -38,6 +38,7 @@ class OfficialListOriginTest {
         assertEquals("from=official&cat=series&ctype=tv",
             OfficialListOrigin(org.ratelog.customlist.official.OfficialCategory.SERIES, type = org.ratelog.MediaType.tvshow).query)
         assertEquals("from=official&cat=saved", OfficialListOrigin(saved = true).query)
+        assertEquals("from=official&cat=grid", OfficialListOrigin(grid = true).query)
     }
 
     @Test
@@ -50,6 +51,9 @@ class OfficialListOriginTest {
         assertEquals("/lists/official",
             OfficialListBackLinkInterceptor.backLink(request("/list/7", mapOf("from" to "official", "cat" to "<script>")))!!.href,
             "an unknown tab is dropped, never echoed")
+        assertEquals("/lists/official?view=grid&type=movie",
+            OfficialListBackLinkInterceptor.backLink(request("/list/7", mapOf("from" to "official", "cat" to "grid", "ctype" to "movie")))!!.href,
+            "opened from the All grid: back to the grid (user, 2026-12-07)")
     }
 
     @Test

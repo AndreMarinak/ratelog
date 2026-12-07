@@ -31,6 +31,7 @@ class OfficialListsPageController(
         @RequestParam("type", required = false) type: String?,
         @RequestParam("category", required = false) category: String?,
         model: Model,
+        @RequestParam("view", required = false) view: String? = null,
     ): String {
         val mode = OfficialListsType.parse(type)
         val lists = handler.handle(user?.id, containing = mode)
@@ -39,12 +40,13 @@ class OfficialListsPageController(
             OfficialListsPageView.of(
                 lists, OfficialCategory.parse(category), mode, readOnly = user == null,
                 savedRequested = category?.trim()?.lowercase() == OfficialTab.SAVED_KEY,
+                gridRequested = view?.trim()?.lowercase() == "grid",
             ),
         )
         model.addAttribute("signedOut", user == null)
         if (user == null) {
             // "Log in" comes back to this tab.
-            model.addAttribute("officialLoginHref", LoginNext.loginHref(OfficialListsPageView.href(OfficialCategory.parse(category), mode)))
+            model.addAttribute("officialLoginHref", LoginNext.loginHref(OfficialListsPageView.href(OfficialCategory.parse(category), mode, grid = view?.trim()?.lowercase() == "grid")))
         }
         if (ListSharePolicy.OFFICIAL_PAGE_SHAREABLE && shareMeta != null) {
             // The preview always shows every official list (a link is the same for everyone), whatever the tab.

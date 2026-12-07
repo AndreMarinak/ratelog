@@ -21,6 +21,8 @@ data class OfficialListOrigin(
     val category: OfficialCategory? = null,
     /** The Saved tab. */
     val saved: Boolean = false,
+    /** The All tab as one grid (`?view=grid`): `cat=grid`. */
+    val grid: Boolean = false,
     /** Discover's Movies / TV subset (`/lists/official?type=tv`). */
     val type: MediaType? = null,
 ) {
@@ -31,6 +33,7 @@ data class OfficialListOrigin(
             when {
                 saved -> "$CAT=${OfficialTab.SAVED_KEY}"
                 category != null -> "$CAT=${category.key}"
+                grid -> "$CAT=$GRID"
                 else -> null
             },
             type?.let { "$TYPE=${OfficialListsType.param(it)}" },
@@ -38,7 +41,7 @@ data class OfficialListOrigin(
 
     /** The Official lists page and tab this list was opened from. */
     val pageHref: String
-        get() = if (saved) OfficialListsPageView.savedHref(type) else OfficialListsPageView.href(category, type)
+        get() = if (saved) OfficialListsPageView.savedHref(type) else OfficialListsPageView.href(category, type, grid = grid)
 
     val backLink: ListBackLink get() = ListBackLink(pageHref, "list.back.official", null)
 
@@ -47,15 +50,19 @@ data class OfficialListOrigin(
         const val OFFICIAL = "official"
         const val CAT = "cat"
         const val TYPE = "ctype"
+        const val GRID = "grid"
         val PARAMS = listOf(FROM, CAT, TYPE)
 
         /** From the list page's own parameters; null unless `from=official`. Unknown values are dropped, never echoed. */
         fun of(from: String?, cat: String?, type: String?): OfficialListOrigin? {
             if (from?.trim() != OFFICIAL) return null
-            val saved = cat?.trim()?.lowercase() == OfficialTab.SAVED_KEY
+            val key = cat?.trim()?.lowercase()
+            val saved = key == OfficialTab.SAVED_KEY
+            val grid = key == GRID
             return OfficialListOrigin(
-                category = if (saved) null else OfficialCategory.parse(cat),
+                category = if (saved || grid) null else OfficialCategory.parse(cat),
                 saved = saved,
+                grid = grid,
                 type = OfficialListsType.parse(type),
             )
         }
