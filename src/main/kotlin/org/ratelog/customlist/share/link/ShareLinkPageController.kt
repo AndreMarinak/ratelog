@@ -41,7 +41,7 @@ class ShareLinkPageController(
         response.setHeader(ROBOTS_HEADER, ROBOTS)
         val target = find(token)
         if (target != null && user != null && user.id == target.ownerId) return "redirect:/list/${target.listId.value}"
-        if (target != null && page.renderLink(target, signedIn = user != null, model)) return SharedListPage.VIEW
+        if (target != null && page.renderLink(target, signedIn = user != null, model, user?.metadataLang)) return SharedListPage.VIEW
         response.status = HttpServletResponse.SC_NOT_FOUND
         model.addAttribute("signedIn", user != null)
         return GONE_VIEW
@@ -56,7 +56,7 @@ class ShareLinkPageController(
         response.setHeader(ROBOTS_HEADER, ROBOTS)
         val target = find(token) ?: return ResponseEntity.notFound().build()
         val header = lists.header(target.listId) ?: return ResponseEntity.notFound().build()
-        val items = lists.items(target.listId)
+        val items = lists.items(target.listId, header.ownerLang)
         val version = SharedListPage.previewVersion(header.name, items)
         if (PreviewResponses.matches(ifNoneMatch, version)) return PreviewResponses.notModified(version, CACHE)
         val movies = items.count { it.mediaType == "movie" }

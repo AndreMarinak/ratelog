@@ -44,7 +44,7 @@ class SharePreviewController(
         val listId = CustomList.Id(id)
         val header = lists.header(listId)
         if (header == null || !ListSharePolicy.isShareable(header.facts)) return ResponseEntity.notFound().build()
-        val items = lists.items(listId)
+        val items = lists.items(listId, header.ownerLang)
         val version = SharedListPage.previewVersion(header.name, items)
         if (matches(ifNoneMatch, version)) return notModified(version)
         val movies = items.count { it.mediaType == "movie" }

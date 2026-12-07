@@ -20,6 +20,13 @@ class TvDescriptionRepositoryImpl(
     override fun existsAnyByTmdbId(tmdbId: TmdbId): Boolean =
         tvDescriptionDAO.existsAnyByTmdbId(tmdbId.value)
 
+    override fun findTitles(tmdbIds: Collection<TmdbId>, lang: Lang): Map<TmdbId, Title> {
+        val ids = tmdbIds.map { it.value }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        return ids.chunked(org.ratelog.movie.MovieDescriptionRepositoryImpl.MAX_IDS).flatMap { tvDescriptionDAO.findTitles(it, lang.name) }
+            .associate { TmdbId(it.tmdbId) to Title(it.name) }
+    }
+
     override fun saveAll(descriptions: List<TvDescription>) {
         val entities = descriptions.map { it.toEntity() }
         tvDescriptionDAO.saveAll(entities)

@@ -84,6 +84,20 @@ class ShareLinksTest {
     // --- The logged-out list page ---
 
     @Test
+    fun `shared views name titles in the owner's language for visitors and in the viewer's when signed in`() {
+        // Fork (2026-12-07): list pages and share views showed original titles; stored translations only, no TMDB call.
+        lists.put(8, "World cinema", items = listOf(movie(129, "Le Voyage de Chihiro")), ownerLang = org.ratelog.Lang.fr)
+        val target = org.ratelog.customlist.share.link.ShareLinkTarget(CustomList.Id(8), "tok", User.Id(1), "andre")
+
+        page.render(CustomList.Id(8), ExtendedModelMap())
+        assertEquals(org.ratelog.Lang.fr, lists.lastLang, "official page, signed out: the owner's language")
+        page.renderLink(target, signedIn = false, ExtendedModelMap())
+        assertEquals(org.ratelog.Lang.fr, lists.lastLang, "secret link, signed out: the owner's language")
+        page.renderLink(target, signedIn = true, ExtendedModelMap(), viewerLang = org.ratelog.Lang.de)
+        assertEquals(org.ratelog.Lang.de, lists.lastLang, "secret link, signed in: the viewer's language")
+    }
+
+    @Test
     fun `a shareable list renders read-only from stored data, ranked, with every title going to the login page`() {
         lists.put(7, "Star Wars Movies in Order", items = listOf(movie(11, "Star Wars", 1977), movie(1891, "The Empire Strikes Back", 1980, poster = null)))
         val model = ExtendedModelMap()

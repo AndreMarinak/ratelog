@@ -113,6 +113,12 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **List pages showed original-language titles** (review, 2026-12-07): "千と千尋の神隠し" instead of "Spirited Away" on list
+  pages, official list pages, secret links and the Edit order toast, because they read the original title while title
+  pages and tiles read the stored translation. They now use the viewer's metadata language, else English, else the
+  original (signed out: the owner's), from stored data only, and a small backfill stores missing translations for list
+  titles ([decision](decisions/official-and-saved-lists.md#lists-name-titles-in-your-language-share-views-too-2026-12-07)).
+
 - **The list toolbar was wider than an iPhone** (audit, 2026-12-07): the phone label "Surprise" next to the dice pushed the
   toolbar past 375-430 px, so the Seen tab and Mark seen were cut off on every list (hidden by `overflow-x: clip`, which is why
   the suite didn't catch it). Phones show the dice alone again (`surprise.css`).

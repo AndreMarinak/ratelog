@@ -20,6 +20,13 @@ class MovieDescriptionRepositoryImpl(
     override fun existsAnyByTmdbId(tmdbId: TmdbId): Boolean =
         movieDescriptionDAO.existsAnyByTmdbId(tmdbId.value)
 
+    override fun findTitles(tmdbIds: Collection<TmdbId>, lang: Lang): Map<TmdbId, Title> {
+        val ids = tmdbIds.map { it.value }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        return ids.chunked(MAX_IDS).flatMap { movieDescriptionDAO.findTitles(it, lang.name) }
+            .associate { TmdbId(it.tmdbId) to Title(it.title) }
+    }
+
     override fun saveAll(descriptions: List<MovieDescription>) {
         val entities = descriptions.map { it.toEntity() }
         movieDescriptionDAO.saveAll(entities)
@@ -42,4 +49,9 @@ class MovieDescriptionRepositoryImpl(
             title = title.value,
             overview = overview?.value,
         )
+
+    companion object {
+        /** Ids per query: a 1,000-title list is one query, and far below PostgreSQL's parameter limit. */
+        const val MAX_IDS = 1000
+    }
 }
