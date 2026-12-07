@@ -2,6 +2,7 @@ package org.ratelog
 
 import org.ratelog.annotations.CurrentUserArgumentResolver
 import org.ratelog.i18n.UserAwareLocaleResolver
+import org.ratelog.assets.StaticResources
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 import org.springframework.context.annotation.Bean
@@ -48,8 +49,8 @@ class WebConfig : WebMvcConfigurer {
     }
 
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
-        registry.addResourceHandler("/**")
-            .addResourceLocations("classpath:/static/")
+        // Fork (2026-12-07): content-hashed URLs, plain ones revalidated (assets/StaticResources).
+        StaticResources.register(registry)
     }
 
     override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {

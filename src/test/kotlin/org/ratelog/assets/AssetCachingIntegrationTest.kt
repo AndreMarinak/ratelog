@@ -21,7 +21,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.context.support.ResourceBundleMessageSource
-import org.springframework.http.CacheControl
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -34,15 +33,14 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import org.springframework.web.servlet.resource.ResourceUrlProvider
-import org.springframework.web.servlet.resource.VersionResourceResolver
 import org.thymeleaf.context.Context
 import org.thymeleaf.spring6.SpringTemplateEngine
 import org.thymeleaf.templatemode.TemplateMode
 import org.thymeleaf.templateresolver.StringTemplateResolver
 
 /**
- * Fork (2026-12-07, speed pass): the real security chain and the app's static folder behind the same resource chain as
- * `spring.web.resources` in application.yml (content-hashed URLs, plain URLs revalidated), plus [AssetCacheFilter] and
+ * Fork (2026-12-07, speed pass): the real security chain and the app's static folder served as the app serves it
+ * ([StaticResources]: content-hashed URLs, plain URLs revalidated), plus [AssetCacheFilter] and
  * [AssetUrlDialect]. Pages stay no-store; hashed static URLs are cached for a year; templates link the hashed URLs.
  */
 @SpringJUnitWebConfig(AssetCachingIntegrationTest.Config::class)
@@ -60,13 +58,8 @@ class AssetCachingIntegrationTest {
         @Bean fun sharedListAccess() = SharedListAccess(InMemorySharedListRepository())
         @Bean fun pages() = Pages()
 
-        /** What Spring Boot builds from `spring.web.resources` (chain + content strategy on every path, cache-control no-cache). */
-        override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
-            registry.addResourceHandler("/**").addResourceLocations("classpath:/static/")
-                .setCacheControl(CacheControl.noCache())
-                .resourceChain(true)
-                .addResolver(VersionResourceResolver().addContentVersionStrategy("/**"))
-        }
+        /** The app's own static mapping (RatelogApplication). */
+        override fun addResourceHandlers(registry: ResourceHandlerRegistry) = StaticResources.register(registry)
     }
 
     @RestController

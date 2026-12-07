@@ -21,20 +21,6 @@ spring:
     baseline-on-migrate: true
     # Fork migrations are numbered V1000+; allow upstream's lower-numbered ones to apply later.
     out-of-order: true
-  # Fork (2026-12-07, speed pass): static files get content-hashed URLs (/styles-<md5>.css; templates are rewritten by
-  # assets/AssetUrlDialect, CSS @import and url() by Spring's CssLinkResourceTransformer). Hashed URLs are cached for a
-  # year (assets/AssetCacheFilter); a plain URL is revalidated on every use (no-cache + Last-Modified, a 304).
-  web:
-    resources:
-      chain:
-        enabled: true
-        strategy:
-          content:
-            enabled: true
-            paths: /**
-      cache:
-        cachecontrol:
-          no-cache: true
   servlet:
     multipart:
       # Fork: the only upload is the Letterboxd import (LetterboxdImportLimits: 2 MB, 10,000 rated rows).
@@ -46,7 +32,7 @@ spring:
 server:
   port: ${PORT:8080}
   # Fork (2026-12-07, speed pass): gzip text responses (pages were 450-780 KB raw, about 35 KB gzipped). Pages stay
-  # no-store; static files are cached through content-hashed URLs (spring.web.resources below, assets/).
+  # no-store; static files are cached through content-hashed URLs (assets/StaticResources).
   compression:
     enabled: true
     mime-types: text/html,text/css,text/javascript,application/javascript,application/json,image/svg+xml,application/manifest+json,text/plain
