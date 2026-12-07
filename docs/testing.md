@@ -38,6 +38,12 @@ node tools/uitest/run.js --base http://localhost:8125
 node tools/uitest/run.js --base http://localhost:8125 --suite home,seen --viewports desktop,phone390
 ```
 
+- **Time limit:** the full run (9 suites x 3 viewports) took about 35 minutes on 2026-12-07, so `timeout 900` or `1200` cuts
+  it off mid-suite, and a killed run can't clean up (its token and lists stay; revoke the token in the test database). Use
+  `timeout 2700`, or split it with `--suite`.
+- **A branch that changes the suite** (e.g. `lib/api.js`) runs its own copy without `npm ci` in the worktree, borrowing the
+  main checkout's packages: `NODE_PATH=<main checkout>/tools/uitest/node_modules node tools/uitest/run.js --base ...`.
+
 | Flag | Default | |
 |---|---|---|
 | `--base` | (required) | app URL, any port |
