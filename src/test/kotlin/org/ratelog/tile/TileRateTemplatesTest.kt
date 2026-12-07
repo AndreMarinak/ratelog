@@ -355,4 +355,85 @@ class TileRateTemplatesTest {
         assertFalse(rewatch.contains("value=\"seen\""), "already seen: no Seen button")
         assertTrue(rewatch.contains("grid-column: span 2"), "Watched again fills Seen's and Watching's slots")
     }
+
+    // ----- Poster ladder (2026-12-07): ★ score › eye › ☰ (watchlist or your lists) › nothing -----
+
+    private fun ladderTile(score: Double? = null, status: WatchStatus? = null, onWatchlist: Boolean = false, date: LocalDate = LocalDate.parse("1999-03-31")) =
+        TileActionsView.of(603, MediaType.movie, status, score != null, date, today, Locale.ENGLISH, score = score, onWatchlist = onWatchlist)
+
+    private fun ladder(a: TileActionsView, lists: Int = 0, hidden: Boolean? = null, signedIn: Boolean = true): String {
+        val repo = FakeTileMarksRepository(listCounts = if (lists > 0) mapOf(TileKey(MediaType.movie, 603) to lists) else emptyMap())
+        val marks = TileMarks(repo) { if (signedIn) user else null }
+        return render("fragments/tile-actions", setOf("actions"), mapOf("a" to a, "title" to "The Matrix", "tileMarks" to marks, "tileSavedHidden" to hidden))
+    }
+
+    @Test
+    fun `ladder - a title only on your watchlist shows the saved mark in the score's corner`() {
+        val html = ladder(ladderTile(onWatchlist = true))
+
+        val saved = tag(html, "tile-act tile-saved")
+        assertFalse(saved.contains("hidden"), saved)
+        assertTrue(saved.contains("data-tile-saved"))
+        assertTrue(saved.contains("role=\"img\""))
+        assertTrue(saved.contains("data-lists=\"0\""), saved)
+        assertTrue(saved.contains("title=\"On your watchlist\""), saved)
+        assertTrue(saved.contains("aria-label=\"On your watchlist: The Matrix\""), saved)
+        assertTrue(html.contains("data-lucide=\"list\""))
+        // Last in the bottom group, after ★: the corner the score and the eye use.
+        val bottom = html.substring(html.indexOf("class=\"tile-acts-bottom\""))
+        assertTrue(bottom.indexOf("tile-act tile-rate") < bottom.indexOf("tile-act tile-saved"), bottom)
+        assertFalse(html.contains("??"))
+    }
+
+    @Test
+    fun `ladder - the label counts your lists`() {
+        assertTrue(tag(ladder(ladderTile(), lists = 1), "tile-act tile-saved").contains("title=\"In 1 of your lists\""))
+        val two = tag(ladder(ladderTile(), lists = 2), "tile-act tile-saved")
+        assertTrue(two.contains("title=\"In 2 of your lists\"") && two.contains("data-lists=\"2\""), two)
+        assertTrue(tag(ladder(ladderTile(onWatchlist = true), lists = 1), "tile-act tile-saved").contains("title=\"On your watchlist and in 1 list\""))
+        assertTrue(tag(ladder(ladderTile(onWatchlist = true), lists = 3), "tile-act tile-saved").contains("title=\"On your watchlist and in 3 lists\""))
+    }
+
+    @Test
+    fun `ladder - rated beats seen beats saved, and nothing saved shows nothing`() {
+        val rated = ladder(ladderTile(score = 8.0, status = WatchStatus.WATCHED, onWatchlist = true), lists = 2)
+        assertTrue(tag(rated, "tile-act tile-saved").contains("hidden"), "rated: only ★ 8.0")
+        assertTrue(tag(rated, "tile-act tile-rate").contains("is-on"))
+
+        val seen = ladder(ladderTile(status = WatchStatus.WATCHED, onWatchlist = true), lists = 2)
+        assertTrue(tag(seen, "tile-act tile-saved").contains("hidden"), "seen: only the eye")
+        assertTrue(tag(seen, "tile-act tile-seen").contains("is-on"))
+
+        // Rendered hidden, so adding it to the watchlist or a list can show it in place.
+        val none = tag(ladder(ladderTile()), "tile-act tile-saved")
+        assertTrue(none.contains("hidden") && none.contains("data-lists=\"0\""), none)
+    }
+
+    @Test
+    fun `ladder - an upcoming title on your watchlist gets the saved mark alone in the corner`() {
+        val html = ladder(ladderTile(onWatchlist = true, date = LocalDate.parse("2026-12-18")))
+        assertFalse(html.contains("tile-acts-bottom"))
+        assertFalse(tag(html, "tile-act tile-saved").contains("hidden"))
+    }
+
+    @Test
+    fun `ladder - left out on the watchlist page, your own list's page and for signed-out viewers`() {
+        assertFalse(ladder(ladderTile(onWatchlist = true), lists = 2, hidden = true).contains("tile-saved"))
+        assertFalse(ladder(ladderTile(onWatchlist = true), lists = 2, signedIn = false).contains("tile-saved"))
+        assertFalse(actions(ladderTile(onWatchlist = true)).contains("tile-saved"), "no tileMarks: no mark")
+        assertTrue(ladder(ladderTile(onWatchlist = true), hidden = false).contains("tile-saved"))
+        // The share views (signed out, or a secret link) have no tile actions at all.
+        val shared = javaClass.classLoader.getResource("templates/list-shared.html")!!.readText()
+        assertFalse(shared.contains("tile-actions"), "list-shared.html renders no poster actions")
+    }
+
+    @Test
+    fun `ladder - the page script gets every saved label`() {
+        val html = render("fragments/tile-rate", setOf("assets"), emptyMap())
+        assertTrue(html.contains("data-label-saved-watchlist=\"On your watchlist\""), html)
+        assertTrue(html.contains("data-label-saved-list-one=\"In 1 of your lists\""))
+        assertTrue(html.contains("data-label-saved-list-many=\"In {0} of your lists\""))
+        assertTrue(html.contains("data-label-saved-both-one=\"On your watchlist and in 1 list\""))
+        assertTrue(html.contains("data-label-saved-both-many=\"On your watchlist and in {0} lists\""))
+    }
 }

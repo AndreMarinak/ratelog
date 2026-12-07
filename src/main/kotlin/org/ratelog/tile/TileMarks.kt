@@ -10,10 +10,12 @@ import org.springframework.web.bind.annotation.ModelAttribute
 
 /**
  * What the poster tile fragment (`fragments/tile-actions.html`) asks about every tile, without each page's tile query
- * having to carry it: is the title in one of my lists (the list button's ticked state), and is my rating of this
- * movie a detailed one (the rating picker must not flatten it). Each answer set is read with **one query, on first
- * use**, then kept for the rest of the request, so a page with 200 tiles costs at most two queries and a page with
- * no tiles none. A failing query only loses the mark (logged), never the page.
+ * having to carry it: is the title in my lists and in how many (the list button's ticked state and, fork 2026-12-07, the
+ * ☰ mark of the poster ladder, [saved]), and is my rating of this movie a detailed one (the rating picker must not
+ * flatten it). Each answer set is read with **one query, on first use**, then kept for the rest of the request, so a
+ * page with 200 tiles costs at most three queries and a page with no tiles none. ("On your watchlist" comes with each
+ * page's own batched marks query, per media type, in [TileActionsView.onWatchlist].) A failing query only loses the
+ * mark (logged), never the page.
  */
 class TileMarks(
     private val repository: TileMarksRepository,
@@ -21,14 +23,26 @@ class TileMarks(
 ) {
     private val logger = LoggerFactory.getLogger(TileMarks::class.java)
 
-    private val listed: Set<TileKey> by lazy { load("lists") { repository.findListedTitles(it) } }
-    private val detailedMovies: Set<Int> by lazy { load("detailed ratings") { repository.findDetailedMovieRatings(it) } }
-    private val seasonRatedShows: Set<Int> by lazy { load("season ratings") { repository.findSeasonRatedShows(it) } }
+    private val listCounts: Map<TileKey, Int> by lazy { load("lists", emptyMap()) { repository.findListCounts(it) } }
+    private val detailedMovies: Set<Int> by lazy { load("detailed ratings", emptySet()) { repository.findDetailedMovieRatings(it) } }
+    private val seasonRatedShows: Set<Int> by lazy { load("season ratings", emptySet()) { repository.findSeasonRatedShows(it) } }
 
-    fun inList(type: MediaType, tmdbId: Int): Boolean = TileKey(type, tmdbId) in listed
+    /** How many of the viewer's own lists have this title (0: none). */
+    fun listCount(type: MediaType, tmdbId: Int): Int = listCounts[TileKey(type, tmdbId)] ?: 0
+
+    fun listCount(a: TileActionsView): Int = typeOf(a)?.let { listCount(it, a.tmdbId) } ?: 0
+
+    fun inList(type: MediaType, tmdbId: Int): Boolean = listCount(type, tmdbId) > 0
 
     /** The tile's title is in at least one of the viewer's own lists. */
-    fun inList(a: TileActionsView): Boolean = typeOf(a)?.let { inList(it, a.tmdbId) } ?: false
+    fun inList(a: TileActionsView): Boolean = listCount(a) > 0
+
+    /**
+     * Fork (poster ladder, 2026-12-07): the tile's ☰ mark (on your watchlist / in your lists), visible only when it is
+     * the highest rung of [TileLadder]. Null for a signed-out viewer: no ☰ at all.
+     */
+    fun saved(a: TileActionsView): TileSavedMark? =
+        if (currentUser() == null) null else TileSavedMark.of(a, listCount(a))
 
     /** A rated movie whose rating has all five categories (shows: never, see [ratedBySeason]). */
     fun detailed(a: TileActionsView): Boolean =
@@ -41,13 +55,13 @@ class TileMarks(
     fun ratedBySeason(a: TileActionsView): Boolean =
         !a.isMovie && a.type == "tv" && a.score != null && a.tmdbId in seasonRatedShows
 
-    private fun <T> load(what: String, query: (User.Id) -> Set<T>): Set<T> {
-        val userId = currentUser()?.id ?: return emptySet()
+    private fun <T> load(what: String, none: T, query: (User.Id) -> T): T {
+        val userId = currentUser()?.id ?: return none
         return try {
             query(userId)
         } catch (e: Exception) {
             logger.warn("Tile marks ({}) unavailable: {}", what, e.javaClass.simpleName)
-            emptySet()
+            none
         }
     }
 

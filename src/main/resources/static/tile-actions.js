@@ -6,6 +6,9 @@
 // - a `tile:changed` event bubbles from the tapped stack (list pages update "You've seen 9 of 25" with it).
 // If anything goes wrong the form is submitted the normal way; on the home page the scroll position is saved under
 // home.js's key first, so it comes back after the reload.
+// Fork (poster ladder, 2026-12-07): the one badge spot shows ★ score › eye › ☰ (on your watchlist / in your lists) ›
+// nothing. syncSaved() re-applies that order from the stack's own classes after any change in place (the bookmark's
+// `is-on` is the watchlist half, the ☰'s `data-lists` the list count; tile-rate.js updates that count from the list sheet).
 (() => {
     // --- Toast: Discover's own (#browseToast) when there is one, else a small one of our own ---
     // Fork (2026-11-24, rewatch log): `actions` ([{label, run}]) adds buttons (Undo, "Update your rating?"); such a toast
@@ -88,6 +91,31 @@
         }
         const item = stack.closest('.list-item');
         if (item) item.classList.toggle('is-seen', state.seen);
+        syncSaved(stack);
+    }
+
+    /** "On your watchlist", "In 2 of your lists", "On your watchlist and in 1 list" (labels on fragments/tile-rate's template). */
+    function savedLabel(onWatchlist, lists) {
+        const picker = document.getElementById('tileRatePicker');
+        const d = picker ? picker.dataset : {};
+        const text = onWatchlist
+            ? (lists === 0 ? d.labelSavedWatchlist : lists === 1 ? d.labelSavedBothOne : d.labelSavedBothMany)
+            : (lists === 1 ? d.labelSavedListOne : d.labelSavedListMany);
+        return (text || '').replace('{0}', String(lists));
+    }
+
+    /** The ☰ mark: shown only when the title is saved somewhere and neither ★ nor the eye outranks it. */
+    function syncSaved(stack, lists) {
+        const mark = stack.querySelector('.tile-saved');
+        if (!mark) return;
+        if (lists != null) mark.dataset.lists = String(Math.max(0, lists));
+        const count = Math.max(0, parseInt(mark.dataset.lists, 10) || 0);
+        const watch = stack.querySelector('.tile-watchlist');
+        const onWatchlist = !!watch && watch.classList.contains('is-on');
+        const outranked = !!stack.querySelector('a.tile-rate.is-on, .tile-seen.is-on');
+        mark.hidden = outranked || !(onWatchlist || count > 0);
+        const text = savedLabel(onWatchlist, count);
+        if (text) label(mark, text, stack.dataset.title);
     }
 
     function stacksFor(stack) {
@@ -100,6 +128,15 @@
         apply(key, state) {
             document.querySelectorAll(`[data-tile-actions][data-key="${CSS.escape(key)}"]`).forEach((s) => apply(s, state));
             refreshIcons();
+        },
+        /** Poster ladder: after a rating or a list change. `lists` (optional) is the title's new list count. */
+        syncSaved(key, lists) {
+            document.querySelectorAll(`[data-tile-actions][data-key="${CSS.escape(key)}"]`).forEach((s) => syncSaved(s, lists));
+        },
+        /** The title's list count as the page knows it (a ☰ of any copy), or null. */
+        listCount(key) {
+            const mark = document.querySelector(`[data-tile-actions][data-key="${CSS.escape(key)}"] .tile-saved`);
+            return mark ? Math.max(0, parseInt(mark.dataset.lists, 10) || 0) : null;
         },
     };
 
@@ -351,7 +388,7 @@
             else openMenu(button);
             return;
         }
-        const mark = target.closest('[data-tile-actions] .tile-seen button, [data-tile-actions] a.tile-rate');
+        const mark = target.closest('[data-tile-actions] .tile-seen button, [data-tile-actions] a.tile-rate, [data-tile-actions] .tile-saved');
         if (mark && !mark.closest('.is-ticking')) {
             const opener = mark.closest('[data-tile-actions]').querySelector('[data-tile-menu]');
             if (shown(opener)) {

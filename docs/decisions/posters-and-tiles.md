@@ -7,6 +7,9 @@
 - **Home posters at near-full brightness** with a bottom gradient behind titles (upstream dimmed them to 60%).
 - **Ranking posters keep their 2:3 shape** on phones (object-fit: cover, fixed width) instead of stretching to the card height.
 - **One-click bookmark on posters** only toggles Want to watch; titles already Watching/Watched/Dropped show no bookmark so a click can't silently downgrade them.
+- **One badge spot per poster, the "ladder" (2026-12-07):** ★ score › eye (seen) › ☰ (on your watchlist or in your lists) ›
+  nothing; ☰ is left out on the Watchlist page and your own list's page. See
+  ["The poster ladder"](#the-poster-ladder-one-badge-spot-for-score-seen-saved-2026-12-07) below.
 - **List posters carry three badges** in the home tiles' style (`home.css` `.home-status` / `.home-score`): rank bottom-left, your status top-right (Want to watch included, since list pages have no bookmark button; Dropped is muted), your score bottom-right. Status badges line up with the type tag.
 
 ## Rate and add to list from any poster (2026-11-23)
@@ -179,7 +182,8 @@ NOT at the top right".
   and list tick-off mode still shows its check on every poster. One rule in `tile-actions.css`
   (`.tile-actions:has(.tile-rate.is-on) .tile-seen`); rating or un-rating in place flips it with no script, since it follows
   the ★ chip's `is-on` class. *(Replaces "the eye when you've seen it and ★ 8.5 when you've rated it, both" above, and the
-  phones-only Home / Discover version of this rule.)*
+  phones-only Home / Discover version of this rule.)* *(Extended 2026-12-07: "nothing otherwise" became ☰ when the title is
+  on your watchlist or in your lists, see "The poster ladder" below.)*
 - **The overlay is sized with `width: 100%`, not `left: 0; right: 0`.** On iPhone (Safari / WebKit) the Home and Discover
   overlays came out 8px narrower than the poster, so "⋯" sat 12px in from the right edge and the eye / ★ 16px up from the
   bottom. Chrome's phone emulation drew them in the corners, which is why the earlier fix and the suite missed it (see
@@ -201,3 +205,40 @@ be able to click the same button instead of another one?"*, so the chooser's See
   tile toast takes buttons for this (`.tile-toast.has-actions`, 7 s, clickable); plain messages keep the short one.
 - **Not on mouse screens' hover buttons:** with a mouse the poster shows its four buttons on hover; rewatches are logged from
   the title page there (one click away). The watchlist page's posters keep their own buttons (To watch's Watched again).
+
+## The poster ladder: one badge spot for score, seen, saved (2026-12-07)
+
+The user: *"I'm looking through movies or lists and I go to add it to watchlist or to a list and then it's already added to
+one of those. How can I know that before clicking?"* They chose a **single badge spot per poster** showing the highest of
+**★ score** (rated) › **eye** (seen, not rated) › **☰** (on your watchlist or in any of your own lists) › nothing, and combined
+the watchlist and lists ideas into one ☰ icon.
+
+- **The ☰ rung:** Lucide `list` (three lines with bullets, reads as ☰ at 13-15px) in the accent colour of "In your lists" on
+  the same dark chip as the eye and the score, no shadow (a status mark, not a button). Bottom right, overlaying the ★'s slot
+  (absolute inside `.tile-acts-bottom`, so nothing shifts when it comes or goes); upcoming titles, which have no ★ or eye,
+  get it alone in that corner, clear of the Upcoming badge. Title / aria-label say where it is: "On your watchlist",
+  "In 2 of your lists", "On your watchlist and in 1 list" (`tile.saved.*`). Lists means **your own** lists (saved lists of
+  other people don't count), like the list button's tick.
+- **Order** (`tile/TileLadder.kt`): only what the tile actually shows counts, so ★ (rated, released) beats the eye (seen,
+  released) beats ☰ (watchlist or ≥1 list). The server renders the ☰ `hidden` unless it is the top rung; a CSS backstop
+  (`.tile-actions:has(a.tile-rate.is-on, .tile-seen.is-on) .tile-saved`) keeps the order if a script is late.
+- **Everywhere signed-in tiles show:** Home rows, Discover rows and grid, search, person pages, More like this / series rows,
+  list suggestions, Recommended for you, official lists and other people's lists, the Ratings tab and To rate (always ★ / eye
+  there in practice). One fragment (`fragments/tile-actions :: savedMark`) does it for all of them.
+- **Where ☰ is left out:** the **Watchlist page** (every tile is on it) and **your own list's page** (every tile is in that
+  list): `TileSavedMarkInterceptor` sets `tileSavedHidden` for the `watchlist` view and for `list-detail` when `isOwner`, and
+  the fragment doesn't render the mark. Showing "also on your watchlist" there was considered and dropped: the same icon would
+  then mean "saved somewhere else" on one page and "saved" on the others. Home's **Up next** row is your watchlist too, so CSS
+  hides it there (`#row-up-next .tile-saved`). List tick-off mode shows only its checks. **Never for signed-out viewers:**
+  `TileMarks.saved()` is null without a user, and the share views (`list-shared.html`) render no tile actions at all. The "⋯"
+  chooser still says where a title is (Watchlist ✓, "In your lists").
+- **With a mouse,** hovering the poster swaps the ☰ for the four buttons (the bookmark and the list button show the same
+  thing, on the ★'s spot). **On touch,** tapping the ☰ opens the "⋯" chooser, like the eye and the score.
+- **In place:** adding or removing from the watchlist (poster bookmark or "⋯"), Seen, a rating and the list sheet all update the
+  ☰ with no reload, on every copy of the title on the page. `tile-actions.js` `syncSaved()` re-ranks from the stack's own
+  state (bookmark `is-on` = watchlist, `data-lists` = list count, ★ / eye `is-on`); the list sheet's `list:membership` event
+  carries the new count (`tile-rate.js`), and "New list" adds one.
+- **Performance:** no per-tile queries. "On your watchlist" already comes with each page's batched marks query (one per media
+  type, `IN (tmdbIds)`, e.g. `HomeRepository.findMarks`); the list counts are `TileMarks`' single lazy whole-account query per
+  request (`findListCounts`: `COUNT(DISTINCT list_id)` grouped by title, using the `custom_lists(user_id)` and
+  `custom_list_items(list_id)` indexes), so a page with 200 tiles costs one extra query at most. No migration was needed.

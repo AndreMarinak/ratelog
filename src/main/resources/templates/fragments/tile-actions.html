@@ -20,10 +20,14 @@
   Fork (tile menu, 2026-11-23): at rest a poster only shows quiet marks: the eye when seen, "★ 8.5" when rated. With a
   mouse the four buttons appear on hover / keyboard focus; on touch screens they stay hidden and one "⋯" button (top
   right) opens a chooser with the same four actions (tile-actions.js, template in fragments/tile-rate.html).
+  Fork (poster ladder, 2026-12-07): the one badge spot bottom right shows the highest of ★ score › eye › ☰ (on your
+  watchlist or in any of your own lists, `savedMark`) › nothing (org.ratelog.tile.TileLadder). The ☰ is rendered hidden
+  on every signed-in tile so it can appear in place; `tileSavedHidden` (TileSavedMarkInterceptor) leaves it out on the
+  Watchlist page and your own list's page.
 */-->
 <div th:fragment="actions(a, title)" th:if="${a != null}" class="tile-actions" data-tile-actions
      th:classappend="${a.upcoming} ? 'is-upcoming' : ''"
-     th:with="inList=${tileMarks != null and tileMarks.inList(a)}, seasons=${tileMarks != null and tileMarks.ratedBySeason(a)}, detailed=${a.ratingDetailed or (tileMarks != null and tileMarks.detailed(a)) or seasons}"
+     th:with="inList=${tileMarks != null and tileMarks.inList(a)}, saved=${tileSavedHidden != true and tileMarks != null} ? ${tileMarks.saved(a)} : null, seasons=${tileMarks != null and tileMarks.ratedBySeason(a)}, detailed=${a.ratingDetailed or (tileMarks != null and tileMarks.detailed(a)) or seasons}"
      th:attr="data-label-seen-off=#{tile.seen.mark},data-label-seen-on=#{tile.seen.on},data-label-seen-locked=#{tile.seen.locked},data-label-add=#{watchlist.quick.add},data-label-remove=#{watchlist.quick.remove},data-title=${title},data-key=${a.type + ':' + a.tmdbId}">
     <!--/* Fork (tile menu): touch screens get this one button instead of the four (tile-actions.css hides it with a
            mouse). It opens the chooser (Watchlist / Seen / Rate / Add to list, tile-actions.js), whose rows use the
@@ -50,6 +54,8 @@
     </span>
     <!--/* Upcoming: no eye and no ★, so the list button sits under the bookmark (the Upcoming badge is bottom left). */-->
     <th:block th:if="${a.upcoming}"><a th:replace="~{fragments/tile-actions :: listButton(${a}, ${title}, ${inList})}"></a></th:block>
+    <!--/* Upcoming: nothing else is bottom right, so ☰ goes there on its own (tile-actions.css pushes it down). */-->
+    <th:block th:if="${a.upcoming}"><span th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></span></th:block>
 
     <!--/* Bottom right, where your score badge always sat: Add to list, the Seen eye, then ★ ("★ 8.5" once rated).
            Seen and your score stay on the poster as quiet marks; everything else waits for hover (mouse) or the
@@ -83,8 +89,20 @@
             <i data-lucide="star" aria-hidden="true"></i>
             <span th:if="${a.scoreLabel != null}" class="tile-rate-score" th:text="${a.scoreLabel}">8.5</span>
         </a>
+        <span th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></span>
     </div>
 </div>
+
+<!--/* Fork (poster ladder, 2026-12-07): ☰ "on your watchlist / in N of your lists", in the corner the score and the eye use
+       and only when neither shows (`saved` is a TileSavedMark; null leaves it out). `data-lists` is the list count, which
+       tile-actions.js keeps up to date with the list sheet; the watchlist half is the bookmark's `is-on`. A status mark,
+       not a button: on touch a tap opens the "⋯" chooser like the other marks; with a mouse it gives way to the buttons
+       on hover. */-->
+<span th:fragment="savedMark(saved, title)" th:if="${saved != null}" class="tile-act tile-saved" data-tile-saved
+      role="img" th:hidden="${!saved.visible}" th:attr="data-lists=${saved.lists}"
+      th:with="label=#{${saved.labelKey}(${saved.lists})}" th:title="${label}" th:aria-label="${label} + ': ' + ${title}">
+    <i data-lucide="list" aria-hidden="true"></i>
+</span>
 
 <!--/* Add to list: the title page's add-to-list sheet, loaded in place by tile-rate.js (GET /tile/lists). Ticked
        (list-checks) once the title is in any of your lists. Without JS: the title page, which opens its sheet. */-->

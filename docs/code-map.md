@@ -48,7 +48,7 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 | Import | `import/letterboxd/` (`LetterboxdImportController`, `LetterboxdCsvParser`, `LetterboxdImportRunner`, `LetterboxdImportLimits`); batch import is in `api/` | `fragments/letterboxd-import-modal` | `modal.js` | `import/` | api-and-external-data | - |
 | Admin / config | `usage/` (Admin > Usage), `config/` (`ConfigurationController`, `GeneralConfig*`, handlers), `system/` (`AdminPasswordBootstrap`, `FeatureFlagsAdvice`, `TmdbApiKeyEnvOverride`), `tmdb/DailyJobToSyncMetadata` | `admin/configuration.html`, `admin/usage.html`, `fragments/admin-create-user-modal` | `confirm.js`, `usage.css` | `config/`, `system/` | platform-and-deploy | - |
 | Users / login / security | `user/{login,create,edit,delete,addaccount,listusers,changelang,changemetadataLang}`, `SecurityConfig.kt`, `security/`, `i18n/UserLocaleInterceptor`, `annotations/CurrentUser` | `login.html`, `account-add.html`, `fragments/edit-user-modal`, `nav`, `head` | `nav.js/css` | `user/`, `security/` | community-and-accounts, security-and-limits | - |
-| Tile / poster actions | `tile/` (`TileListSheetController` `/tile/lists`, `TileMarks*`, `RankingTileActionsInterceptor`), `movie/rating/tile/TileRateController`, `watchlist/seen/TileActionsView` | `fragments/tile-actions`, `tile-rate` | `tile-actions.js/css`, `tile-rate.js/css` | `tile/` | posters-and-tiles | tilerate, seen |
+| Tile / poster actions | `tile/` (`TileListSheetController` `/tile/lists`, `TileMarks*` (list counts, detailed ratings), `TileLadder` (★ › eye › ☰, `TileSavedMark`), `TileSavedMarkInterceptor` (no ☰ on the watchlist / your own list), `RankingTileActionsInterceptor`), `movie/rating/tile/TileRateController`, `watchlist/seen/TileActionsView` | `fragments/tile-actions`, `tile-rate` | `tile-actions.js/css`, `tile-rate.js/css` | `tile/` | posters-and-tiles | tilerate, seen |
 
 ## Cross-cutting pieces
 
@@ -72,6 +72,7 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 ## Where to look when...
 
 - **A poster button misbehaves:** `S/tile-actions.js` / `tile-rate.js`, markup `T/fragments/tile-actions.html`, `tile-rate.html`, view `watchlist/seen/TileActionsView.kt`, `tile/TileMarks*`, UI suites `seen`, `tilerate`.
+- **A poster shows the wrong badge (★ / eye / ☰):** `tile/TileLadder.kt` (order, labels), `TileMarks.saved()`, `TileSavedMarkInterceptor` (where ☰ is left out), `S/tile-actions.js` `syncSaved()` (in place), `S/tile-actions.css` "poster ladder"; UI suite `tilerate` (ladder steps).
 - **A page reloads instead of saving in place:** the form/button lacks `data-inplace` (see `S/inplace.js`), or the endpoint returns a redirect instead of JSON; check the controller for the `X-Requested-With`/JSON branch (e.g. `StatusJsonController`).
 - **A tab or filter reloads the whole page:** `S/view-swap.js` and the page's template; `decisions/navigation-and-reloads.md`.
 - **The back arrow goes to the wrong page:** `backnav/` + `watchlist/seen/BackPath.kt`, `S/back-nav.js`, UI suite `backnav`.

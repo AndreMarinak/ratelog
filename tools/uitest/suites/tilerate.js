@@ -1,5 +1,7 @@
 // Poster-tile actions: the star rating picker on tiles, add to list from a tile, "Rate it?" after Seen in tick-off mode,
 // the To rate view, ratings cards and the watchlist rows. Ported from the scratchpad's tilerate/check.js (+ seed.js, reset.js).
+// Poster ladder (2026-12-07): one badge spot per poster, ★ score › eye › ☰ (watchlist or your lists) › nothing, on search,
+// Home and Discover (titles seeded at run time), hidden on your own list and the watchlist, and ☰ coming and going in place.
 const { setTitle, setTvSeasons, createList, findUpcomingMovie } = require('../lib/api');
 
 const M = { matrix: 603, interstellar: 157336, heat: 949, toyStory: 862, inception: 27205, dune2: 693134, pulp: 680, darkKnight: 155, fightClub: 550 };
@@ -7,16 +9,20 @@ const TV = { breakingBad: 1396, bear: 136315, severance: 95396 };
 
 module.exports = {
   name: 'tilerate',
-  description: 'tile star rating, tile add to list, Rate it? in tick-off, To rate, ratings cards, watchlist rows',
+  description: 'tile star rating, tile add to list, Rate it? in tick-off, To rate, ratings cards, watchlist rows, poster ladder',
 
   async setup(env) {
     const upcoming = env.shared.upcoming || (env.shared.upcoming = await findUpcomingMovie(env.api));
     const items = [M.matrix, M.heat, M.toyStory, M.dune2, M.interstellar, upcoming.tmdbId, M.inception, M.pulp, M.darkKnight].map((id) => ['movie', id]);
     items.push(['tv', TV.breakingBad]);
     const scifiName = `${env.prefix} sci-fi`;
+    const ladderName = `${env.prefix} ladder`;
     return {
       upcoming,
       scifiName,
+      ladderName,
+      // Poster ladder: starts empty; steps add run-time titles (and Fight Club, in place) to it.
+      ladder: await createList(env.api, ladderName, []),
       main: await createList(env.api, `${env.prefix} tiles`, items),
       scifi: await createList(env.api, scifiName, [['movie', M.interstellar]]),
     };
@@ -38,6 +44,8 @@ module.exports = {
     await setTvSeasons(api, TV.severance, {});
     await setTitle(api, 'tv', TV.severance, { status: 'want_to_watch' });
     for (const id of [M.pulp, M.darkKnight, M.fightClub]) await setTitle(api, 'movie', id, { score: null, status: null });
+    // Poster ladder: a failed run may have left Fight Club in the ladder list.
+    await api.call('DELETE', `/lists/${data.ladder}/items/movie/${M.fightClub}`);
   },
 
   async run(t) {
@@ -425,6 +433,221 @@ module.exports = {
       assert(Number(after.all) === Number(before.all) - 1, JSON.stringify({ before, after }));
       await tileDelete(M.inception);
       return `${target}; toast "${toast}"; ${before.tiles} -> ${after.tiles} tiles`;
+    }, { retry: false });
+
+    // ---------- Poster ladder (2026-12-07): ★ score › eye › ☰ (watchlist or your lists) › nothing ----------
+    /**
+     * Every visible poster under `scope`: which marks it shows (rated / seen / saved, or none) against what the ladder says
+     * from the tile's own state (★ chip on, eye on, bookmark on, ☰ data-lists). `byKey` keeps the first copy of each title.
+     */
+    const ladderRead = (scope = 'body') => page.evaluate((sel) => {
+      const vis = (el) => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+      const byKey = {};
+      const bad = [];
+      let tiles = 0;
+      document.querySelectorAll(`${sel} [data-tile-actions]`).forEach((s) => {
+        if (!s.getClientRects().length) return;
+        tiles++;
+        const shown = Object.entries({ rated: s.querySelector('a.tile-rate.is-on'), seen: s.querySelector('.tile-seen.is-on'), saved: s.querySelector('.tile-saved') })
+          .filter(([, el]) => vis(el)).map(([k]) => k);
+        const mark = s.querySelector('.tile-saved');
+        const lists = mark ? Number(mark.dataset.lists) || 0 : null;
+        const onWatchlist = !!s.querySelector('.tile-watchlist.is-on');
+        const want = s.querySelector('a.tile-rate.is-on') ? 'rated' : s.querySelector('.tile-seen.is-on') ? 'seen'
+          : (mark && !s.closest('#row-up-next') && (onWatchlist || lists > 0)) ? 'saved' : 'none';
+        const got = shown.join('+') || 'none';
+        if (got !== want) bad.push(`${s.dataset.title} (${s.dataset.key}): shows ${got}, expected ${want}`);
+        if (!byKey[s.dataset.key]) byKey[s.dataset.key] = { got, lists, onWatchlist, present: !!mark, label: mark ? mark.getAttribute('aria-label') : null };
+      });
+      return { tiles, bad: bad.slice(0, 6), byKey };
+    }, scope);
+    /**
+     * Reads the badges at rest: mouse off the posters and focus out of them (with a mouse, a hovered or focused poster
+     * shows its buttons instead of ☰).
+     */
+    const ladderAtRest = async (scope) => {
+      await page.mouse.move(2, 2);
+      await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+      return ladderRead(scope);
+    };
+    /** The ladder holds on every poster of the page; returns the tile count and how many show ☰. */
+    const ladderHolds = async (scope) => {
+      const r = await ladderAtRest(scope);
+      assert(r.tiles > 0, 'no posters');
+      assert(r.bad.length === 0, 'ladder: ' + r.bad.join('; '));
+      return r;
+    };
+    const savedCount = (r) => Object.values(r.byKey).filter((x) => x.got === 'saved').length;
+    /** Up to `n` movie posters under `scope` that are in none of your lists, not upcoming. */
+    const freshMovies = (scope, n) => page.evaluate((sel, max) => {
+      const keys = [];
+      document.querySelectorAll(`${sel} [data-tile-actions]:not(.is-upcoming)`).forEach((s) => {
+        const m = s.querySelector('.tile-saved');
+        if (s.dataset.key.startsWith('movie:') && m && m.dataset.lists === '0' && !keys.includes(s.dataset.key)) keys.push(s.dataset.key);
+      });
+      return keys.slice(0, max).map((k) => Number(k.split(':')[1]));
+    }, scope, n);
+    const addToLadder = (tmdbId) => t.api.must('POST', `/lists/${t.data.ladder}/items`, { items: [{ tmdbId, type: 'movie' }] }, [200, 201]);
+
+    await t.step('ladder: search shows ★, the eye, ☰ with where it is, or nothing', async () => {
+      // Earlier steps changed these (un-rating leaves a title seen): put them back.
+      await setTitle(t.api, 'movie', M.matrix, { score: 8.5 });
+      await setTitle(t.api, 'movie', M.toyStory, { score: null, status: 'watched' });
+      await setTitle(t.api, 'movie', M.pulp, { score: null, status: null });
+      await setTitle(t.api, 'movie', M.dune2, { score: null, status: 'want_to_watch' });
+      await setTitle(t.api, 'tv', TV.severance, { status: 'want_to_watch' });
+      await setTitle(t.api, 'movie', M.fightClub, { score: null, status: null });
+      // Other suites' lists may hold these titles too, so list counts are checked as "at least".
+      const cases = [
+        ['the matrix', `movie:${M.matrix}`, (x) => x.got === 'rated'],
+        ['toy story', `movie:${M.toyStory}`, (x) => x.got === 'seen'],
+        ['severance', `tv:${TV.severance}`, (x) => x.got === 'saved' && /^On your watchlist(: | and in \d+ lists?: )Severance$/.test(x.label)],
+        ['pulp fiction', `movie:${M.pulp}`, (x) => x.got === 'saved' && x.lists >= 1 && new RegExp(`^In ${x.lists === 1 ? '1 of your lists' : x.lists + ' of your lists'}: Pulp Fiction$`).test(x.label)],
+        ['dune part two', `movie:${M.dune2}`, (x) => x.got === 'saved' && x.lists >= 1 && /^On your watchlist and in \d+ lists?: Dune: Part Two$/.test(x.label)],
+        ['fight club', `movie:${M.fightClub}`, (x) => x.got === (x.lists > 0 ? 'saved' : 'none')],
+      ];
+      const seen = [];
+      for (const [q, key, ok] of cases) {
+        await t.go(`/?q=${encodeURIComponent(q)}`);
+        const r = await ladderHolds();
+        const x = r.byKey[key];
+        assert(x && ok(x), `${q}: ${key} ${JSON.stringify(x)}`);
+        await t.noOverflow();
+        if (key === `movie:${M.dune2}`) {
+          await tag('ladder-dune', (k) => document.querySelector(`[data-key="${k}"]`), key);
+          await page.mouse.move(2, 2);
+          await t.shot('ladder-search-saved');
+        }
+        seen.push(`${q}: ${x.got}${x.got === 'saved' ? ` "${x.label}"` : ''}`);
+      }
+      return seen.join('; ');
+    });
+
+    await t.step('ladder: Home rows show the right badge for titles seeded at run time; Up next has no ☰', async () => {
+      await t.go('/');
+      const row = '#row-trending-movies';
+      const picks = await freshMovies(row, 5);
+      assert(picks.length === 5, `only ${picks.length} trending movies in none of your lists`);
+      const [rated, seen, saved, listed, none] = picks;
+      await setTitle(t.api, 'movie', rated, { score: 7 });
+      await setTitle(t.api, 'movie', seen, { score: null, status: 'watched' });
+      await setTitle(t.api, 'movie', saved, { score: null, status: 'want_to_watch' });
+      await setTitle(t.api, 'movie', listed, { score: null, status: null });
+      await addToLadder(listed);
+      await setTitle(t.api, 'movie', none, { score: null, status: null });
+      await t.go('/');
+      const r = await ladderHolds();
+      const at = (id) => r.byKey[`movie:${id}`] || {};
+      const got = { rated: at(rated).got, seen: at(seen).got, saved: at(saved).got, listed: at(listed).got, none: at(none).got };
+      assert(JSON.stringify(got) === JSON.stringify({ rated: 'rated', seen: 'seen', saved: 'saved', listed: 'saved', none: 'none' }), JSON.stringify(got));
+      assert(/^On your watchlist: /.test(at(saved).label) && /^In 1 of your lists: /.test(at(listed).label), `${at(saved).label} / ${at(listed).label}`);
+      const upNext = await page.evaluate((id) => {
+        const rowEl = document.querySelector('#row-up-next');
+        const s = rowEl && rowEl.querySelector(`[data-key="movie:${id}"] .tile-saved`);
+        return { row: !!rowEl, tile: !!s, shown: !!s && getComputedStyle(s).display !== 'none' };
+      }, saved);
+      assert(upNext.row && upNext.tile && !upNext.shown, 'Up next: ' + JSON.stringify(upNext));
+      await t.noOverflow();
+      await tag('ladder-home', (k) => document.querySelector(`#row-trending-movies [data-key="${k}"]`), `movie:${saved}`);
+      await page.mouse.move(2, 2);
+      await t.shot('ladder-home');
+      return `${r.tiles} posters, ${savedCount(r)} titles with ☰; ${JSON.stringify(got)}`;
+    }, { retry: false });
+
+    await t.step('ladder: Discover rows and grid show ☰ for titles on the watchlist or in a list', async () => {
+      await t.go('/discover');
+      await t.waitFor(() => document.querySelectorAll('[data-tile-actions]').length >= 4, null, 20000);
+      const picks = await freshMovies('body', 2);
+      assert(picks.length === 2, 'no fresh Discover movies');
+      await setTitle(t.api, 'movie', picks[0], { score: null, status: 'want_to_watch' });
+      await setTitle(t.api, 'movie', picks[1], { score: null, status: null });
+      await addToLadder(picks[1]);
+      await t.go('/discover');
+      await t.waitFor((ids) => ids.every((id) => document.querySelector(`[data-key="movie:${id}"]`)), picks, 20000);
+      const r = await ladderHolds();
+      const a = r.byKey[`movie:${picks[0]}`];
+      const b = r.byKey[`movie:${picks[1]}`];
+      assert(a && a.got === 'saved' && b && b.got === 'saved' && /^In 1 of your lists: /.test(b.label), JSON.stringify({ a, b }));
+      await t.noOverflow();
+      await t.shot('ladder-discover');
+      await t.go('/discover?type=movie&genre=878&hideSeen=0');
+      const grid = await ladderHolds();
+      await t.noOverflow();
+      return `rows: ${r.tiles} posters, ${savedCount(r)} with ☰; grid: ${grid.tiles} posters, ${savedCount(grid)} with ☰`;
+    }, { retry: false });
+
+    await t.step('ladder: your own list and the watchlist leave ☰ out; ★ and the eye stay', async () => {
+      await t.go(`/list/${main}`);
+      const r = await ladderHolds('.list-grid');
+      // The list's own posters only: the suggestions row under it (titles not in the list) keeps ☰.
+      const marks = await page.evaluate(() => document.querySelectorAll('.list-grid .tile-saved').length);
+      assert(marks === 0, `${marks} ☰ on your own list's posters`);
+      assert(r.byKey[`movie:${M.matrix}`]?.got === 'rated' && r.byKey[`movie:${M.toyStory}`]?.got === 'seen', JSON.stringify(r.byKey[`movie:${M.matrix}`]));
+      assert(r.byKey[`movie:${M.dune2}`]?.got === 'none', 'Dune: Part Two (on the watchlist) shows ' + r.byKey[`movie:${M.dune2}`]?.got);
+      await t.go('/watchlist');
+      const onWatchlist = await page.evaluate(() => ({ tiles: document.querySelectorAll('.watchlist-item [data-tile-actions]').length, marks: document.querySelectorAll('.tile-saved').length }));
+      assert(onWatchlist.tiles > 0 && onWatchlist.marks === 0, JSON.stringify(onWatchlist));
+      return `list: ${r.tiles} posters, no ☰; watchlist: ${onWatchlist.tiles} posters, no ☰`;
+    });
+
+    await t.step('ladder: ☰ appears and goes in place (watchlist from the poster, then a list from its sheet)', async () => {
+      await setTitle(t.api, 'movie', M.fightClub, { score: null, status: null });
+      await t.go(`/?q=${encodeURIComponent('fight club')}`);
+      const token = await t.mark();
+      const key = `movie:${M.fightClub}`;
+      const target = await tag('ladder-fc', (k) => document.querySelector(`[data-tile-actions][data-key="${k}"]`), key);
+      assert(target, 'no Fight Club poster');
+      const before = (await ladderAtRest()).byKey[key];
+      const lists = before.lists;
+      assert(before.got === (lists > 0 ? 'saved' : 'none'), JSON.stringify(before));
+      const read = async () => (await ladderAtRest()).byKey[key];
+      const waitSaved = (want) => t.waitFor(([k, w]) => {
+        const m = document.querySelector(`[data-tile-actions][data-key="${k}"] .tile-saved`);
+        return m && (getComputedStyle(m).display !== 'none') === w;
+      }, [key, want], 10000);
+
+      await posterAct('ladder-fc', 'watchlist');
+      await t.toast();
+      await waitSaved(true);
+      const added = await read();
+      assert(added.got === 'saved' && /^On your watchlist(: | and in )/.test(added.label), JSON.stringify(added));
+      await t.shot('ladder-inplace-added');
+      await posterAct('ladder-fc', 'watchlist');
+      await t.toast();
+      if (lists === 0) await waitSaved(false);
+      const removed = await read();
+      assert(removed.got === (lists > 0 ? 'saved' : 'none') && !removed.onWatchlist, JSON.stringify(removed));
+
+      await posterAct('ladder-fc', 'lists');
+      await t.waitFor(() => { const m = document.querySelector('[data-tile-sheet] #addToListModal'); return m && m.classList.contains('visible'); });
+      const tickLadder = () => page.evaluate((n) => {
+        const f = [...document.querySelectorAll('#addToListModal form[data-list-member]')].find((x) => x.querySelector('.list-selection-name')?.textContent.trim() === n);
+        if (f) f.querySelector('button').id = 'tick-ladder';
+        return !!f;
+      }, t.data.ladderName);
+      assert(await tickLadder(), 'the ladder list is not in the sheet');
+      await page.click('#tick-ladder');
+      await t.toast();
+      await t.waitFor(([k, n]) => document.querySelector(`[data-tile-actions][data-key="${k}"] .tile-saved`)?.dataset.lists === String(n), [key, lists + 1], 10000);
+      await page.keyboard.press('Escape');
+      await t.waitFor(() => document.querySelectorAll('[data-tile-sheet]').length === 0, null, 10000);
+      const listed = await read();
+      const want = lists + 1 === 1 ? 'In 1 of your lists' : `In ${lists + 1} of your lists`;
+      assert(listed.got === 'saved' && listed.label === `${want}: Fight Club`, JSON.stringify(listed));
+      // And out again (the sheet asks before removing).
+      await posterAct('ladder-fc', 'lists');
+      await t.waitFor(() => { const m = document.querySelector('[data-tile-sheet] #addToListModal'); return m && m.classList.contains('visible'); });
+      assert(await tickLadder(), 'the ladder list is not in the sheet (2)');
+      page.once('dialog', (d) => d.accept());
+      await page.click('#tick-ladder');
+      await t.toast();
+      await t.waitFor(([k, n]) => document.querySelector(`[data-tile-actions][data-key="${k}"] .tile-saved`)?.dataset.lists === String(n), [key, lists], 10000);
+      await page.keyboard.press('Escape');
+      await t.waitFor(() => document.querySelectorAll('[data-tile-sheet]').length === 0, null, 10000);
+      const after = await read();
+      assert(after.got === before.got, JSON.stringify(after));
+      await t.stillHere(token);
+      return `${target}: ${before.got} -> watchlist "${added.label}" -> ${removed.got} -> list "${listed.label}" -> ${after.got}`;
     }, { retry: false });
 
     // ---------- Without JS ----------
