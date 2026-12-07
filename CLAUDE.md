@@ -106,7 +106,8 @@ The user uses the site on a **laptop and an iPhone**. Their rule (2026-12-06): t
 the testing afterwards ("prioritize the testing and UI for iphone and laptop, push, then do testing after for other things").
 
 1. Full test suite on a clean build, 0 failures (count from `target/surefire-reports`).
-2. **Release gate: laptop + iPhone.** Every changed page and flow, end to end, in the real app: laptop in Chromium at 1440px, and
+2. **Release gate: laptop + iPhone.** Every changed page and flow, end to end, in the real app: laptop in Chrome at **1536px,
+   deviceScaleFactor 1.25** (the user's own Windows laptop, 1920x1080 at 125%; MacBooks 1440-1728 are covered by the suite), and
    iPhone in Playwright WebKit with `devices['iPhone 13']` ([docs/testing.md](docs/testing.md) "Safari (iPhone)"). No console or CSP
    errors, layout fits, the change works. Screenshots only to judge a layout or a failure.
 3. Docs updated (see above). Then push `master` and confirm the Railway deploy came up (`/api/health`).

@@ -13,6 +13,7 @@ const VIEWPORTS = {
   phone375: { width: 375, height: 812, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, // iPhone 13 mini, the narrowest
   phone430: { width: 430, height: 932, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, // Pro Max / Plus, the widest
   mac16: { width: 1728, height: 1000 }, // 16-inch MacBook Pro window, the widest laptop
+  win1536: { width: 1536, height: 730, deviceScaleFactor: 1.25 }, // the user's own Windows laptop (1920x1080 at 125%)
 };
 
 const CHROME_CANDIDATES = [

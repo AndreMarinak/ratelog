@@ -55,7 +55,8 @@ node tools/uitest/run.js --base http://localhost:8125 --suite home,seen --viewpo
 **Devices to support (user, 2026-12-07): "iPhone 13+ and newer and any MacBooks from past 5 years".**
 - **iPhones:** 375 (13 mini) to 430/440 (Pro Max) wide.
 - **MacBooks:** 13-inch Air (about 1440-1470 wide) to 16-inch Pro (about 1728).
-- **Release gate:** Chrome 1440 and WebKit iPhone 13 (390). Add `phone430`/`mac16` when a change is about widths or wrapping.
+- **The user's own laptop** is a Windows laptop, 1920x1080 at 125% scaling. Websites see about 1536x730 (viewport `win1536`).
+- **Release gate:** Chrome at `win1536` and WebKit iPhone 13 (390). Add `phone430`/`mac16` when a change is about widths or wrapping.
 - **The suite's default after a push:** 1440 / 390 / 375. 360 (Android-size) is no longer a target.
 
 Output: one line per step (`[suite/viewport] OK   step (details)` or `FAIL step: reason`), then `suite: N/M passed` per suite, then
