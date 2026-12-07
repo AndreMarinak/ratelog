@@ -46,6 +46,11 @@ Windows / macOS / Linux paths; set `CHROME_PATH` otherwise.
 Against a shared app (the long-lived 8110 one): run suites one after another, never in parallel (rate limit: 60 writes/min per
 account), and never with a wrong password (login lockout after 10 failures per username in 15 minutes).
 
+**If `setup` fails at `#newTokenValue`**, the test account has hit the 20-token limit. That happened on 2026-12-06, from check
+scripts that created tokens and never revoked them. Clear the leftovers in the test database only (never live):
+`docker exec ratelog-postgres psql -U postgres -d <test db> -c "delete from api_tokens where user_id=1;"`. Check scripts must
+revoke every token they create, even when they fail (`finally`).
+
 ## The self-seeding rule
 
 Every suite must pass on a fresh database, on a database full of leftover data, and on a second run in a row. So:
