@@ -46,6 +46,19 @@ class ActionsViewTest {
     }
 
     @Test
+    fun `fork 2026-12-06 - a seen show rated as a whole is locked like a movie, rated seasons are not`() {
+        assertTrue(SeenState(WatchStatus.WATCHED, true, isTv = true, ratedAsWhole = true).seenLocked)
+        assertFalse(SeenState(WatchStatus.WATCHED, true, isTv = true).seenLocked, "rated seasons un-see to Watching")
+        assertFalse(SeenState(WatchStatus.DROPPED, true, isTv = true, ratedAsWhole = true).seenLocked, "not seen, so Seen can mark it")
+        val page = TitleActionsView.of(
+            MediaType.tvshow, 42, 603, WatchStatus.WATCHED, true, released, "Ended", false, today, Locale.ENGLISH,
+            onWatchlist = false, ratedAsWhole = true,
+        )
+        assertTrue(page.seen)
+        assertTrue(page.seenLocked, "the title page hides Mark as not seen and says the score keeps it seen")
+    }
+
+    @Test
     fun `the bookmark toggles on any title but a Watching or Dropped one, and the watchlist never changes seen`() {
         assertTrue(SeenState(null, false).canToggleWatchlist)
         assertTrue(SeenState(null, false, onWatchlist = true).canToggleWatchlist)

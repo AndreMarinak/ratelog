@@ -72,16 +72,20 @@ class GetWatchlistHandler(
     private val tvShowRepository: TvShowRepository,
     private val tvDescriptionRepository: TvDescriptionRepository,
     private val tvRatingRepository: TvRatingRepository,
+    private val legacySeenRepository: LegacySeenRepository = LegacySeenRepository.NONE,
 ) {
     /**
      * Fork (2026-11-24): Want to watch (the To watch tab) is every title on the watchlist, seen ones (rewatches) included,
      * newest first. The other statuses come from the status table and say whether each title is on the watchlist too.
      * Without a status filter (the API) every title is listed once, under its effective status.
+     * Fork (2026-12-06): a rated title with no status counts as seen, so Watched (the Seen tab) and its count include it
+     * ([LegacySeenRepository]), dated by its rating.
      */
     @Transactional(readOnly = true)
     fun handle(query: GetWatchlist): Watchlist {
         val entries = mediaStatusRepository.findWatchlist(query.userId, query.mediaType)
         val listed = entries.map { it.mediaType to it.mediaId }.toSet()
+        val legacySeen = legacySeenRepository.find(query.userId, query.mediaType)
         val items = when (query.status) {
             WatchStatus.WANT_TO_WATCH -> entries.mapNotNull { entry ->
                 val progress = mediaStatusRepository.find(query.userId, entry.mediaType, entry.mediaId)
@@ -93,7 +97,7 @@ class GetWatchlistHandler(
             }
 
             null -> {
-                val withStatus = mediaStatusRepository.findByUser(query.userId, null, query.mediaType)
+                val withStatus = mediaStatusRepository.findByUser(query.userId, null, query.mediaType) + legacySeen
                 val statused = withStatus.map { it.mediaType to it.mediaId }.toSet()
                 val onlyListed = entries.filter { (it.mediaType to it.mediaId) !in statused }
                     .map { MediaStatus(it.userId, it.mediaType, it.mediaId, WatchStatus.WANT_TO_WATCH, it.addedAtEpochMs) }
@@ -102,10 +106,16 @@ class GetWatchlistHandler(
                     .mapNotNull { toItem(it, query.lang, onWatchlist = (it.mediaType to it.mediaId) in listed) }
             }
 
+            WatchStatus.WATCHED -> (mediaStatusRepository.findByUser(query.userId, query.status, query.mediaType) + legacySeen)
+                .sortedByDescending { it.updatedAtEpochMs }
+                .mapNotNull { toItem(it, query.lang, onWatchlist = (it.mediaType to it.mediaId) in listed) }
+
             else -> mediaStatusRepository.findByUser(query.userId, query.status, query.mediaType)
                 .mapNotNull { toItem(it, query.lang, onWatchlist = (it.mediaType to it.mediaId) in listed) }
         }
-        val counts = mediaStatusRepository.countByStatus(query.userId, query.mediaType) +
+        val stored = mediaStatusRepository.countByStatus(query.userId, query.mediaType)
+        val counts = stored +
+            (WatchStatus.WATCHED to (stored[WatchStatus.WATCHED] ?: 0) + legacySeen.size) +
             (WatchStatus.WANT_TO_WATCH to entries.size)
 
         return Watchlist(

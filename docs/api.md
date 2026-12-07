@@ -338,8 +338,10 @@ Optional `reviewTitle` (up to 100 characters) and `reviewText` (up to 5000).
 `showScore` is the whole-show score, or `null`; it is kept while seasons are rated (unused) and becomes `score` again when every
 season rating is deleted. Rating a show as a whole marks it Watched, like rating a movie (a Dropped show stays Dropped).
 
-Rating errors: `invalid_rating`, `invalid_score`, `invalid_review`, `invalid_season` (400), `not_found` (404: TMDB doesn't know the id, or you haven't rated it),
-`conflict` (409: another request created the same rating at the same moment; retry).
+Rating errors: `invalid_rating`, `invalid_score`, `invalid_review`, `invalid_season` (400), `not_found` (404: TMDB doesn't know the id, or you haven't rated it).
+A title (or season) has one rating per user (2026-12-06): two PUTs at the same moment (a retry, two tabs) end as one rating with
+the later score, never a duplicate; the second answers `200` or `201`. `conflict` (409) is only left for the rare season PUT
+that races another one creating the same season; retry it.
 
 ```bash
 curl -s -X PUT -H "Authorization: Bearer $RATELOG_TOKEN" -H "Content-Type: application/json" \
@@ -543,6 +545,8 @@ is the latest rewatch (ISO instant), `null` with none.
 `counts` respects the `type` filter. `status=want_to_watch` lists everything on the watchlist (newest added first), rewatches
 included: their `status` is `watched` and `seen` is `true`; `counts.want_to_watch` counts them and so does `counts.watched`.
 Without a `status` filter each title is listed once, under its `status`.
+A rated title with no status (rated before statuses existed) counts as seen, so it is listed as `watched` (its `updatedAt` is
+the rating's date) with `status=watched` and without a filter, and `counts.watched` includes it (2026-12-06).
 
 **StatusChange**: `{tmdbId, type, title, year, posterUrl, status, previousStatus, onWatchlist}`. `status` and `previousStatus`
 are the title's status after and before (so `want_to_watch` on a Watched title answers `watched` / `watched`, `onWatchlist: true`).

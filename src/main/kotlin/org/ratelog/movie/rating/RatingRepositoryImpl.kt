@@ -18,8 +18,14 @@ class RatingRepositoryImpl(
     override fun findByMovieIdAndUserId(movieId: Movie.Id, userId: User.Id): Rating? =
         ratingDAO.findFirstByMovieIdAndUserId(movieId.value, userId.value)?.toDomain()
 
+    /** A new rating is an upsert (fork, 2026-12-06): two overlapping first saves end as one rating, the later score. */
     override fun save(rating: Rating) {
-        rating.toEntity().let(ratingDAO::save)
+        val e = rating.toEntity()
+        if (e.id != null) ratingDAO.save(e)
+        else ratingDAO.upsert(
+            e.movieId, e.userId, e.directing, e.cinematography, e.acting, e.soundtrack, e.screenplay,
+            e.createdAtEpochMs, e.score, e.reviewTitle, e.reviewText,
+        )
     }
 
     override fun deleteById(ratingId: Rating.Id) {

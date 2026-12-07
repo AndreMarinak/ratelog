@@ -11,7 +11,8 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
 (`watchlist_entries`, the watchlist independent of the status), saved lists `V1142` (`saved_lists`), title credits `V1143`
 (`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), official list categories and share links
 `V1146–1147` (`V1146` `official_lists.category`), security limits pass `V1148–1149` (`V1148` case-insensitive unique
-usernames, created only when no clash exists).
+usernames, created only when no clash exists), rating integrity fixes `V1151–1152` (`V1151` merges duplicate ratings and
+adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`).
 
 ## Build now (in suggested order)
 

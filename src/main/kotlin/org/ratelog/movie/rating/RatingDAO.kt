@@ -1,6 +1,7 @@
 package org.ratelog.movie.rating
 
 import org.springframework.data.annotation.Id
+import org.springframework.data.jdbc.repository.query.Modifying
 import org.springframework.data.jdbc.repository.query.Query
 import org.springframework.data.relational.core.mapping.Column
 import org.springframework.data.relational.core.mapping.Table
@@ -43,6 +44,29 @@ data class RatedMovieRow(
 @Repository
 interface RatingDAO : CrudRepository<RatingEntity, Long> {
     fun findFirstByMovieIdAndUserId(movieId: Long, userId: Long): RatingEntity?
+
+    /**
+     * Fork (2026-12-06): a new rating, or (when another request saved this title first: a double tap, two tabs, an API
+     * retry) an update of that one, on the unique `(user_id, movie_id)` key from V1151. The first rating date stays.
+     */
+    @Modifying
+    @Query(
+        """
+        INSERT INTO movie_ratings (movie_id, user_id, directing, cinematography, acting, soundtrack, screenplay,
+                                   created_at_epoch_ms, score, review_title, review_text)
+        VALUES (:movieId, :userId, :directing, :cinematography, :acting, :soundtrack, :screenplay,
+                :createdAtEpochMs, :score, :reviewTitle, :reviewText)
+        ON CONFLICT (user_id, movie_id) DO UPDATE SET
+            directing = EXCLUDED.directing, cinematography = EXCLUDED.cinematography, acting = EXCLUDED.acting,
+            soundtrack = EXCLUDED.soundtrack, screenplay = EXCLUDED.screenplay, score = EXCLUDED.score,
+            review_title = EXCLUDED.review_title, review_text = EXCLUDED.review_text
+        """
+    )
+    fun upsert(
+        movieId: Long, userId: Long,
+        directing: Double?, cinematography: Double?, acting: Double?, soundtrack: Double?, screenplay: Double?,
+        createdAtEpochMs: Long, score: Double?, reviewTitle: String?, reviewText: String?,
+    ): Int
 
     /**
      * Ranked by score, or by one category when `ratingCategory` is set. Quick ratings have no

@@ -139,7 +139,7 @@ class SeenWebTest {
 
         val a = mav.model["titleActions"] as TitleActionsView
         assertTrue(a.seen)
-        assertFalse(a.seenLocked, "shows are never locked")
+        assertTrue(a.seenLocked, "a show rated as a whole is locked like a rated movie (2026-12-06)")
         assertFalse(response.ratedBySeason)
     }
 

@@ -44,7 +44,11 @@ class InMemoryRatingRepository(private val tags: InMemoryTagRepository? = null) 
     }
 
     override fun save(rating: Rating) {
-        val ratingToSave = if (rating.id == null) {
+        // Like the database's unique (user, movie) key and the upsert (2026-12-06): a second new rating updates the first.
+        val existing = if (rating.id == null) store.values.find { it.movieId == rating.movieId && it.userId == rating.userId } else null
+        val ratingToSave = if (existing != null) {
+            rating.copy(id = existing.id, createdAt = existing.createdAt)
+        } else if (rating.id == null) {
             rating.copy(id = Rating.Id(idGenerator.getAndIncrement()))
         } else {
             rating

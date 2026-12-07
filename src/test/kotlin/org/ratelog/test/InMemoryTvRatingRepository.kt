@@ -5,19 +5,25 @@ import org.ratelog.Rank
 import org.ratelog.tag.Tag
 import org.ratelog.RatingCategory
 import org.ratelog.tvshow.TvShow
+import org.ratelog.Score
 import org.ratelog.tvshow.rating.TvRating
+import org.ratelog.tvshow.rating.TvRatingChanges
 import org.ratelog.tvshow.rating.TvRatingRepository
 import org.ratelog.user.User
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/** Pass [tags] to make the ranking honor the tag filter. */
+/**
+ * Pass [tags] to make the ranking honor the tag filter. Like the real repository (fork, 2026-12-06), a read remembers what
+ * it read ([TvRating.stored]) and a save applies only what changed since, one rating per user and show.
+ */
 class InMemoryTvRatingRepository(private val tags: InMemoryTagRepository? = null) : TvRatingRepository {
     private val store = ConcurrentHashMap<TvRating.Id, TvRating>()
     private val idGenerator = AtomicLong(1)
 
     override fun findByTvShowIdAndUserId(tvShowId: TvShow.Id, userId: User.Id): TvRating? =
         store.values.find { it.tvShowId == tvShowId && it.userId == userId }
+            ?.let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
 
     override fun findRankedByUserIdWithFilters(
         userId: User.Id,
@@ -44,15 +50,29 @@ class InMemoryTvRatingRepository(private val tags: InMemoryTagRepository? = null
     }
 
     override fun save(rating: TvRating) {
-        val ratingToSave = if (rating.id == null) {
-            rating.copy(id = TvRating.Id(idGenerator.getAndIncrement()))
-        } else {
-            rating
+        val existing = store.values.find { it.tvShowId == rating.tvShowId && it.userId == rating.userId }
+        if (existing == null) {
+            val id = rating.id ?: TvRating.Id(idGenerator.getAndIncrement())
+            store[id] = rating.copy(id = id, stored = null)
+            return
         }
-        store[ratingToSave.id!!] = ratingToSave
+        val changes = TvRatingChanges.of(rating)
+        val seasons = existing.seasonRatings
+            .filter { it.seasonNumber !in changes.deletedSeasons && changes.savedSeasons.none { s -> s.seasonNumber == it.seasonNumber } }
+            .plus(changes.savedSeasons)
+            .sortedBy { it.seasonNumber.value }
+        val showScore = if (changes.showScoreChanged) rating.showScore else existing.showScore
+        val showRatedAt = if (changes.showScoreChanged) rating.showRatedAt else existing.showRatedAt
+        store[existing.id!!] = existing.copy(
+            seasonRatings = seasons,
+            showScore = showScore,
+            showRatedAt = showRatedAt,
+            score = if (seasons.isEmpty()) showScore else Score(seasons.map { it.score.value }.average()),
+            stored = null,
+        )
     }
 
     override fun deleteById(tvRatingId: TvRating.Id) {
-        store.remove(tvRatingId)
+        if (store[tvRatingId]?.seasonRatings.isNullOrEmpty()) store.remove(tvRatingId)
     }
 }

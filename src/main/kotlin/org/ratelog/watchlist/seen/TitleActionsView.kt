@@ -80,8 +80,10 @@ data class TitleActionsView(
             onWatchlist: Boolean,
             rewatch: RewatchSummary = RewatchSummary.NONE,
             zone: ZoneId = ZoneId.systemDefault(),
+            /** A show with a whole-show score and no rated seasons: its Seen is locked like a rated movie's. */
+            ratedAsWhole: Boolean = false,
         ): TitleActionsView {
-            val state = SeenState(status, rated, isTv = type == MediaType.tvshow, onWatchlist = onWatchlist)
+            val state = SeenState(status, rated, isTv = type == MediaType.tvshow, onWatchlist = onWatchlist, ratedAsWhole = ratedAsWhole)
             val upcoming = ReleaseRules.isUpcoming(type, releaseDate, tmdbStatus, today)
             val isTv = type == MediaType.tvshow
             return TitleActionsView(

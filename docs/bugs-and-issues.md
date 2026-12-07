@@ -129,6 +129,43 @@ Problems found while building and running the fork: what happened, the cause, an
   now, and a test checks the rendered trigger has one link and no close button. Name fragments so they can't match a tag
   (`button`, `form`, `a`, `nav`...) when the file has other elements of that name; `share :: button` is safe only because its
   file has no other `<button>`.
+- **The same title could be rated twice** (found 2026-12-06): nothing in the database stopped two overlapping first ratings
+  (two quick taps on the poster's score picker, two tabs, an API retry), so 8 overlapping `PUT /api/v1/ratings/movie/949`
+  left 8 rows (listed 8 times, Stats counting 8, deleting one left a "ghost" with another score). Fix: `V1151` merges any
+  duplicates (the newest row keeps its scores, with the earliest date and any review only an older copy had; shows keep the
+  newest whole-show score and get their score recomputed) and adds unique keys on `movie_ratings (user_id, movie_id)`,
+  `tv_ratings (user_id, tv_show_id)` and `season_ratings (user_id, tv_show_id, season_number)`. A new movie rating is an
+  upsert on that key (`RatingDAO.upsert`), TV saves are serialized per show (above), and the API's movie PUT updates the
+  rating another request just created instead of answering 409. Test: `ApiRatingControllerTest`; the migration was run on a
+  database seeded with duplicates.
+
+- **Two quick TV rating saves could drop a season** (found 2026-12-06): every TV save deleted all of the show's season rows and
+  re-inserted the list read at the start of the request, so overlapping saves undid each other (seasons 2-7 rated in
+  overlapping pairs kept only 1, 2, 5, 6; a season saved with a whole-show score was lost), all with a success message.
+  Fix: `TvRatingRepositoryImpl.save` takes a per-user, per-show transaction lock (`pg_advisory_xact_lock`, works before the
+  rating row exists) and writes only what changed since the rating was read (`TvRating.stored`, `TvRatingChanges`): the
+  seasons added, changed or deleted and the whole-show score; the show's score is then recomputed from the rows in SQL.
+  Removing an emptied rating row skips it if a season was saved meanwhile. Test: `TvRatingChangesTest`.
+
+- **"Mark as not seen" on a show rated as a whole moved it to Watching** (found 2026-12-06): the Seen toggle sent every
+  seen, rated show back to Watching, and "rated" includes a whole-show score, so a show with one score and no rated seasons
+  landed in Continue watching with the toast "you rated seasons of it". Fix: a show rated as a whole is like a rated movie
+  (`SeenState.ratedAsWhole`): while it's seen, its Seen is locked by the score (the title page hides "Mark as not seen" and
+  says the rating keeps it seen; the toggle answers "You rated it... Delete the rating to un-see it"). Making it truly not
+  seen would mean deleting the score or changing the seen rule in every query; shows rated by season still go back to
+  Watching. Test: `ToggleSeenHandlerTest`, `ActionsViewTest`.
+- **Rating a title from its poster ★ on the watchlist's To watch tab broke the tile** (found 2026-12-06): `tile-rate.js`
+  dropped the Remove button of any rated, Watched tile (meant for the Seen tab only), so a rewatch lost its Remove; and a
+  title rated before statuses existed (no status, on the watchlist) went from "Want to watch" to "Watched", which the script
+  read as leaving the tab: the tile vanished and the counts moved while it was still on the watchlist. Fix:
+  `applyWatchlistPage` checks the open tab: To watch keeps a tile while it's on the watchlist, Seen while it's seen, other tabs
+  follow the status; Remove is dropped only on the Seen tab.
+- **Titles rated before statuses existed were missing from the Seen tab** (found 2026-12-06): they count as seen everywhere
+  (title pages, tiles, list progress, Stats), but the Seen tab and `GET /api/v1/statuses?status=watched` only listed Watched
+  status rows, and `V1020` (statuses) backfilled none. Fix, without rewriting data: `LegacySeenRepository` (one query: a rating
+  and no status) adds them to the Seen tab, the unfiltered API list and `counts.watched`, as Watched dated by the rating.
+  Test: `GetWatchlistHandlerTest`.
+
 - **The API key icon was off the screen on phones** (user, 2026-12-06: "can I see the token icon on mobile and click it?"):
   on your own profile the header row (name + edit / import / stats / key icons) didn't wrap, because its wrap rule lives in
   `follow.css`, which `profile.html` only loaded on other people's profiles (for the Follow button). On a 390px iPhone the key

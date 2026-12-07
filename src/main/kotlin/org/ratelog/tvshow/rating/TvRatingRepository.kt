@@ -31,8 +31,15 @@ data class TvRating(
     val showScore: Score? = null,
     /** When [showScore] was last set (feed, "Recently rated"). */
     val showRatedAt: Instant? = null,
+    /**
+     * Fork (2026-12-06): the seasons and whole-show score as read from the database (null for a new rating). A save
+     * writes only what differs from it ([TvRatingChanges]), so two saves at the same moment never undo each other.
+     */
+    val stored: Stored? = null,
 ) {
     data class Id(val value: Long)
+
+    data class Stored(val seasonRatings: List<SeasonRating>, val showScore: Score?, val showRatedAt: Instant?)
 
     /** Rated at all: a season, or the whole show. */
     val isRated: Boolean get() = seasonRatings.isNotEmpty() || showScore != null
@@ -153,6 +160,8 @@ interface TvRatingRepository {
     /** `offset`: ranked titles to skip (fork, ranking scroll: the Ratings tab loads a page at a time). */
     fun findRankedByUserIdWithFilters(userId: User.Id, genreId: String?, limit: Int, name: String?, ratingCategory: String?, tagId: Tag.Id? = null, offset: Int = 0): List<Pair<Rank, TvRating>>
 
+    /** Writes only what changed since [TvRating.stored]: the seasons added, changed or deleted, and the whole-show score. */
     fun save(rating: TvRating)
+    /** Removes the show's rating row (and its whole-show score), unless a season rating was saved meanwhile. */
     fun deleteById(tvRatingId: TvRating.Id)
 }

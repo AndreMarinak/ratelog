@@ -101,6 +101,51 @@ class ApiRatingControllerTest {
     }
 
     @Test
+    fun `fork 2026-12-06 - PUT movie racing another request that just rated it updates that rating instead of a 409`() {
+        givenLocalMovie()
+        ratings.save(org.ratelog.movie.rating.Rating.create(movieId(949), user.id!!, org.ratelog.RatingInput.Quick(org.ratelog.Score(6.0)), review = null, now = java.time.Instant.EPOCH))
+        // The controller's own check ran just before the other request's rating was committed.
+        var stale = true
+        val racing = object : org.ratelog.movie.rating.RatingRepository by ratings {
+            override fun findByMovieIdAndUserId(movieId: Movie.Id, userId: org.ratelog.user.User.Id) =
+                if (stale) { stale = false; null } else ratings.findByMovieIdAndUserId(movieId, userId)
+        }
+        val raced = ApiRatingController(
+            mediaImporter = MediaImporter(tmdbClient, movies, movieDescriptions, shows, showDescriptions),
+            ratingRepository = racing,
+            tvRatingRepository = tvRatings,
+            tvShowRepository = shows,
+            addRatingHandler = AddRatingHandler(ratings),
+            updateRatingHandler = UpdateRatingHandler(ratings),
+            deleteRatingHandler = DeleteRatingHandler(movies, ratings),
+            addSeasonRatingHandler = AddSeasonRatingHandler(tvRatings),
+            updateSeasonRatingHandler = UpdateSeasonRatingHandler(tvRatings),
+            deleteSeasonRatingHandler = DeleteSeasonRatingHandler(shows, tvRatings),
+            rateShowHandler = RateShowHandler(shows, tvRatings),
+            deleteShowRatingHandler = DeleteShowRatingHandler(tvRatings),
+        )
+
+        val response = raced.rateMovie(user, 949, RatingRequest(score = 9.0))
+
+        assertEquals(HttpStatus.OK, response.statusCode)
+        assertEquals(9.0, response.body!!.score)
+        assertEquals(9.0, ratings.findByMovieIdAndUserId(movieId(949), user.id!!)!!.score?.value)
+    }
+
+    @Test
+    fun `fork 2026-12-06 - two new ratings of the same title end as one, with the later score`() {
+        givenLocalMovie()
+        listOf(7.0, 8.0).forEach {
+            ratings.save(org.ratelog.movie.rating.Rating.create(movieId(949), user.id!!, org.ratelog.RatingInput.Quick(org.ratelog.Score(it)), review = null, now = java.time.Instant.EPOCH))
+        }
+
+        val listed = controller.list(user, "movie").movies!!
+
+        assertEquals(1, listed.size, "a double tap used to leave two ratings")
+        assertEquals(8.0, listed.single().score)
+    }
+
+    @Test
     fun `PUT movie again with categories switches to detailed and keeps the review when it is left out`() {
         givenLocalMovie()
         controller.rateMovie(user, 949, RatingRequest(score = 8.5, reviewTitle = "Title", reviewText = "Text"))

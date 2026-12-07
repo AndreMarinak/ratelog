@@ -1,6 +1,7 @@
 package org.ratelog.tvshow.rating
 
 import org.springframework.data.annotation.Id
+import org.springframework.data.jdbc.repository.query.Modifying
 import org.springframework.data.jdbc.repository.query.Query
 import org.springframework.data.relational.core.mapping.Column
 import org.springframework.data.relational.core.mapping.Table
@@ -58,6 +59,39 @@ data class RatedTvRow(
 @Repository
 interface TvRatingDAO : CrudRepository<TvRatingEntity, Long> {
     fun findFirstByTvShowIdAndUserId(tvShowId: Long, userId: Long): Optional<TvRatingEntity>
+
+    /**
+     * Fork (2026-12-06): one TV rating save at a time per user and show, until the transaction ends (works before the
+     * show has a rating row, unlike a row lock). Saves only write their own changes, so the next one keeps them.
+     */
+    @Query("SELECT COUNT(*) FROM (SELECT pg_advisory_xact_lock(hashtextextended('tv_rating:' || CAST(:userId AS TEXT) || ':' || CAST(:tvShowId AS TEXT), 0))) l")
+    fun lockShowRating(userId: Long, tvShowId: Long): Long
+
+    @Modifying
+    @Query("UPDATE tv_ratings SET show_score = :showScore, show_rated_at_epoch_ms = :showRatedAt WHERE user_id = :userId AND tv_show_id = :tvShowId")
+    fun updateShowScore(userId: Long, tvShowId: Long, showScore: Double?, showRatedAt: Long?): Int
+
+    /** The show's score from the rows as they are now: the average of its rated seasons, else the whole-show score. */
+    @Modifying
+    @Query(
+        """
+        UPDATE tv_ratings tr
+        SET score = COALESCE((SELECT AVG(sr.score) FROM season_ratings sr
+                              WHERE sr.user_id = tr.user_id AND sr.tv_show_id = tr.tv_show_id), tr.show_score)
+        WHERE tr.user_id = :userId AND tr.tv_show_id = :tvShowId
+        """
+    )
+    fun recomputeScore(userId: Long, tvShowId: Long): Int
+
+    @Modifying
+    @Query(
+        """
+        DELETE FROM tv_ratings tr
+        WHERE tr.id = :id
+          AND NOT EXISTS (SELECT 1 FROM season_ratings sr WHERE sr.user_id = tr.user_id AND sr.tv_show_id = tr.tv_show_id)
+        """
+    )
+    fun deleteIfEmpty(id: Long): Int
 
     /**
      * Ranked by score, or by one category when `ratingCategory` is set. A show's category score is the
@@ -125,4 +159,24 @@ interface TvRatingDAO : CrudRepository<TvRatingEntity, Long> {
 @Repository
 interface SeasonRatingDAO : CrudRepository<SeasonRatingEntity, Long> {
     fun findByTvShowIdAndUserId(tvShowId: Long, userId: Long): List<SeasonRatingEntity>
+
+    /** Fork (2026-12-06): replaces one season's scores and review (its date stays). 0 when the season isn't rated. */
+    @Modifying
+    @Query(
+        """
+        UPDATE season_ratings
+        SET directing = :directing, cinematography = :cinematography, acting = :acting, soundtrack = :soundtrack,
+            screenplay = :screenplay, score = :score, review_title = :reviewTitle, review_text = :reviewText
+        WHERE user_id = :userId AND tv_show_id = :tvShowId AND season_number = :seasonNumber
+        """
+    )
+    fun updateSeason(
+        userId: Long, tvShowId: Long, seasonNumber: Int,
+        directing: Double?, cinematography: Double?, acting: Double?, soundtrack: Double?, screenplay: Double?,
+        score: Double, reviewTitle: String?, reviewText: String?,
+    ): Int
+
+    @Modifying
+    @Query("DELETE FROM season_ratings WHERE user_id = :userId AND tv_show_id = :tvShowId AND season_number = :seasonNumber")
+    fun deleteSeason(userId: Long, tvShowId: Long, seasonNumber: Int): Int
 }
