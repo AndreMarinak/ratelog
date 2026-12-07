@@ -160,7 +160,7 @@ class ListSuggestionsControllerTest {
     }
 
     @Test
-    fun `limit is the grid's, capped at ten batches; the row ignores it`() {
+    fun `limit is the grid's, capped at ten batches, the row ignores it`() {
         whenever(client.recommendations(any(), any(), any(), any())).thenReturn(recs(*(1..250).toList().toIntArray()).right())
         val pixar = list(user, 862)
 

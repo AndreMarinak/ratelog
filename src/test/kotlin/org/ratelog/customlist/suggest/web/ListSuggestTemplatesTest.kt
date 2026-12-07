@@ -195,7 +195,7 @@ class ListSuggestTemplatesTest {
         assertTrue(Regex("""data-suggest-dismiss\s+title="Not interested" aria-label="Not interested in &quot;Toy Story 3&quot;"""").containsMatchIn(html), html)
 
         // Discover's row "More" (a link that opens the grid, no circular arrow), scroll arrows; no "Start over" yet.
-        assertTrue(Regex("""<a class="home-row-more" href="/list/7\?suggest=all" data-suggest-more\s+aria-label="More suggestions">"""").containsMatchIn(html), html)
+        assertTrue(Regex("""<a class="home-row-more" href="/list/7\?suggest=all" data-suggest-more\s+aria-label="More suggestions">""").containsMatchIn(html), html)
         assertTrue(html.contains("""<span>More</span>"""))
         assertTrue(html.contains("""data-lucide="arrow-right""""))
         assertFalse(html.contains("refresh-cw"))
@@ -272,7 +272,7 @@ class ListSuggestTemplatesTest {
     }
 
     @Test
-    fun `the grid's last batch ends with That's all and Start over; a grid that fit in one batch just ends`() {
+    fun `the grid's last batch ends with That's all and Start over, a grid that fit in one batch just ends`() {
         val last = grid(views.row(suggestions(batch.take(2), remaining = 0, skipped = true)))
         assertFalse(last.contains("data-suggest-load-more"))
         assertTrue(last.contains("That&#39;s all the suggestions for now."), last)
