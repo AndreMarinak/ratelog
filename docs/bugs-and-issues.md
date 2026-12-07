@@ -101,6 +101,9 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Two Stats buttons on the laptop profile** (user, 2026-12-07): the header's Stats icon and the profile's own Stats button showed
+  at the same time from 901px. The profile one is now phones-only (`follow.css`); on phones the header icons are hidden.
+
 - **Every visitor looked like the same address on Railway (2026-12-07, fixed the same night).**
   - The new client-address default, `forwarded-for`, took the right-most `X-Forwarded-For` entry. On Railway that
     entry is the edge's own public address, so the sign-in lock and the signed-out request limit counted all visitors

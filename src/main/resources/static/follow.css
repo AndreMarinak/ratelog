@@ -109,3 +109,11 @@ button.follow-btn:focus-visible {
     overflow-wrap: anywhere;
   }
 }
+
+/* Fork (2026-12-07, user: "Double stats button on laptop?"): from 901px the site header already shows the Stats icon,
+   so the profile's own Stats button is phone-only (on phones the header icons are hidden; Stats is also in the ☰ sheet). */
+@media (min-width: 901px) {
+  .profile-stats-link {
+    display: none;
+  }
+}

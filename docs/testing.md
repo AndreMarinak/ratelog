@@ -54,7 +54,8 @@ Against a shared app (the long-lived 8110 one): run suites one after another, ne
 account), and never with a wrong password (login lockout after 10 failures per username in 15 minutes).
 
 **If `setup` fails at `#newTokenValue`**, the test account has hit the 20-token limit. That happened on 2026-12-06, from check
-scripts that created tokens and never revoked them. Clear the leftovers in the test database only (never live):
+scripts that created tokens and never revoked them. Clear the leftovers in the test database only (never live), and only when no suite or agent is using that account (deleting
+every token mid-run broke a running suite on 2026-12-07; prefer deleting by name, e.g. `name like 'sharecheck%'`):
 `docker exec ratelog-postgres psql -U postgres -d <test db> -c "delete from api_tokens where user_id=1;"`. Check scripts must
 revoke every token they create, even when they fail (`finally`).
 

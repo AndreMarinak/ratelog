@@ -6,8 +6,9 @@ From the later-features list the user picked one: *"go with the stats"* (your ye
 on hold. Code: `org.ratelog.stats` (`StatsDAO`, `StatsRepository`, `StatsCalculator`, `GetStatsHandler`,
 `StatsRuntimeFiller`, `web/StatsController`), `api/stats/ApiStatsController`, `templates/stats.html`, `static/stats.css`.
 
-- **`/stats`, your own stats only.** Linked from the profile (chart icon next to the key), the phone menu sheet and the
-  desktop header (an icon beside the profile one); no new bottom-nav tab. Title pages opened from it say "← Stats". Viewing
+- **`/stats`, your own stats only.** Linked from the profile (chart icon next to the key, **phones only** since 2026-12-07: on
+  laptops the header icon was a second Stats button right above it, user: "Double stats button on laptop?"), the phone menu
+  sheet and the desktop header (an icon beside the profile one); no new bottom-nav tab. Title pages opened from it say "← Stats". Viewing
   someone else's stats is a possible follow-up, not in this version (the API has no user parameter either).
 - **Year switcher:** this year (the default, also when the year is empty), every earlier year with something rated or seen,
   and "All time". Plain links (`/stats`, `/stats?year=2025`, `/stats?year=all`) that apply in place and replace the URL
