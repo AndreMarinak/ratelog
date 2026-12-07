@@ -1,0 +1,132 @@
+/* Fork (2026-12-07): Admin > Usage (templates/admin/usage.html). Phone first: stacked cards, a table that scrolls
+   sideways inside its own box from the small widths up; from 760px the two services sit side by side. */
+
+.admin-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+
+  a {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    color: var(--text-soft);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  a.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--text);
+  }
+}
+
+.usage-intro {
+  margin: 0 0 14px;
+  color: var(--text-soft);
+}
+
+.usage-today {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 18px;
+
+  @media (min-width: 760px) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  h3 {
+    margin: 0 0 10px;
+  }
+}
+
+.usage-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+  margin: 0;
+
+  div {
+    min-width: 0;
+  }
+
+  dt {
+    color: var(--text-soft);
+    font-size: 0.9rem;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.usage-meter {
+  margin: 0 0 12px;
+
+  .usage-meter-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-weight: 600;
+  }
+
+  .usage-meter-track {
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 241, 230, 0.08);
+    overflow: hidden;
+  }
+
+  .usage-meter-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  &.is-near .usage-meter-fill {
+    background: var(--danger);
+  }
+}
+
+.usage-note {
+  margin: 10px 0 0;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+}
+
+.usage-table-wrap {
+  overflow-x: auto;
+}
+
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th, td {
+    padding: 8px 10px;
+    text-align: right;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th:first-child, td:first-child {
+    text-align: left;
+  }
+
+  th {
+    color: var(--text-soft);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  td.zero {
+    color: var(--text-soft);
+    opacity: 0.6;
+  }
+}

@@ -74,3 +74,6 @@ ratelog:
     max-wait-seconds: ${RATELOG_TMDB_MAX_WAIT_SECONDS:5}
     per-account-in-flight: ${RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT:3}
     search-cache-minutes: 10
+  # Fork (2026-12-07): the MDBList free tier allows 1,000 requests a day; only the "86 of 1,000" bar on Admin > Usage uses this.
+  mdblist:
+    daily-limit: ${RATELOG_MDBLIST_DAILY_LIMIT:1000}

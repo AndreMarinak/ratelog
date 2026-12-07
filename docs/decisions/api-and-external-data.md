@@ -27,3 +27,13 @@
   (`rottentomatoes.com/search?search=<title>`) because there is no free way to resolve RT's page id (see "External scores via
   MDBList"); the app never fetches RT. When MDBList has RT scores, the existing score badge is already that link, so the plain
   badge is left out and there is never a second RT badge.
+- **Internal usage meter, Admin > Usage** (user, 2026-12-07: "Yes build the internal usage meter tool"). Counts per UTC day, by source:
+  TMDB requests sent, busy refusals (permit wait timed out in `TmdbRateLimiter`) and error responses; MDBList requests sent, 429s,
+  other errors and calls skipped while paused. "Sent" and errors are counted by `usage/ApiUsageInterceptor`, one line in every
+  `RestClient` builder (a test fails if a new client forgets it), so all six TMDB clients and MDBList are covered at the real HTTP
+  call, not at the permit. Counts are atomics in memory (`ApiUsageMeter`, never throws) and `ApiUsageService` upserts them into
+  `api_usage_daily` (V1155) every minute and on shutdown, so a deploy loses at most the last unflushed seconds; a failed flush logs
+  one line and retries. 90 days are kept (daily cleanup at 00:15 UTC). Cache hits are not counted. The page shows today's numbers,
+  MDBList as "86 of 1,000" with a bar (`RATELOG_MDBLIST_DAILY_LIMIT`, default 1000), and 14 days newest first. Why UTC: MDBList's
+  public docs do not say when its day resets (the app's backoff already treats it as 00:00 UTC), so the page says so. 
+  A 404 from MDBList is a normal "no scores" answer, not an error.

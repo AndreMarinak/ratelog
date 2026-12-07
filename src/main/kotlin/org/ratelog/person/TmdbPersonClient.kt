@@ -45,6 +45,7 @@ class TmdbPersonClient(
     private val searchCache = TtlCache<String, List<PersonSummary>>(SEARCH_TTL, maxEntries = 300, clock)
 
     private val restClient: RestClient = RestClient.builder()
+        .requestInterceptor(org.ratelog.usage.ApiUsageInterceptor(org.ratelog.usage.UsageSource.tmdb))
         .baseUrl(baseUrl)
         .requestFactory(
             JdkClientHttpRequestFactory(

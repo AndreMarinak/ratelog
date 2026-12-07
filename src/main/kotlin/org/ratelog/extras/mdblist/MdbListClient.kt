@@ -50,6 +50,7 @@ class MdbListClient(
     }
 
     private val restClient: RestClient = RestClient.builder()
+        .requestInterceptor(org.ratelog.usage.ApiUsageInterceptor(org.ratelog.usage.UsageSource.mdblist))
         .baseUrl(baseUrl)
         .requestFactory(
             JdkClientHttpRequestFactory(
@@ -70,7 +71,10 @@ class MdbListClient(
     fun fetch(type: MediaType, tmdbId: TmdbId): Either<MdbListError, ExternalScores> {
         val apiKey = currentKey()
         if (apiKey.isEmpty()) return MdbListError.NotConfigured.left()
-        backoff.blockedUntil()?.let { return MdbListError.RateLimited(it).left() }
+        backoff.blockedUntil()?.let {
+            org.ratelog.usage.ApiUsageMeter.shared.record(org.ratelog.usage.UsageSource.mdblist, org.ratelog.usage.UsageMetric.skipped_paused)
+            return MdbListError.RateLimited(it).left()
+        }
 
         val mdbType = when (type) {
             MediaType.movie -> "movie"

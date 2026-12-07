@@ -77,6 +77,7 @@ class SecurityChainIntegrationTest {
 
         @GetMapping("/settings/api/guide.md") fun guide() = "# guide"
         @GetMapping("/admin/configuration") fun admin() = "admin page"
+        @GetMapping("/admin/usage") fun usage() = "usage page"
         @GetMapping("/accounts/new") fun addAccount() = "add account page"
         @PostMapping("/write") fun write() = "saved"
     }
@@ -253,6 +254,14 @@ class SecurityChainIntegrationTest {
 
         val user = signedIn(aUser(Role.USER))
         assertEquals("/profile", mvc.perform(get("/accounts/new").session(user)).andReturn().response.redirectedUrl)
+    }
+
+    @Test
+    fun `the usage page is for admins only`() {
+        assertEquals("usage page", mvc.perform(get("/admin/usage").session(signedIn(aUser(Role.ADMIN)))).andReturn().response.contentAsString)
+        assertEquals("usage page", mvc.perform(get("/admin/usage").session(signedIn(aUser(Role.SUPERADMIN)))).andReturn().response.contentAsString)
+        assertEquals("/profile", mvc.perform(get("/admin/usage").session(signedIn(aUser(Role.MANAGER)))).andReturn().response.redirectedUrl)
+        assertEquals("/profile", mvc.perform(get("/admin/usage").session(signedIn(aUser(Role.USER)))).andReturn().response.redirectedUrl)
     }
 
     @Test

@@ -1,5 +1,8 @@
 package org.ratelog.tmdb
 
+import org.ratelog.usage.ApiUsageMeter
+import org.ratelog.usage.UsageMetric
+import org.ratelog.usage.UsageSource
 import org.ratelog.user.AppUserDetails
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -46,9 +49,14 @@ class TmdbRateLimiter(
     fun acquire() {
         val wait = if (patientThread.get() == true) PATIENT_WAIT else maxWait
         enterAccountSlot(wait)
-        if (!semaphore.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS)) throw TmdbBusyException()
+        if (!semaphore.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS)) throw busy()
         val delay = max(0L, windowMillis / maxRequestsPerSecond - 1)
         Thread.sleep(delay)
+    }
+
+    private fun busy(): TmdbBusyException {
+        ApiUsageMeter.shared.record(UsageSource.tmdb, UsageMetric.busy)
+        return TmdbBusyException()
     }
 
     /** Slots in use for [accountId] (tests). */
@@ -60,7 +68,7 @@ class TmdbRateLimiter(
         if (attributes.getAttribute(SLOT_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST) != null) return
         val accountId = (SecurityContextHolder.getContext().authentication?.principal as? AppUserDetails)?.id?.value ?: return
         val slots = accountSlots.computeIfAbsent(accountId) { Semaphore(perAccountInFlight) }
-        if (!slots.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS)) throw TmdbBusyException()
+        if (!slots.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS)) throw busy()
         attributes.setAttribute(SLOT_ATTRIBUTE, true, RequestAttributes.SCOPE_REQUEST)
         attributes.registerDestructionCallback(SLOT_ATTRIBUTE, { slots.release() }, RequestAttributes.SCOPE_REQUEST)
     }

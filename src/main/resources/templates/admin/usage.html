@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/head :: head(#{usage.title})}"></head>
+<body>
+<div th:replace="~{fragments/loader}"></div>
+<div class="page">
+    <header class="site-header" th:replace="~{fragments/nav :: nav(active='admin')}"></header>
+    <link rel="stylesheet" href="/usage.css">
+
+    <!--/* Fork (2026-12-07): the internal usage meter (usage/UsageController). */-->
+    <nav class="admin-tabs">
+        <a href="/admin/configuration" th:text="#{usage.tab.config}">Configuration</a>
+        <a href="/admin/usage" class="active" aria-current="page" th:text="#{usage.tab.usage}">Usage</a>
+    </nav>
+
+    <h1 th:text="#{usage.title}">Usage</h1>
+    <p class="usage-intro" th:text="#{usage.intro}">Intro</p>
+
+    <h2 th:text="#{usage.today}">Today</h2>
+    <div class="usage-today">
+        <section class="card" id="usageTmdb">
+            <h3 th:text="#{usage.tmdb}">TMDB</h3>
+            <dl class="usage-stats">
+                <div><dt th:text="#{usage.tmdb.sent}">Sent</dt><dd data-usage="tmdb-sent" th:text="${#numbers.formatInteger(today.get(T(org.ratelog.usage.UsageSource).tmdb, T(org.ratelog.usage.UsageMetric).sent), 1, 'COMMA')}">0</dd></div>
+                <div><dt th:text="#{usage.tmdb.busy}">Busy</dt><dd data-usage="tmdb-busy" th:text="${#numbers.formatInteger(today.get(T(org.ratelog.usage.UsageSource).tmdb, T(org.ratelog.usage.UsageMetric).busy), 1, 'COMMA')}">0</dd></div>
+                <div><dt th:text="#{usage.tmdb.error}">Errors</dt><dd data-usage="tmdb-error" th:text="${#numbers.formatInteger(today.get(T(org.ratelog.usage.UsageSource).tmdb, T(org.ratelog.usage.UsageMetric).error), 1, 'COMMA')}">0</dd></div>
+            </dl>
+            <p class="usage-note" th:text="#{usage.tmdb.note}">Note</p>
+        </section>
+
+        <section class="card" id="usageMdblist"
+                 th:with="used=${today.get(T(org.ratelog.usage.UsageSource).mdblist, T(org.ratelog.usage.UsageMetric).sent)}">
+            <h3 th:text="#{usage.mdblist}">MDBList</h3>
+            <div class="usage-meter" th:classappend="${mdblistNearLimit} ? 'is-near'">
+                <p class="usage-meter-label">
+                    <span th:text="#{usage.mdblist.used}">Lookups today</span>
+                    <span data-usage="mdblist-sent" th:text="#{usage.mdblist.of(${#numbers.formatInteger(used, 1, 'COMMA')}, ${#numbers.formatInteger(mdblistLimit, 1, 'COMMA')})}">86 of 1,000</span>
+                </p>
+                <div class="usage-meter-track" role="progressbar" aria-valuemin="0" th:attr="aria-valuemax=${mdblistLimit},aria-valuenow=${used}">
+                    <div class="usage-meter-fill" th:style="'width:' + ${mdblistPercent} + '%'"></div>
+                </div>
+            </div>
+            <dl class="usage-stats">
+                <div><dt th:text="#{usage.mdblist.rate_limited}">429</dt><dd data-usage="mdblist-429" th:text="${#numbers.formatInteger(today.get(T(org.ratelog.usage.UsageSource).mdblist, T(org.ratelog.usage.UsageMetric).rate_limited), 1, 'COMMA')}">0</dd></div>
+                <div><dt th:text="#{usage.mdblist.error}">Errors</dt><dd th:text="${#numbers.formatInteger(today.get(T(org.ratelog.usage.UsageSource).mdblist, T(org.ratelog.usage.UsageMetric).error), 1, 'COMMA')}">0</dd></div>
+                <div><dt th:text="#{usage.mdblist.skipped}">Skipped</dt><dd data-usage="mdblist-skipped" th:text="${#numbers.formatInteger(today.get(T(org.ratelog.usage.UsageSource).mdblist, T(org.ratelog.usage.UsageMetric).skipped_paused), 1, 'COMMA')}">0</dd></div>
+            </dl>
+            <p class="usage-note" th:text="#{usage.mdblist.limit.note}">Note</p>
+        </section>
+    </div>
+
+    <h2 th:text="#{usage.history}">The last 14 days</h2>
+    <section class="card usage-table-wrap">
+        <table class="usage-table" id="usageHistory">
+            <thead>
+            <tr>
+                <th th:text="#{usage.col.day}">Day</th>
+                <th th:text="#{usage.col.tmdb}">TMDB sent</th>
+                <th th:text="#{usage.col.busy}">Busy</th>
+                <th th:text="#{usage.col.tmdb.error}">TMDB errors</th>
+                <th th:text="#{usage.col.mdb}">MDBList sent</th>
+                <th th:text="#{usage.col.429}">429s</th>
+                <th th:text="#{usage.col.mdb.error}">MDB errors</th>
+                <th th:text="#{usage.col.skipped}">Skipped</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="d : ${history}">
+                <td th:text="${d.day}">2026-12-07</td>
+                <td th:with="n=${d.get(T(org.ratelog.usage.UsageSource).tmdb, T(org.ratelog.usage.UsageMetric).sent)}" th:classappend="${n == 0} ? 'zero'" th:text="${#numbers.formatInteger(n, 1, 'COMMA')}">0</td>
+                <td th:with="n=${d.get(T(org.ratelog.usage.UsageSource).tmdb, T(org.ratelog.usage.UsageMetric).busy)}" th:classappend="${n == 0} ? 'zero'" th:text="${#numbers.formatInteger(n, 1, 'COMMA')}">0</td>
+                <td th:with="n=${d.get(T(org.ratelog.usage.UsageSource).tmdb, T(org.ratelog.usage.UsageMetric).error)}" th:classappend="${n == 0} ? 'zero'" th:text="${#numbers.formatInteger(n, 1, 'COMMA')}">0</td>
+                <td th:with="n=${d.get(T(org.ratelog.usage.UsageSource).mdblist, T(org.ratelog.usage.UsageMetric).sent)}" th:classappend="${n == 0} ? 'zero'" th:text="${#numbers.formatInteger(n, 1, 'COMMA')}">0</td>
+                <td th:with="n=${d.get(T(org.ratelog.usage.UsageSource).mdblist, T(org.ratelog.usage.UsageMetric).rate_limited)}" th:classappend="${n == 0} ? 'zero'" th:text="${#numbers.formatInteger(n, 1, 'COMMA')}">0</td>
+                <td th:with="n=${d.get(T(org.ratelog.usage.UsageSource).mdblist, T(org.ratelog.usage.UsageMetric).error)}" th:classappend="${n == 0} ? 'zero'" th:text="${#numbers.formatInteger(n, 1, 'COMMA')}">0</td>
+                <td th:with="n=${d.get(T(org.ratelog.usage.UsageSource).mdblist, T(org.ratelog.usage.UsageMetric).skipped_paused)}" th:classappend="${n == 0} ? 'zero'" th:text="${#numbers.formatInteger(n, 1, 'COMMA')}">0</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>
