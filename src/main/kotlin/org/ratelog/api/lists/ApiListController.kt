@@ -27,7 +27,12 @@ import org.ratelog.customlist.create.CreateListHandler
 import org.ratelog.customlist.create.ListLimitPolicy
 import org.ratelog.customlist.delete.DeleteListCommand
 import org.ratelog.customlist.delete.DeleteListHandler
+import org.ratelog.customlist.official.OfficialCategory
 import org.ratelog.customlist.official.OfficialListRepository
+import org.ratelog.customlist.official.category.SetOfficialCategory
+import org.ratelog.customlist.official.category.SetOfficialCategoryError
+import org.ratelog.customlist.official.category.SetOfficialCategoryHandler
+import org.ratelog.customlist.official.effectiveCategory
 import org.ratelog.customlist.order.ListOptionsRepository
 import org.ratelog.customlist.order.ListOrder
 import org.ratelog.customlist.order.move.MoveListItem
@@ -71,6 +76,8 @@ data class ListSummaryDto(
     val url: String,
     /** Fork: the list page shows ranks (false = a plain collection; the order is kept either way). */
     val numbered: Boolean = true,
+    /** Fork (2026-12-06): an official list's tab on /lists/official (`best`, `genres`, `people`, `series`, `tv`); null otherwise. */
+    val category: String? = null,
 )
 
 data class ListItemDto(
@@ -104,6 +111,8 @@ data class ListDetailDto(
     val progress: ListProgressDto,
     /** Fork: see [ListSummaryDto.numbered]. */
     val numbered: Boolean = true,
+    /** Fork: see [ListSummaryDto.category]. */
+    val category: String? = null,
 )
 
 data class CreateListResponse(val list: ListDetailDto, val items: AddItemsResult?)
@@ -121,6 +130,7 @@ class ApiListController(
     private val getListProgressHandler: GetListProgressHandler,
     private val officialLists: OfficialListRepository,
     private val setListOfficialHandler: SetListOfficialHandler,
+    private val setOfficialCategoryHandler: SetOfficialCategoryHandler,
     private val listOptions: ListOptionsRepository,
     private val setListNumberedHandler: SetListNumberedHandler,
     private val moveListItemHandler: MoveListItemHandler,
@@ -134,7 +144,10 @@ class ApiListController(
         val official = officialLists.officialAmong(ids)
         val plain = listOptions.plainAmong(ids)
         return lists.map {
-            ListSummaryDto(it.id!!.value, it.name.value, it.isPublic, it.id in official, it.items.size, "/list/${it.id.value}", it.id !in plain)
+            ListSummaryDto(
+                it.id!!.value, it.name.value, it.isPublic, it.id in official, it.items.size, "/list/${it.id.value}", it.id !in plain,
+                category = if (it.id in official) categoryOf(it) else null,
+            )
         }
     }
 
@@ -148,6 +161,9 @@ class ApiListController(
         val official = body.isOfficial == true
         // Checked before anything is created, so a refused request leaves no list behind.
         if (official && !user.role.isAdminLike) throw forbidden(ADMIN_ONLY)
+        val category = parseCategory(body.officialCategory)
+        if (body.officialCategory != null && !user.role.isAdminLike) throw forbidden(CATEGORY_ADMIN_ONLY)
+        if (body.officialCategory != null && !official) throw badRequest("not_official", "officialCategory needs isOfficial: true")
         // Official never implies public (2026-11-23): an official list created private is hidden until made public.
         val isPublic = body.isPublic == true
         val list = createListHandler.handle(CreateListCommand(user.id!!, body.name.orEmpty(), isPublic)).fold(
@@ -159,7 +175,7 @@ class ApiListController(
             },
             { it }
         )
-        if (official) setOfficial(list.id!!, user, true)
+        if (official) setOfficial(list.id!!, user, true, category.value)
         if (body.numbered == false) setNumbered(list.id!!, user, false)
         val itemsResult = if (body.items.isEmpty()) null
         else addListItemsService.addItems(list.id!!, user.id, user.metadataLang, body.items)
@@ -180,12 +196,17 @@ class ApiListController(
         val isAdmin = user.role.isAdminLike
         val official = officialLists.isOfficial(listId)
         val changesOfficial = body.isOfficial != null && body.isOfficial != official
+        val officialAfter = if (body.isOfficial != null) body.isOfficial else official
         // An admin can mark any list and un-mark any official one, hidden (private) ones included.
-        val adminReach = isAdmin && (body.isOfficial == true || (official && body.isOfficial == false))
+        val adminReach = isAdmin && (body.isOfficial == true || (official && (body.isOfficial == false || body.officialCategory != null)))
 
         // Others' lists stay hidden (404) unless they are public official lists, or an admin is marking / un-marking.
         if (!isOwner && !(official && list.isPublic) && !adminReach) throw notFound("List $id not found")
+        // Fork (2026-12-06): an official list's category, admins only; "auto" lets the name decide again.
+        val category = parseCategory(body.officialCategory)
         if (changesOfficial && !isAdmin) throw forbidden(ADMIN_ONLY)
+        if (body.officialCategory != null && !isAdmin) throw forbidden(CATEGORY_ADMIN_ONLY)
+        if (body.officialCategory != null && !officialAfter) throw badRequest("not_official", "Only official lists have an officialCategory")
         val editsList = body.name != null || body.isPublic != null
         if ((editsList || body.numbered != null) && !isOwner) {
             throw forbidden("Only the list's owner can change its name, visibility or numbering")
@@ -205,7 +226,8 @@ class ApiListController(
                 }
             }
         }
-        if (changesOfficial && body.isOfficial == true) setOfficial(listId, user, true)
+        if (changesOfficial && body.isOfficial == true) setOfficial(listId, user, true, category.value)
+        else if (body.officialCategory != null) setCategory(listId, user, category.value)
         body.numbered?.let { setNumbered(listId, user, it) }
         return detail(customListRepository.findById(listId)!!, user)
     }
@@ -325,8 +347,32 @@ class ApiListController(
     /** Official and public: what every account sees. A private official list is hidden, its owner's only. */
     private fun isSharedOfficial(list: CustomList): Boolean = list.isPublic && officialLists.isOfficial(list.id!!)
 
-    private fun setOfficial(listId: CustomList.Id, user: User, official: Boolean) {
-        setListOfficialHandler.handle(SetListOfficial(listId, user.id!!, official)).onLeft { error ->
+    /** `officialCategory`: null when not sent; [CategoryChoice.value] null for "auto" (derived from the name). */
+    private fun parseCategory(raw: String?): CategoryChoice {
+        if (raw == null) return CategoryChoice(null)
+        if (raw.trim().equals(AUTO_CATEGORY, ignoreCase = true)) return CategoryChoice(null)
+        val category = OfficialCategory.parse(raw)
+            ?: throw badRequest("invalid_parameter", "officialCategory must be one of ${OfficialCategory.entries.joinToString(", ") { it.key }} or $AUTO_CATEGORY")
+        return CategoryChoice(category)
+    }
+
+    private data class CategoryChoice(val value: OfficialCategory?)
+
+    /** An official list's tab: the picked category, else the one its name suggests. */
+    private fun categoryOf(list: CustomList): String = effectiveCategory(officialLists.storedCategory(list.id!!), list.name.value).key
+
+    private fun setCategory(listId: CustomList.Id, user: User, category: OfficialCategory?) {
+        setOfficialCategoryHandler.handle(SetOfficialCategory(listId, user.id!!, category)).onLeft { error ->
+            throw when (error) {
+                SetOfficialCategoryError.NotAdmin -> forbidden(CATEGORY_ADMIN_ONLY)
+                SetOfficialCategoryError.ListNotFound -> notFound("List ${listId.value} not found")
+                SetOfficialCategoryError.NotOfficial -> badRequest("not_official", "Only official lists have an officialCategory")
+            }
+        }
+    }
+
+    private fun setOfficial(listId: CustomList.Id, user: User, official: Boolean, category: OfficialCategory? = null) {
+        setListOfficialHandler.handle(SetListOfficial(listId, user.id!!, official, category)).onLeft { error ->
             throw when (error) {
                 SetListOfficialError.NotAdmin -> forbidden(ADMIN_ONLY)
                 SetListOfficialError.ListNotFound -> notFound("List ${listId.value} not found")
@@ -362,15 +408,17 @@ class ApiListController(
                 )
             }
         }
+        val isOfficial = officialLists.isOfficial(list.id!!)
         return ListDetailDto(
-            id = list.id!!.value,
+            id = list.id.value,
             name = list.name.value,
             isPublic = list.isPublic,
-            isOfficial = officialLists.isOfficial(list.id),
+            isOfficial = isOfficial,
             url = "/list/${list.id.value}",
             items = items,
             progress = ListProgressDto(seen = items.count { it.seen }, total = items.size),
             numbered = listOptions.isNumbered(list.id),
+            category = if (isOfficial) categoryOf(list) else null,
         )
     }
 
@@ -385,5 +433,7 @@ class ApiListController(
         /** `PUT .../order` only reorders (no TMDB lookups), so it takes a whole long list at once. */
         const val MAX_ORDER_ITEMS = 1000
         const val ADMIN_ONLY = "Only admin tokens can change isOfficial"
+        const val CATEGORY_ADMIN_ONLY = "Only admin tokens can change officialCategory"
+        const val AUTO_CATEGORY = "auto"
     }
 }

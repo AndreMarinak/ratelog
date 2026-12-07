@@ -13,7 +13,7 @@ The decisions live in topic files under `docs/decisions/`. Read this index, then
 - [Watchlist and Seen](decisions/watchlist-and-seen.md): Seen versus Watchlist, TV auto-status, upcoming titles, the follow bell, the Watchlist page, rewatching, and the rewatch log (Watched again).
 - [Posters and tiles](decisions/posters-and-tiles.md): quick actions on every poster, rate and add to list from a tile, "Rate it?" after Seen, poster sizes and badges.
 - [Lists](decisions/lists.md): the add-to-list sheet, list progress and filters, tick-off mode, the Lists tab, the compact list header, and "Suggested for this list".
-- [Official and saved lists](decisions/official-and-saved-lists.md): official lists (table, visibility, admin switch, ordering, Discover row) and saving an official list.
+- [Official and saved lists](decisions/official-and-saved-lists.md): official lists (table, visibility, admin switch, ordering, Discover row), saving an official list, and categories (tabs on /lists/official, the series row).
 - [Home, Discover and search](decisions/home-and-discover.md): the Home dashboard and "Recommended for you", Discover rows, filters and streaming services, search results and infinite scroll.
 - [Title pages](decisions/title-pages.md): desktop and phone layouts, trailers, where to watch, series and "More like this", and back links.
 - [People and credits](decisions/people-and-credits.md): director, writers, cast, age rating and tagline on title pages, person pages and People in search.

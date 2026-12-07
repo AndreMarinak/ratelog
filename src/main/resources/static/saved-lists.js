@@ -100,5 +100,7 @@
     forms.forEach((f) => setState(f, data));
     if (key) reorder(key, data.saved);
     showToast(data.message, false);
+    // Fork (2026-12-06): pages with a "Saved" row of their own (/lists/official's All view) refresh it.
+    document.dispatchEvent(new CustomEvent('list:saved', { detail: { key, saved: data.saved } }));
   });
 })();

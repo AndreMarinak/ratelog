@@ -103,3 +103,186 @@
     padding-inline: 10px 12px;
   }
 }
+
+/* Fork (categories, 2026-12-06): /lists/official's tabs (All · Best of all time · Genres · People · Series in order ·
+   TV). One line of pills that scrolls sideways on phones instead of wrapping onto a second line. */
+.official-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 0 -4px 22px;
+  padding: 2px 4px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.official-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+.official-tab-count {
+  color: var(--text-soft);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.official-tab.active .official-tab-count {
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* All: rows like Home's. */
+.official-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.official-view.is-loading {
+  opacity: 0.6;
+  transition: opacity 0.15s ease;
+}
+
+/* The Lists tab: the line under the Official row that opens the series lists (they aren't in the row). */
+.official-series-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 6px 2px;
+  color: var(--text-soft);
+  font-weight: 600;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .official-series-link-text {
+    color: var(--text);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .official-series-link-count {
+    white-space: nowrap;
+  }
+
+  &:hover {
+    color: var(--accent);
+  }
+
+  &:hover svg:last-child {
+    transform: translateX(2px);
+  }
+}
+
+/* Admins' "Make official" / "Category…" dialog on a list page. */
+.official-category-note {
+  margin: 4px 0 14px;
+  color: var(--text-soft);
+  line-height: 1.45;
+}
+
+.official-category-choices {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-weight: 700;
+  }
+}
+
+.official-category-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  input {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  &:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.official-category-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.official-category-hint {
+  color: var(--text-soft);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .official-rows {
+    gap: 26px;
+  }
+
+  /* Phones: the pills reach the screen edges (body has 24px side padding) and scroll sideways. */
+  .official-tabs {
+    margin-inline: -24px;
+    padding-inline: 24px;
+    scroll-padding-inline: 24px;
+  }
+}

@@ -51,6 +51,7 @@ class InMemoryListSummaryRepository(
         coverPosterPaths = items.sortedBy { it.position }.mapNotNull { posterOf(it) }.take(ListSummary.COVER_SIZE),
         lastActivityEpochMs = maxOf(createdAtEpochMs, items.maxOfOrNull { it.addedAtEpochMs } ?: 0L),
         isOfficial = official?.isOfficial(id!!) == true,
+        officialCategory = official?.storedCategory(id!!),
     )
 
     private fun posterOf(item: CustomListItem): String? = when (item.mediaType) {

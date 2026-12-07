@@ -9,7 +9,8 @@ smart lists `V1060–1069`, stats `V1070–1079`, external scores `V1080–1089`
 lists (official lists and later list features) `V1120–1129` (`V1120` official lists, `V1121` list options),
 accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.show_score`), watchlist entries `V1141`
 (`watchlist_entries`, the watchlist independent of the status), saved lists `V1142` (`saved_lists`), title credits `V1143`
-(`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`).
+(`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), official list categories and share links
+`V1146–1147` (`V1146` `official_lists.category`).
 
 ## Build now (in suggested order)
 
@@ -169,6 +170,16 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
   ([docs/api.md](api.md#rewatches)). Details in
   [decisions/watchlist-and-seen.md](decisions/watchlist-and-seen.md#rewatch-log-watched-again-2026-11-24) and
   [decisions/stats.md](decisions/stats.md#rewatches-in-stats-2026-11-24).
+
+- [x] **38. Official list categories** (approved by the user 2026-12-06: sort the official lists "so the page isn't crammed" and
+  make the "… Movies in Order" lists official under their own category): `/lists/official` has tabs (All · Best of all time ·
+  Genres · People · Series in order · TV, empty ones hidden; in place, the URL replaced). All is one row per category with your
+  saved lists first in a "Saved" row; a tab is a grid. The category is stored on the official mark (`official_lists.category`,
+  migration `V1146`) when an admin picks one ("Make official" asks, "Category…" in the list's "⋯" menu), else it comes from
+  the name (one rule, `OfficialCategoryRule`). Discover's Official row leaves series out and a "Movie series in order" row
+  follows it; the Lists tab's row leaves them out with a "Movie series in order · N lists" line to the Series tab. API:
+  `officialCategory` on `PATCH` / `POST /api/v1/lists`, `category` on official lists ([docs/api.md](api.md#official-lists)).
+  Details in [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#official-list-categories-2026-12-06).
 
 ## Fixes and housekeeping done
 

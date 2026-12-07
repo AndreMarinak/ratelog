@@ -98,3 +98,55 @@ fine". My lists (Lists tab) and the home "Your lists" row show only lists you ma
 on the Lists tab, on Discover and on `/lists/official` (unchanged), with your progress and the Saved toggle; the title page
 chips and the add-to-list sheet's "Also in your saved lists" line are unchanged too. An admin's own official list is in My
 lists because they made it. `saved-lists.js` no longer refreshes My lists after a save (nothing there changes).
+
+## Official list categories (2026-12-06)
+
+The user approved on 2026-12-06: sort the official lists so `/lists/official` "isn't crammed", and make the 19 "… Movies in
+Order" series lists official under their own category. 21 official lists plus 19 series lists would be 40 cards in one grid.
+Code: `customlist/official/OfficialCategory.kt` (`OfficialCategory`, `OfficialCategoryRule`), `official/category/`
+(handler + `POST /list/{id}/official/category`), `official/browse/OfficialListsPageView.kt`, `templates/lists-official.html`,
+`fragments/official-lists.html`, `static/official-lists.{css,js}`. Migration `V1146`.
+
+- **Five categories, one per list:** `best` (Best of all time), `genres` (Genres & themes), `people`, `series` (Series in
+  order), `tv`. **Stored on the official mark** (`official_lists.category`, nullable, `CHECK`ed), because a category only means
+  something while the list is official: un-marking deletes the row and forgets the pick; re-marking starts from the name again.
+- **Unset = derived from the name, nothing hard-coded per list** (`OfficialCategoryRule.derive`, first match wins): "in Order",
+  "in Release Order", "Chronological", "Timeline Order", "Trilogy" → series; TV, television, shows, sitcoms, series → tv
+  (after series, so "MCU Chronological Order - Films + Series" stays a series list); a genre or theme word (horror, comedies,
+  laughs, Christmas, Hallmark, Disney, Pixar, animated, family, thriller...; whole words, so "Star Wars" isn't "war") → genres;
+  a person's name, 2-3 capitalised words after "Best / Top N / Greatest / Essential" and before "Movies / Films" ("Best Tom
+  Hanks Movies"), or before "'s Best" ("Tom Hanks' Best Movies"), with common non-name words ruled out ("Best New York
+  Movies", "Best Classic Hollywood Movies") → people; everything else → best (AFI, IMDb, Rotten Tomatoes, the consensus lists,
+  "Movies Every Guy Needs to See"). Genres come before people so "Best Hallmark Christmas Movies" isn't read as a person.
+  The real list names are the unit test (`OfficialCategoryRuleTest`). A list the rule gets wrong is fixed by an admin, once.
+- **The page:** tabs at the top, **All · Best of all time · Genres · People · Series in order · TV**, each with its count;
+  a tab with no lists is hidden. Pills in one line that scrolls sideways on phones (six tabs don't fit at 360px, and wrapping
+  them would take two lines). **All** is one row per category like Home's rows (heading = the long name, "Genres & themes";
+  "See all N" opens the tab), with **your saved lists first in their own "Saved" row**; the category rows then keep their usual
+  order (most recently active), since saved lists are already up top. A **tab** is that category as a grid, saved lists
+  first, as the whole page was before. `?category=series` is the tab; `?type=movie|tv` (Discover's "See all") is kept on
+  every tab. An unknown or empty category shows All.
+- **Tabs and "See all" apply in place and replace the URL** (`view-swap.js`, region `#officialView`, links group
+  `category`): they change how the same page is shown, so one Back leaves the page ("One Back leaves the page",
+  [navigation-and-reloads.md](navigation-and-reloads.md#one-back-leaves-the-page-filters-replace-navigation-pushes-2026-11-23)).
+  `official-lists.js` runs the rows' arrows after every swap, and after a Save / Saved toggle (`saved-lists.js` now fires
+  `list:saved`) it re-reads the page and replaces, adds or removes the Saved row; the toggles themselves still flip at once.
+- **Admins pick the category.** "Make official" in the list's "⋯" menu now opens a small dialog: the five categories as
+  radio choices with the name's one picked and marked "Suggested", the old confirmation's text above them, and a "Make
+  official" button (the dialog replaces the `confirm()`). An official list's menu gets **"Category…"** (same dialog, "Save"),
+  above "Remove official". Both save in place (`data-inplace="#listRegion"`, the dialog sits inside the region so it comes
+  back with the new state) with a flash: "Moved to Series in order." Picking always stores the choice, even the suggested
+  one, so a later rename doesn't move the list by surprise; the API's `"auto"` clears it.
+- **Discover:** the Official lists row keeps the headline lists and **leaves out series**; a **"Movie series in order"** row
+  ("Series in order" in TV mode) follows it with the series lists, with the same Movies / TV filter and saved-first order.
+  Both rows come from one lazy load (`DiscoverOfficialListsAdvice`), so the landing still runs one lists query, and none on
+  the grid or row fetches. The Official row's "See all N" counts every official list of the mode (its page has them all);
+  the series row's opens the Series tab.
+- **The Lists tab's Official row leaves out series too**, and a quiet line under it, **"Movie series in order · 19 lists →"**,
+  opens the Series tab. A line rather than a second row: the row exists to keep "My lists" near the top (see above), and a
+  link at the end of the row would be off-screen on a phone. If every official list were a series list, the row shows them
+  under the "Series in order" heading instead. "See all N" counts every official list.
+- **API:** official lists carry `category` (`GET /api/v1/lists/official`, `/lists/{id}`, `/lists`; `null` on ordinary
+  lists); admin tokens set it with `officialCategory` on `PATCH` (and on `POST` / `PATCH` with `isOfficial: true`), `"auto"`
+  to clear it ([api.md](../api.md#official-lists)). So marking a series list official through the API files it under
+  Series with no extra field.

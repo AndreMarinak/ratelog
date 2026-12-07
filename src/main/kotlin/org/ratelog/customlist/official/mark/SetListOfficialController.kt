@@ -2,6 +2,7 @@ package org.ratelog.customlist.official.mark
 
 import org.ratelog.annotations.CurrentUser
 import org.ratelog.customlist.CustomList
+import org.ratelog.customlist.official.OfficialCategory
 import org.ratelog.user.User
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.PathVariable
@@ -21,10 +22,12 @@ class SetListOfficialController(
     fun setOfficial(
         @PathVariable id: Long,
         @RequestParam("official") official: Boolean,
+        // Fork (2026-12-06): the "Make official" dialog's category (default: the one the name suggests). Unknown = derived.
+        @RequestParam("category", required = false) category: String?,
         @CurrentUser user: User,
         redirectAttributes: RedirectAttributes,
     ): String {
-        handler.handle(SetListOfficial(CustomList.Id(id), user.id!!, official)).fold(
+        handler.handle(SetListOfficial(CustomList.Id(id), user.id!!, official, OfficialCategory.parse(category))).fold(
             { error ->
                 val message = when (error) {
                     SetListOfficialError.ListNotFound -> "list.not.found"

@@ -64,6 +64,7 @@ class ApiListControllerProgressTest {
         getListProgressHandler = f.handler,
         officialLists = officialLists,
         setListOfficialHandler = SetListOfficialHandler(f.lists, officialLists, InMemoryUserRepository()),
+        setOfficialCategoryHandler = org.ratelog.customlist.official.category.SetOfficialCategoryHandler(f.lists, officialLists, InMemoryUserRepository()),
         listOptions = listOptions,
         setListNumberedHandler = SetListNumberedHandler(f.lists, listOptions),
         moveListItemHandler = MoveListItemHandler(f.lists, listOrder),
@@ -107,7 +108,7 @@ class ApiListControllerProgressTest {
 
         val json = jacksonObjectMapper().readTree(jacksonObjectMapper().writeValueAsString(controller.list(user, list.id!!.value)))
 
-        assertEquals(setOf("id", "name", "isPublic", "isOfficial", "url", "items", "progress", "numbered"), json.fieldNames().asSequence().toSet())
+        assertEquals(setOf("id", "name", "isPublic", "isOfficial", "url", "items", "progress", "numbered", "category"), json.fieldNames().asSequence().toSet())
         assertFalse(json["isOfficial"].asBoolean())
         assertEquals(1, json["progress"]["seen"].asInt())
         assertEquals(1, json["progress"]["total"].asInt())

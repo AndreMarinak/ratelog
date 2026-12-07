@@ -1,6 +1,7 @@
 package org.ratelog.api.lists
 
 import org.ratelog.annotations.CurrentUser
+import org.ratelog.customlist.official.OfficialCategory
 import org.ratelog.customlist.official.browse.GetOfficialListsHandler
 import org.ratelog.user.User
 import org.springframework.web.bind.annotation.GetMapping
@@ -20,6 +21,8 @@ data class OfficialListDto(
     val progress: ListProgressDto,
     /** The token user saved it (fork, saved lists 2026-11-24); saved lists come first. */
     val saved: Boolean = false,
+    /** Fork (2026-12-06): its tab on /lists/official (`best`, `genres`, `people`, `series`, `tv`). */
+    val category: String = "best",
 )
 
 /**
@@ -44,6 +47,7 @@ class ApiOfficialListController(
                 owner = list.ownerUsername,
                 progress = ListProgressDto(seen = seen, total = list.itemCount),
                 saved = saved,
+                category = (list.category ?: OfficialCategory.BEST).key,
             )
         }
 }

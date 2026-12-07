@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
-<!--/* Fork: /lists/official, every official list as a grid with the viewer's progress ("See all" from the rows). */-->
+<!--/* Fork: /lists/official, every official list with the viewer's progress ("See all" from the rows). Since 2026-12-06 in
+       category tabs (All · Best of all time · Genres · People · Series in order · TV, empty ones hidden): All is one row
+       per category, saved lists first in their own row; a tab is its category as a grid. Tabs switch in place and
+       replace the URL (view-swap.js), so one Back leaves the page. `officialPage` is an OfficialListsPageView. */-->
 <head th:replace="~{fragments/head :: head(#{lists.official})}"></head>
 <body>
 <link rel="stylesheet" href="/home.css">
@@ -20,12 +23,36 @@
         <p th:text="#{lists.official.subtitle}">Curated lists for everyone here. The progress is your own.</p>
     </div>
 
-    <div th:if="${#lists.isEmpty(officialCards)}" class="empty-state" th:text="#{lists.official.empty}">No official lists yet.</div>
-    <div th:unless="${#lists.isEmpty(officialCards)}" class="lists-grid official-grid" data-saved-first>
-        <th:block th:each="card : ${officialCards}">
-            <th:block th:replace="~{fragments/saved-lists :: card(${card})}"></th:block>
-        </th:block>
+    <div th:if="${officialPage.isEmpty}" class="empty-state" th:text="#{lists.official.empty}">No official lists yet.</div>
+    <div th:unless="${officialPage.isEmpty}" th:fragment="officialView" id="officialView" class="official-view" data-view data-view-fallback="category"
+         th:attr="data-active-tab=${officialPage.active?.key ?: 'all'}">
+        <nav class="official-tabs" th:aria-label="#{official.category.tabs.aria}" data-view-links="category">
+            <a th:each="tab : ${officialPage.tabs}" th:href="${tab.href}" class="official-tab" th:data-tab="${tab.key}"
+               th:classappend="${tab.active} ? 'active' : ''" th:aria-current="${tab.active} ? 'page' : null">
+                <span th:text="#{${tab.labelKey}}">All</span>
+                <span class="official-tab-count" th:text="${tab.count}">21</span>
+            </a>
+        </nav>
+
+        <!--/* All: the Saved row, then one row per category ("See all" opens its tab in place). */-->
+        <div th:if="${officialPage.isAll}" class="official-rows" data-saved-refresh="#official-saved">
+            <th:block th:if="${officialPage.savedRow != null}">
+                <section th:replace="~{fragments/official-lists :: row(${officialPage.savedRow}, 'official-page-row')}"></section>
+            </th:block>
+            <th:block th:each="row : ${officialPage.rows}">
+                <section th:replace="~{fragments/official-lists :: row(${row}, 'official-page-row')}"></section>
+            </th:block>
+        </div>
+
+        <!--/* A tab: its lists as a grid, saved ones first. */-->
+        <div th:unless="${officialPage.isAll}" class="lists-grid official-grid" data-saved-first>
+            <th:block th:each="card : ${officialPage.cards}">
+                <th:block th:replace="~{fragments/saved-lists :: card(${card})}"></th:block>
+            </th:block>
+        </div>
     </div>
 </div>
+<script src="/view-swap.js" defer></script>
+<script src="/official-lists.js" defer></script>
 </body>
 </html>
