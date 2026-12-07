@@ -42,12 +42,14 @@ a.btn.surprise-button {
 }
 
 /* ===== The sheet ===== */
-.surprise-modal > div:first-child {
-  max-width: 440px;
+@media (min-width: 601px) {
+  /* A little wider than .modal.medium's 400px card; phones keep the full-width bottom sheet. */
+  .modal.surprise-modal > div:first-child {
+    max-width: 440px;
+  }
 }
 
 .surprise-head {
-  align-items: center;
   margin-bottom: 14px;
 
   h2 {
