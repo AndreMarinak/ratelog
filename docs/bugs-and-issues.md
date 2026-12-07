@@ -113,6 +113,10 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **The list toolbar was wider than an iPhone** (audit, 2026-12-07): the phone label "Surprise" next to the dice pushed the
+  toolbar past 375-430 px, so the Seen tab and Mark seen were cut off on every list (hidden by `overflow-x: clip`, which is why
+  the suite didn't catch it). Phones show the dice alone again (`surprise.css`).
+
 - **API tokens outlived a password change** (review, 2026-12-07): changing or resetting a password ended browser sessions
   but left the account's API tokens working, and admins had no way to cancel them. Now a new password revokes them all
   (`EditUserHandler`), and Admin > Users has "Revoke API tokens".

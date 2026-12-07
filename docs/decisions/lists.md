@@ -199,7 +199,8 @@ Actions sat left, centre and right with no grouping.
 
 User, 2026-12-06: *"I like the random thing, can be in the watchlist or within a list too. If I do it within a list should
 match the filter of if I'm clicking on all, seen, unseen."* A **Surprise me** button (Lucide `dices`; it was `shuffle`, icon-only on phones, until 2026-12-07, when the user said "That
-doesn't look like a surprise me button": on phones the list toolbar now shows the dice and "Surprise") picks one title at
+doesn't look like a surprise me button": on phones the list toolbar showed the dice and "Surprise", but that pushed the toolbar past every iPhone width, so since
+2026-12-07 phones show the dice alone) picks one title at
 random from what the page shows right now and shows it in a small sheet.
 
 - **Where the button sits.** List pages: in the toolbar row after Sort, before "Mark what you've seen" (inside `#listRegion`,

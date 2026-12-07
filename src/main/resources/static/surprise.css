@@ -33,20 +33,21 @@ a.btn.surprise-button {
   display: none;
 }
 
-@media (max-width: 420px) {
-  /* The list toolbar's second row (Sort, Surprise me, Mark seen) is tight on phones: a dice and "Surprise". The icon
-     alone (2026-12-06) didn't read as Surprise me (user, 2026-12-07). */
+@media (max-width: 480px) {
+  /* Up to 480 px covers every supported iPhone (375 mini to 430-440 Pro Max). The list toolbar's second row (Sort, Surprise me, Mark seen) is tight on phones. "🎲 Surprise" (2026-12-07) made it
+     wider than every iPhone (375-430), cutting off the Seen tab and Mark seen, so phones show the dice alone again
+     (named by aria-label). The dice, unlike the old shuffle arrows, reads as "random" (user: "That doesn't look like a
+     surprise me button"). */
   .list-progress-tools a.btn.surprise-button {
-    .surprise-button-label {
-      display: none;
-    }
+    width: 40px;
+    padding: 0;
 
+    .surprise-button-label,
     .surprise-button-short {
-      display: inline;
+      display: none;
     }
   }
 }
-
 /* ===== The sheet ===== */
 /* Solid, not the translucent --surface: the poster and the title sit on it, and posters behind showed through. */
 .modal.surprise-modal > div:first-child {
