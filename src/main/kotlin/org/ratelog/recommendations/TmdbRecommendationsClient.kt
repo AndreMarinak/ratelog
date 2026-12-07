@@ -95,6 +95,7 @@ class TmdbRecommendationsClient(
     private val failures = ConcurrentHashMap<String, Pair<Instant, TmdbRecommendationsError>>()
 
     private val restClient: RestClient = RestClient.builder()
+        .requestInterceptor(org.ratelog.usage.ApiUsageInterceptor(org.ratelog.usage.UsageSource.tmdb))
         .baseUrl(baseUrl)
         .requestFactory(
             JdkClientHttpRequestFactory(

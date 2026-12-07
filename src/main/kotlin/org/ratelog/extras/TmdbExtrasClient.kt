@@ -39,6 +39,7 @@ class TmdbExtrasClient(
     private val logger = LoggerFactory.getLogger(TmdbExtrasClient::class.java)
 
     private val restClient: RestClient = RestClient.builder()
+        .requestInterceptor(org.ratelog.usage.ApiUsageInterceptor(org.ratelog.usage.UsageSource.tmdb))
         .baseUrl(baseUrl)
         .requestFactory(
             JdkClientHttpRequestFactory(

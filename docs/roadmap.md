@@ -12,7 +12,7 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
 (`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), official list categories and share links
 `V1146–1147` (`V1146` `official_lists.category`), security limits pass `V1148–1149` (`V1148` case-insensitive unique
 usernames, created only when no clash exists), rating integrity fixes `V1151–1152` (`V1151` merges duplicate ratings and
-adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`).
+adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`), usage meter `V1155` (`api_usage_daily`).
 
 ## Build now (in suggested order)
 
@@ -201,6 +201,9 @@ adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`).
   and [decisions/security-and-limits.md](decisions/security-and-limits.md#public-share-pages-2026-12-06).
 
 ## Fixes and housekeeping done
+
+- [x] **Usage meter** (user, 2026-12-07): Admin > Usage shows TMDB and MDBList calls per UTC day (`usage/`, migration `V1155`). Decision in
+  [api-and-external-data](decisions/api-and-external-data.md).
 
 - [x] **Limits pass** (approved 2026-12-06): one TMDB budget for the app (40/s, a 5 s wait then a "busy" page / `503 tmdb_busy`,
   at most 3 TMDB-using requests per account), no TMDB call inside a database transaction, search pages cached 10 minutes,

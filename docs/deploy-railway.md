@@ -34,6 +34,7 @@ Optional security settings (the defaults are right for Railway; see "Security ha
 | `RATELOG_CLIENT_IP_HEADER` | `X-Real-IP` | the header the `header` strategy reads |
 | `RATELOG_TMDB_REQUESTS_PER_SECOND` | `40` | the whole app's TMDB budget (TMDB allows about 50 a second per IP) |
 | `RATELOG_TMDB_MAX_WAIT_SECONDS` | `5` | how long a page waits for a TMDB slot before the "TMDB is busy" page / `503 tmdb_busy` |
+| `RATELOG_MDBLIST_DAILY_LIMIT` | `1000` | only the "of 1,000" bar on Admin > Usage (MDBList free tier) |
 | `RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT` | `3` | TMDB-using requests one account may have running at once (`0` = no cap) |
 | `RATELOG_DB_POOL_SIZE`, `RATELOG_DB_CONNECTION_TIMEOUT_MS` | `10`, `5000` | database connections, and how long a request waits for a free one |
 | `RATELOG_CSP_REPORT_ONLY` | `false` | `true` sends the Content-Security-Policy as report-only (browsers log violations instead of blocking): an escape hatch if a page breaks after a change |

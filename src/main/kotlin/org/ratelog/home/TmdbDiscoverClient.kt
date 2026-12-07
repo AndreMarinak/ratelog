@@ -92,6 +92,7 @@ class TmdbDiscoverClient(
     private val logger = LoggerFactory.getLogger(TmdbDiscoverClient::class.java)
 
     private val restClient: RestClient = RestClient.builder()
+        .requestInterceptor(org.ratelog.usage.ApiUsageInterceptor(org.ratelog.usage.UsageSource.tmdb))
         .baseUrl(baseUrl)
         .requestFactory(
             JdkClientHttpRequestFactory(

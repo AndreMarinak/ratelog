@@ -50,6 +50,7 @@ class TmdbBrowseClient(
     private val providerFailures = ConcurrentHashMap<String, Instant>()
 
     private val restClient: RestClient = RestClient.builder()
+        .requestInterceptor(org.ratelog.usage.ApiUsageInterceptor(org.ratelog.usage.UsageSource.tmdb))
         .baseUrl(baseUrl)
         .requestFactory(
             JdkClientHttpRequestFactory(

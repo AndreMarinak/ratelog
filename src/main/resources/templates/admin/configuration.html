@@ -9,6 +9,12 @@
     <div th:if="${success}" class="feedback success" th:text="#{${success}}"></div>
     <div th:if="${error}" class="feedback error" th:text="#{${error}}"></div>
 
+    <link rel="stylesheet" href="/usage.css">
+    <nav class="admin-tabs">
+        <a href="/admin/configuration" class="active" aria-current="page" th:text="#{usage.tab.config}">Configuration</a>
+        <a href="/admin/usage" th:text="#{usage.tab.usage}">Usage</a>
+    </nav>
+
     <h1 th:text="#{config.title}">Configuration</h1>
 
     <h2 th:text="#{config.general}">General</h2>

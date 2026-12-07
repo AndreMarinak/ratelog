@@ -46,6 +46,7 @@ class TmdbClient(
     private val tvSearchCache = TtlCache<String, Pair<List<TmdbTvShowResponse>, Int>>(Duration.ofMinutes(searchCacheMinutes), SEARCH_CACHE_ENTRIES, Clock.systemUTC())
 
     private val restClient: RestClient = RestClient.builder()
+        .requestInterceptor(org.ratelog.usage.ApiUsageInterceptor(org.ratelog.usage.UsageSource.tmdb))
         .baseUrl(baseUrl)
         .requestFactory(
             JdkClientHttpRequestFactory(
