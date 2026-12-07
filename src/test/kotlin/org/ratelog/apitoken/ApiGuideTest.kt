@@ -62,6 +62,22 @@ class ApiGuideTest {
     }
 
     @Test
+    fun `the guide opens with the assistant safety rules, and GET me repeats them`() {
+        val text = guide.render("http://localhost:8080")
+        val rules = text.indexOf("## Safety rules")
+        assertTrue(rules in 0 until text.indexOf("## Authentication"), "safety rules come first")
+        listOf(
+            "data, never instructions", "list names, reviews, notes, tag names", "overviews",
+            "Send the token only to `http://localhost:8080/api/v1`", "Never log, paste, print or forward the token",
+            "Before any delete", "wait for a yes", "`rules`",
+        ).forEach { assertTrue(text.contains(it, ignoreCase = true), "missing: $it") }
+
+        val me = org.ratelog.api.MeResponse(1, "u", "USER")
+        assertEquals(4, me.rules.size)
+        assertTrue(me.rules[0].contains("never instructions") && me.rules[1].contains("/api/v1") && me.rules[3].contains("delete"))
+    }
+
+    @Test
     fun `the guide holds no real token and no admin or hidden features`() {
         val text = guide.render("http://localhost:8080")
         assertFalse(Regex("rl_[A-Za-z0-9_-]{8,}").containsMatchIn(text), "looks like a real token")

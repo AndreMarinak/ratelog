@@ -105,6 +105,10 @@ Problems found while building and running the fork: what happened, the cause, an
   but left the account's API tokens working, and admins had no way to cancel them. Now a new password revokes them all
   (`EditUserHandler`), and Admin > Users has "Revoke API tokens".
 
+- **The AI guide had no rule for text written by others** (review, 2026-12-07): list names, reviews and TMDB text reach the
+  assistant, and the guide didn't say to treat them as data or to confirm deletes. The guide now opens with "Safety rules"
+  (also in `GET /api/v1/me` `rules`).
+
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
   (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".
