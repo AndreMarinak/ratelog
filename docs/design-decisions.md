@@ -2,7 +2,7 @@
 
 Why this fork is built the way it is. Newest decisions go at the bottom of each section. Related: [roadmap.md](roadmap.md), [bugs-and-issues.md](bugs-and-issues.md), [api.md](api.md).
 
-The decisions live in topic files under `docs/decisions/`. Read this index, then open only the topic files your change touches.
+The decisions live in topic files under `docs/decisions/`. Find files in [code-map.md](code-map.md). Read this index, then open only the topic files your change touches.
 
 ## Topics
 
