@@ -58,6 +58,8 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     everything tools returned. So: find with Grep and Read only line ranges; don't re-read a file after editing it; keep command
     output short (`-q`, log to a file, `tail`/`grep`); wait for builds with `run_in_background` + one Monitor, not repeated sleep
     polls; never `npm ci` in a worktree (one took 19 minutes): run the main checkout's `tools/uitest/run.js` with `--base`.
+    **Every background run gets a time limit** (`timeout 900 node ...`, Maven too). On 2026-12-07 a suite run hung without
+    exiting, so the agent waited idle for 30 minutes on a notification that never came.
 17. **Keep improving this file and the docs** (user, 2026-12-06: keep documentation correct and self-improve on how agents are
     used).
     - **After each agent report and each push batch:** ask whether anything wasted time or tokens, broke, or had to be redone.
