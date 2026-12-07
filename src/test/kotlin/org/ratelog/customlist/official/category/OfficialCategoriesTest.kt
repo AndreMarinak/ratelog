@@ -147,7 +147,7 @@ class OfficialCategoriesTest {
         val saved = all.savedRow!!
         assertEquals("official-saved", saved.id)
         assertEquals("official.category.title.saved", saved.titleKey)
-        assertNull(saved.seeAllHref)
+        assertEquals("/lists/official?category=saved", saved.seeAllHref, "the Saved row has More like the others (2026-12-07)")
         assertEquals(listOf("AFI 100", "Star Wars Movies in Order"), saved.cards.map { it.name }, "newest save first")
         assertEquals(listOf("IMDb Top 250", "AFI 100"), all.rows.first().cards.map { it.name }, "most recently active first")
         assertEquals(true, all.rows.first().cards.last().saved, "the toggle still reads Saved")
@@ -235,5 +235,24 @@ class OfficialCategoriesTest {
         assertEquals(listOf("MCU Chronological Order - Films + Series"), tvSeriesRow!!.cards.map { it.name })
         assertEquals("discover.series.lists.tv", tvSeriesRow.titleKey)
         assertEquals(MediaType.tvshow, org.ratelog.customlist.official.web.OfficialListsType.discoverMode("tv"))
+    }
+
+    @Test
+    fun `the Saved tab shows every saved list as a grid, and only appears when something is saved`() {
+        val lists = seed()
+        assertEquals(listOf("all", "best", "genres", "people", "series", "tv").filter { k -> page().tabs.any { it.key == k } },
+            page().tabs.map { it.key }, "no Saved tab with nothing saved")
+        save(f.andre, lists.getValue("Star Wars Movies in Order"))
+        f.clock.advance(java.time.Duration.ofSeconds(1))
+        save(f.andre, lists.getValue("AFI 100"))
+
+        val tab = page(category = "saved")
+        assertEquals("saved", tab.activeKey)
+        assertEquals(false, tab.isAll)
+        assertEquals(listOf("AFI 100", "Star Wars Movies in Order"), tab.cards.map { it.name }, "newest save first")
+        assertEquals("saved", tab.tabs[1].key)
+        assertEquals(true, tab.tabs[1].active)
+        assertEquals(2, tab.tabs[1].count)
+        assertEquals("all", page().activeKey)
     }
 }

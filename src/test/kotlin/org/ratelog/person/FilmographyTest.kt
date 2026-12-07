@@ -108,7 +108,7 @@ class FilmographyTest {
         assertEquals(FilmographyType.TV, FilmographyType.parse(" TV "))
         assertEquals(FilmographyType.ALL, FilmographyType.parse("films"))
         assertEquals(FilmographySort.POPULAR, FilmographySort.parse("popular"))
-        assertEquals(FilmographySort.NEWEST, FilmographySort.parse(null))
+        assertEquals(FilmographySort.POPULAR, FilmographySort.parse(null))
         assertEquals("costume-make-up", Filmography.slug("Costume & Make-Up"))
     }
 
@@ -158,5 +158,13 @@ class FilmographyTest {
         assertEquals("person.appearances.themselves", Filmography.appearancesLabelKey(3))
         assertEquals("person.appearances.themselves", Filmography.appearancesLabelKey(0))
         assertEquals("person.appearances.themselves", Filmography.appearancesLabelKey(null))
+    }
+
+    @Test
+    fun `Most popular is the default sort, and the old popular link still works`() {
+        assertEquals(FilmographySort.POPULAR, FilmographySort.parse(null))
+        assertEquals(FilmographySort.POPULAR, FilmographySort.parse("popular"))
+        assertEquals(FilmographySort.NEWEST, FilmographySort.parse("newest"))
+        assertEquals(FilmographySort.POPULAR, FilmographySort.entries.first())
     }
 }

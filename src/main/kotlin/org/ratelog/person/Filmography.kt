@@ -18,12 +18,18 @@ enum class FilmographyType(val param: String?) {
     }
 }
 
-/** Newest first (default) or Most popular (`sort=popular`). */
+/**
+ * Most popular first (default, user 2026-12-07) or Newest (`sort=newest`). Entry order is the tab order: Most popular left.
+ * `sort=popular` (the old non-default link) still means Most popular.
+ */
 enum class FilmographySort(val param: String?) {
-    NEWEST(null), POPULAR("popular");
+    POPULAR(null), NEWEST("newest");
 
     companion object {
-        fun parse(raw: String?): FilmographySort = entries.find { it.param != null && it.param == raw?.trim()?.lowercase() } ?: NEWEST
+        fun parse(raw: String?): FilmographySort = when (raw?.trim()?.lowercase()) {
+            "newest" -> NEWEST
+            else -> POPULAR
+        }
     }
 }
 

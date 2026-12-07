@@ -13,11 +13,18 @@ data class OfficialTab(
     val href: String,
     val count: Int,
     val active: Boolean,
+    /** The Saved tab (fork, 2026-12-07): the viewer's saved lists; [category] is null. */
+    val saved: Boolean = false,
 ) {
-    val labelKey: String get() = category?.tabKey ?: "official.category.tab.all"
+    val labelKey: String get() = if (saved) "official.category.tab.saved" else category?.tabKey ?: "official.category.tab.all"
 
     /** For tests and the browser suite (`data-tab="series"`). */
-    val key: String get() = category?.key ?: "all"
+    val key: String get() = if (saved) SAVED_KEY else category?.key ?: "all"
+
+    companion object {
+        /** `?category=saved`: not an [OfficialCategory] (nothing is stored), just the viewer's saved lists. */
+        const val SAVED_KEY = "saved"
+    }
 }
 
 /**
@@ -37,8 +44,13 @@ data class OfficialListsPageView(
     val cards: List<ListCardView>,
     /** Every official list shown on the page (after the Movies / TV filter). */
     val total: Int,
+    /** The Saved tab is open (user, 2026-12-07: the Saved row had no "More" like the category rows). */
+    val savedActive: Boolean = false,
 ) {
-    val isAll: Boolean get() = active == null
+    val isAll: Boolean get() = active == null && !savedActive
+
+    /** `data-active-tab`: all, saved or a category key. */
+    val activeKey: String get() = if (savedActive) OfficialTab.SAVED_KEY else active?.key ?: "all"
     val isEmpty: Boolean get() = total == 0
 
     companion object {
@@ -62,17 +74,39 @@ data class OfficialListsPageView(
             requested: OfficialCategory?,
             type: MediaType?,
             readOnly: Boolean = false,
+            savedRequested: Boolean = false,
         ): OfficialListsPageView =
-            build(lists, requested, type).let { if (readOnly) it.readOnly() else it }
+            build(lists, requested, type, savedRequested && !readOnly).let { if (readOnly) it.readOnly() else it }
 
-        private fun build(lists: List<OfficialListProgress>, requested: OfficialCategory?, type: MediaType?): OfficialListsPageView {
+        private fun build(
+            lists: List<OfficialListProgress>,
+            requested: OfficialCategory?,
+            type: MediaType?,
+            savedRequested: Boolean,
+        ): OfficialListsPageView {
             val byCategory = lists.groupBy { it.list.category ?: OfficialCategory.BEST }
-            val active = requested?.takeIf { byCategory[it].orEmpty().isNotEmpty() }
-            val tabs = listOf(OfficialTab(null, href(null, type), lists.size, active == null)) +
+            val saved = lists.filter { it.saved }
+            val savedActive = savedRequested && saved.isNotEmpty()
+            val active = requested?.takeIf { !savedActive && byCategory[it].orEmpty().isNotEmpty() }
+            val tabs = listOf(OfficialTab(null, href(null, type), lists.size, active == null && !savedActive)) +
+                listOfNotNull(
+                    if (saved.isEmpty()) null else OfficialTab(null, savedHref(type), saved.size, savedActive, saved = true),
+                ) +
                 OfficialCategory.entries.mapNotNull { category ->
                     val count = byCategory[category]?.size ?: 0
                     if (count == 0) null else OfficialTab(category, href(category, type), count, category == active)
                 }
+            if (savedActive) {
+                return OfficialListsPageView(
+                    tabs = tabs,
+                    active = null,
+                    savedRow = null,
+                    rows = emptyList(),
+                    cards = saved.map { it.toCard() },
+                    total = lists.size,
+                    savedActive = true,
+                )
+            }
             if (active != null) {
                 return OfficialListsPageView(
                     tabs = tabs,
@@ -83,7 +117,6 @@ data class OfficialListsPageView(
                     total = lists.size,
                 )
             }
-            val saved = lists.filter { it.saved }
             val rows = OfficialCategory.entries.mapNotNull { category ->
                 // Saved lists have their own row above, so each category row keeps its usual order (most recently active).
                 val inCategory = byCategory[category].orEmpty().sortedBy { it.baseOrder }
@@ -102,7 +135,8 @@ data class OfficialListsPageView(
                 savedRow = OfficialListsRowView.of(
                     saved,
                     id = SAVED_ROW_ID,
-                    seeAllHref = null,
+                    seeAllHref = savedHref(type),
+                    seeAllInPlace = true,
                     titleKey = "official.category.title.saved",
                     // Refreshed from the server after a save (official-lists.js), not reordered in place.
                     savedFirst = false,
@@ -114,6 +148,10 @@ data class OfficialListsPageView(
         }
 
         const val SAVED_ROW_ID = "official-saved"
+
+        /** The Saved tab's URL; [type] is kept like on every tab. */
+        fun savedHref(type: MediaType?): String =
+            PATH + "?category=" + OfficialTab.SAVED_KEY + (type?.let { "&type=${OfficialListsType.param(it)}" } ?: "")
 
         /** Logged out (share links, 2026-12-06): plain cards, no "N/M seen", no Save toggles, no Saved row. */
         private fun OfficialListsPageView.readOnly(): OfficialListsPageView {

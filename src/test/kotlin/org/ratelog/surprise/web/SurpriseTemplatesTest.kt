@@ -215,7 +215,7 @@ class SurpriseTemplatesTest {
         val button = render("fragments/surprise", "trigger", mapOf("href" to "/watchlist/surprise?status=watching&type=tv", "follow" to "status type"))
         assertTrue(button.contains("""href="/watchlist/surprise?status=watching&amp;type=tv""""), button)
         assertTrue(button.contains("""data-surprise-follow="status type""""), button)
-        assertTrue(button.contains("""data-lucide="shuffle""""))
+        assertTrue(button.contains("""data-lucide="dices""""))
         assertEquals(1, Regex("<a |<button").findAll(button).count(), button)
 
         val page = javaClass.getResource("/templates/watchlist.html")!!.readText()

@@ -63,9 +63,11 @@ with it. Code: `org.ratelog.person` (`TmdbPersonClient`, `Person.kt`, `Filmograp
   answer, so switching them costs no TMDB call.
 - **Filters**: department tabs (Acting, then Directing, Writing, Creator, Production, Camera, Editing, Sound, Art... only the
   ones the person has, each with its title count), **All | Movies | TV** (with counts; an empty type is hidden unless chosen)
-  and **Newest | Most popular**. The default department is TMDB's "known for" one, so Tom Hanks opens on Acting and
+  and **Most popular | Newest** (Most popular is the default and on the left since 2026-12-07, user: "when I click a
+  person's name, it should default to most popular instead of newest and the buttons should switch places"). The default department is TMDB's "known for" one, so Tom Hanks opens on Acting and
   Christopher Nolan on Directing. They are links that apply in place and replace the URL (`view-swap.js`, "One Back leaves the
-  page"); the default view has no parameters (`/person/31`), others are `?dept=directing&type=movie&sort=popular`.
+  page"); the default view has no parameters (`/person/31`), others are `?dept=directing&type=movie&sort=newest` (an old
+  `sort=popular` link still opens Most popular).
 - **One tile per title per department**: several jobs on one film (Director and Writer under different departments stay in
   their own tabs; Screenplay and Story inside Writing) are joined ("Screenplay, Story"); several characters on one show are
   joined with " / ". Repeats ("Host" twice on SNL) are listed once.

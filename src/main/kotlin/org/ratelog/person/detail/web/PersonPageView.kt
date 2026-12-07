@@ -140,7 +140,7 @@ object PersonPageView {
             }
         val sortTabs = FilmographySort.entries.map { s ->
             val key = if (s == FilmographySort.NEWEST) "person.sort.newest" else "person.sort.popular"
-            PersonTab(href(sort = s), key, null, null, s == page.sort, s.param ?: "newest")
+            PersonTab(href(sort = s), key, null, null, s == page.sort, s.param ?: "popular")
         }
 
         val shown = if (showAll) page.entries else page.entries.take(PAGE_SIZE)

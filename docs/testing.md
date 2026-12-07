@@ -42,9 +42,15 @@ node tools/uitest/run.js --base http://localhost:8125 --suite home,seen --viewpo
 |---|---|---|
 | `--base` | (required) | app URL, any port |
 | `--suite` | all | comma list of suite names (below) |
-| `--viewports` | `desktop,phone390,phone360` | `desktop` 1440x900, `laptop` 1280x720, `phone390` 390x844 @3x touch, `phone360` 360x740 @2x touch |
+| `--viewports` | `desktop,phone390,phone375` | `desktop` 1440x900, `laptop` 1280x720, `mac16` 1728x1000, `phone390` 390x844 @3x touch, `phone375` 375x812 @3x (iPhone 13 mini), `phone430` 430x932 @3x (Pro Max), `phone360` 360x740 @2x |
 | `--out` | `tools/uitest/screenshots/<stamp>/` | screenshots, one folder per suite, `<viewport>-<nn>-<name>.png` (failures: `...-FAIL-<step>.png`) |
 | `--user`, `--password` | `admin` / `admin` (or `UITEST_USER`, `UITEST_PASSWORD`) | the account the suite logs in as |
+
+**Devices to support (user, 2026-12-07): "iPhone 13+ and newer and any MacBooks from past 5 years".**
+- **iPhones:** 375 (13 mini) to 430/440 (Pro Max) wide.
+- **MacBooks:** 13-inch Air (about 1440-1470 wide) to 16-inch Pro (about 1728).
+- **Release gate:** Chrome 1440 and WebKit iPhone 13 (390). Add `phone430`/`mac16` when a change is about widths or wrapping.
+- **The suite's default after a push:** 1440 / 390 / 375. 360 (Android-size) is no longer a target.
 
 Output: one line per step (`[suite/viewport] OK   step (details)` or `FAIL step: reason`), then `suite: N/M passed` per suite, then
 `ALL PASSED` or `FAILED`. The exit code is non-zero on any failing step or an incomplete cleanup. Chrome is found at the usual
