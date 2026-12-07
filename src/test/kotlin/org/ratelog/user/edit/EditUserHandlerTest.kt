@@ -409,4 +409,16 @@ class EditUserHandlerTest {
         assertTrue(result.isLeft())
         assertEquals(EditUserHandlerError.UserNotFound, result.fold({ it }, { Unit }))
     }
+
+    @Test
+    fun `renaming to another account's name in different case is refused, changing your own name's case is fine`() {
+        // Fork (2026-12-06): usernames are unique ignoring case.
+        val user = userRepository.save(UserFactory.aUser(username = "user1"))
+        userRepository.save(UserFactory.aUser(username = "admin", email = "admin@example.com"))
+
+        val clash = handler.handle(command(user, user, username = Username("ADMIN"), currentPassword = Password("password")))
+        assertEquals(EditUserHandlerError.UsernameAlreadyExists, clash.fold({ it }, { Unit }))
+
+        assertTrue(handler.handle(command(user, user, username = Username("User1"), currentPassword = Password("password"))).isRight())
+    }
 }

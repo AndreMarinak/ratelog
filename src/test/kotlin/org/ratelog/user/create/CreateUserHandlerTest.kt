@@ -205,4 +205,17 @@ class CreateUserHandlerTest {
         assertTrue(result.isLeft())
         assertEquals(CreateUserHandlerError.EmailAlreadyExists, result.fold({ it }, { Unit }))
     }
+
+    @Test
+    fun `a username that differs only by case from an existing one is taken`() {
+        // Fork (2026-12-06): no look-alike accounts (`Admin` next to `admin`).
+        val admin = userRepository.save(UserFactory.aUser(username = "admin1", role = Role.ADMIN))
+        userRepository.save(UserFactory.aUser(username = "andre", email = "andre@example.com"))
+
+        val result = handler.handle(
+            CreateUserCommand(admin, Username("Andre"), Email("other@example.com"), Password("Password1!"), Lang.en, Role.USER)
+        )
+
+        assertEquals(CreateUserHandlerError.UsernameAlreadyExists, result.fold({ it }, { Unit }))
+    }
 }

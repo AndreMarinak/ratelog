@@ -24,6 +24,8 @@ data class Movie(
 
 interface MovieRepository {
     fun findById(id: Movie.Id): Movie?
+    /** Fork (2026-12-06): many at once (one query in the database implementation), e.g. for a list page. */
+    fun findByIds(ids: Collection<Movie.Id>): List<Movie> = ids.mapNotNull(::findById)
     fun findByTmdbId(tmdbId: TmdbId): Movie?
     fun save(movie: Movie): Movie
     fun findFollowedMovies(userId: User.Id): List<Movie>

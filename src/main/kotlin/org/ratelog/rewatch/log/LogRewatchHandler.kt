@@ -38,7 +38,7 @@ sealed interface LogRewatchError {
     /** Not out yet (released after today). */
     data object NotReleased : LogRewatchError
 
-    /** A [LogRewatch.watchedAtEpochMs] in the future. */
+    /** A [LogRewatch.watchedAtEpochMs] in the future, or before [LogRewatchHandler.EARLIEST_WATCH] (fork, 2026-12-06). */
     data object InvalidDate : LogRewatchError
 }
 
@@ -72,7 +72,7 @@ class LogRewatchHandler(
 
         val now = clock.millis()
         val at = command.watchedAtEpochMs ?: now
-        ensure(at <= now) { LogRewatchError.InvalidDate }
+        ensure(at <= now && at >= EARLIEST_WATCH.toEpochMilli()) { LogRewatchError.InvalidDate }
         val today = LocalDate.ofInstant(Instant.ofEpochMilli(now), clock.zone)
         ensure(!ReleaseRules.isUpcoming(command.mediaType, release.first, release.second, today)) { LogRewatchError.NotReleased }
         val state = seenStateReader.read(command.userId, command.mediaType, command.mediaId)
@@ -80,5 +80,10 @@ class LogRewatchHandler(
 
         val saved = rewatchRepository.add(Rewatch(null, command.userId, command.mediaType, command.mediaId, at))
         LogRewatchResult(saved, rewatchRepository.summary(command.userId, command.mediaType, command.mediaId), state.rated)
+    }
+
+    companion object {
+        /** Fork (2026-12-06): no film was shown before this, so an earlier watch date is a typo. */
+        val EARLIEST_WATCH: Instant = Instant.parse("1870-01-01T00:00:00Z")
     }
 }

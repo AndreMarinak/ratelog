@@ -31,6 +31,10 @@ data class UserFollowEntity(
 @Repository
 interface UserDAO : CrudRepository<UserEntity, Long> {
     fun findByUsername(username: String): Optional<UserEntity>
+
+    // Fork (2026-12-06): for the "username taken" check, so `Admin` can't sit next to `admin`.
+    @Query("SELECT * FROM users WHERE LOWER(username) = LOWER(:username) ORDER BY id LIMIT 1")
+    fun findByUsernameIgnoringCase(username: String): Optional<UserEntity>
     fun findByEmail(email: String): Optional<UserEntity>
 
     // Fork: case-insensitive, and `_` / `%` typed by the user match only themselves (see UsernameSearch.likePattern).

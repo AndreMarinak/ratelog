@@ -54,7 +54,8 @@ class EditUserHandler(
             }
         }
 
-        val existingByUsername = userRepository.findByUsername(command.newUsername)
+        // Fork (2026-12-06): taken case-insensitively; changing only the case of your own name is fine.
+        val existingByUsername = userRepository.findByUsernameIgnoringCase(command.newUsername)
         ensure(existingByUsername == null || existingByUsername.id == command.targetUserId) {
             EditUserHandlerError.UsernameAlreadyExists
         }

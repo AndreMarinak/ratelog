@@ -41,6 +41,7 @@ data class AddSuggestionResult(
 sealed interface AddSuggestionError {
     data object ListNotFound : AddSuggestionError
     data object NotOwner : AddSuggestionError
+    data object ListFull : AddSuggestionError
 
     /** TMDB has no such title. */
     data object TitleNotFound : AddSuggestionError
@@ -85,6 +86,7 @@ class AddSuggestionHandler(
                 when (error) {
                     SetListMembershipError.ListNotFound -> AddSuggestionError.ListNotFound
                     SetListMembershipError.NotOwner -> AddSuggestionError.NotOwner
+                    SetListMembershipError.ListFull -> AddSuggestionError.ListFull
                 }
             }
             .bind()

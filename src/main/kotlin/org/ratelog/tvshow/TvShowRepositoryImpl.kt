@@ -18,6 +18,9 @@ class TvShowRepositoryImpl(
     override fun findById(id: TvShow.Id): TvShow? =
         id.value.let(tvShowDAO::findById).getOrNull()?.toDomain()
 
+    override fun findByIds(ids: Collection<TvShow.Id>): List<TvShow> =
+        if (ids.isEmpty()) emptyList() else tvShowDAO.findAllById(ids.map { it.value }).map { it.toDomain() }
+
     override fun findByTmdbId(tmdbId: TmdbId): TvShow? =
         tmdbId.value.let(tvShowDAO::findByTmdbId).getOrNull()?.toDomain()
 

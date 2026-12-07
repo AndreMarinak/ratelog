@@ -27,6 +27,8 @@ data class TvShow(
 
 interface TvShowRepository {
     fun findById(id: TvShow.Id): TvShow?
+    /** Fork (2026-12-06): many at once (one query in the database implementation), e.g. for a list page. */
+    fun findByIds(ids: Collection<TvShow.Id>): List<TvShow> = ids.mapNotNull(::findById)
     fun findByTmdbId(tmdbId: TmdbId): TvShow?
     fun save(show: TvShow): TvShow
     fun findFollowedTvShows(userId: User.Id): List<TvShow>

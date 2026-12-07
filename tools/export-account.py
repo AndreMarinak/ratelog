@@ -21,6 +21,25 @@ import urllib.parse
 import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+class SameOriginRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows redirects, but never sends the token to another host or over a downgraded scheme."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        old, target = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        if new is not None and (old.scheme, old.netloc) != (target.scheme, target.netloc):
+            new.remove_header("Authorization")
+        return new
+
+
+def safe_cell(value):
+    """A spreadsheet runs a cell starting with = + - @ (or a tab / CR) as a formula: such text gets a leading '."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", chr(9), chr(13)):
+        return "'" + value
+    return value
 
 
 def main() -> int:
@@ -35,11 +54,16 @@ def main() -> int:
         print("No token: pass --token-file or set RATELOG_TOKEN.", file=sys.stderr)
         return 2
     base = args.base.rstrip("/")
+    parts = urllib.parse.urlsplit(base)
+    if parts.scheme != "https" and not (parts.scheme == "http" and parts.hostname in LOCAL_HOSTS):
+        print("--base must start with https:// (plain http only for localhost): the token would travel unencrypted.", file=sys.stderr)
+        return 2
+    opener = urllib.request.build_opener(SameOriginRedirects)
 
     def get(path: str, **params):
         query = ("?" + urllib.parse.urlencode(params)) if params else ""
         request = urllib.request.Request(base + path + query, headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with opener.open(request, timeout=120) as response:
             return json.load(response)
 
     try:
@@ -72,7 +96,14 @@ def main() -> int:
 
     # The ratings in a spreadsheet-friendly file: one row per movie, show and rated season.
     with open(out / "ratings.csv", "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
+        csv_writer = csv.writer(f)
+
+        class Writer:
+            @staticmethod
+            def writerow(row):
+                csv_writer.writerow([safe_cell(cell) for cell in row])
+
+        writer = Writer()
         writer.writerow(["type", "title", "year", "season", "score", "whole_show_score", "rated_at", "tmdb_id", "review_title", "review"])
 
         def when(ms):

@@ -124,6 +124,7 @@ class SetListMembershipController(
                 when (error) {
                     SetListMembershipError.ListNotFound -> Outcome.Failed("list.error.not.found", HttpStatus.NOT_FOUND)
                     SetListMembershipError.NotOwner -> Outcome.Failed("list.error.not.owner", HttpStatus.FORBIDDEN)
+                    SetListMembershipError.ListFull -> Outcome.Failed("list.error.full", HttpStatus.CONFLICT)
                 }
             },
             { Outcome.Done(it, type) },

@@ -26,7 +26,6 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeParseException
 
 /** Optional body of POST /api/v1/rewatches/{type}/{tmdbId}. */
 data class LogRewatchRequest(
@@ -80,7 +79,7 @@ class ApiRewatchController(
                     LogRewatchError.MediaNotFound -> notFound("Title not found")
                     LogRewatchError.NotSeen -> notSeen()
                     LogRewatchError.NotReleased -> ApiException(HttpStatus.CONFLICT, "not_released", "That title isn't out yet")
-                    LogRewatchError.InvalidDate -> badRequest("invalid_date", "watchedAt can't be in the future")
+                    LogRewatchError.InvalidDate -> badRequest("invalid_date", "watchedAt can't be in the future or before 1870")
                 }
             },
             { it },
@@ -114,8 +113,14 @@ class ApiRewatchController(
         return try {
             if (v.length == 10) LocalDate.parse(v).atTime(LocalTime.NOON).atZone(clock.zone).toInstant().toEpochMilli()
             else Instant.parse(v).toEpochMilli()
-        } catch (e: DateTimeParseException) {
-            throw badRequest("invalid_date", "watchedAt must be a date (2026-11-20) or an ISO instant (2026-11-20T21:30:00Z)")
+        } catch (e: java.time.DateTimeException) {
+            throw invalidWatchedAt()
+        } catch (e: ArithmeticException) {
+            // Fork (2026-12-06): a year too far out overflows the epoch milliseconds; a 400, never a 500.
+            throw invalidWatchedAt()
         }
     }
+
+    private fun invalidWatchedAt() =
+        badRequest("invalid_date", "watchedAt must be a date (2026-11-20) or an ISO instant (2026-11-20T21:30:00Z)")
 }
