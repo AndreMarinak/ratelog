@@ -35,7 +35,7 @@
 
     <div th:if="${officialPage.isEmpty}" class="empty-state" th:text="#{lists.official.empty}">No official lists yet.</div>
     <div th:unless="${officialPage.isEmpty}" th:fragment="officialView" id="officialView" class="official-view" data-view data-view-fallback="category"
-         th:attr="data-active-tab=${officialPage.active?.key ?: 'all'}">
+         th:attr="data-active-tab=${officialPage.activeKey}">
         <nav class="official-tabs" th:aria-label="#{official.category.tabs.aria}" data-view-links="category">
             <a th:each="tab : ${officialPage.tabs}" th:href="${tab.href}" class="official-tab" th:data-tab="${tab.key}"
                th:classappend="${tab.active} ? 'active' : ''" th:aria-current="${tab.active} ? 'page' : null">

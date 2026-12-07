@@ -15,8 +15,9 @@
 <th:block th:fragment="trigger(href, follow)">
 <a class="btn secondary surprise-button" th:href="${href}" data-surprise th:data-surprise-follow="${follow}"
    aria-haspopup="dialog" th:title="#{surprise.button.title}" th:aria-label="#{surprise.button}">
-    <i data-lucide="shuffle" aria-hidden="true"></i>
+    <i data-lucide="dices" aria-hidden="true"></i>
     <span class="surprise-button-label" th:text="#{surprise.button}">Surprise me</span>
+    <span class="surprise-button-short" th:text="#{surprise.button.short}" aria-hidden="true">Surprise</span>
 </a>
 </th:block>
 
@@ -29,7 +30,7 @@
     <div role="dialog" aria-modal="true" aria-labelledby="surpriseHeading" tabindex="-1">
         <div class="flex separate centered surprise-head">
             <h2 id="surpriseHeading">
-                <i data-lucide="shuffle" aria-hidden="true"></i>
+                <i data-lucide="dices" aria-hidden="true"></i>
                 <span th:text="#{surprise.heading}">Surprise me</span>
             </h2>
             <button type="button" data-close-modal th:aria-label="#{modal.close}">
@@ -68,7 +69,7 @@
         </a>
         <div class="surprise-actions">
             <a th:if="${surprise.canPickAgain}" class="btn secondary surprise-again" th:href="${surprise.againHref}" data-surprise-again>
-                <i data-lucide="shuffle" aria-hidden="true"></i>
+                <i data-lucide="dices" aria-hidden="true"></i>
                 <span th:text="#{surprise.again}">Pick again</span>
             </a>
             <a class="btn primary surprise-open" th:href="${t.href}">

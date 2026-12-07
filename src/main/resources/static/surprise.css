@@ -29,14 +29,20 @@ a.btn.surprise-button {
   }
 }
 
-@media (max-width: 420px) {
-  /* The list toolbar's second row (Sort, Surprise me, Mark seen) is tight on phones: the icon alone, named by aria-label. */
-  .list-progress-tools a.btn.surprise-button {
-    width: 40px;
-    padding: 0;
+.surprise-button-short {
+  display: none;
+}
 
+@media (max-width: 420px) {
+  /* The list toolbar's second row (Sort, Surprise me, Mark seen) is tight on phones: a dice and "Surprise". The icon
+     alone (2026-12-06) didn't read as Surprise me (user, 2026-12-07). */
+  .list-progress-tools a.btn.surprise-button {
     .surprise-button-label {
       display: none;
+    }
+
+    .surprise-button-short {
+      display: inline;
     }
   }
 }

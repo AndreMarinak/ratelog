@@ -25,7 +25,7 @@ data class GetPersonQuery(
     /** A department slug (`acting`, `directing`); null or unknown = the person's known-for department. */
     val department: String? = null,
     val type: FilmographyType = FilmographyType.ALL,
-    val sort: FilmographySort = FilmographySort.NEWEST,
+    val sort: FilmographySort = FilmographySort.POPULAR,
     /** Fork (2026-11-24): also show appearances as oneself (talk shows, award shows, "Self") in Acting. */
     val appearances: Boolean = false,
 )

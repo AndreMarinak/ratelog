@@ -3,7 +3,7 @@
 // ratings and statuses, seeds what each suite needs under unique "uitest <stamp>" names, runs the suites per viewport,
 // then deletes its lists, puts every rating / status back and revokes the token. See docs/testing.md.
 //
-// node tools/uitest/run.js --base http://localhost:8125 [--suite home,seen,...] [--viewports desktop,phone390,phone360]
+// node tools/uitest/run.js --base http://localhost:8125 [--suite home,seen,...] [--viewports desktop,phone390,phone375]
 //                          [--out dir] [--user admin] [--password admin]
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +15,7 @@ const ORDER = ['home', 'seen', 'tilerate', 'title', 'inlists', 'recs', 'listorde
 const SUITES = ORDER.filter((n) => fs.existsSync(path.join(__dirname, 'suites', `${n}.js`)));
 
 function parseArgs(argv) {
-  const a = { base: null, suite: null, viewports: 'desktop,phone390,phone360', out: null,
+  const a = { base: null, suite: null, viewports: 'desktop,phone390,phone375', out: null,
     user: process.env.UITEST_USER || 'admin', password: process.env.UITEST_PASSWORD || 'admin' };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];

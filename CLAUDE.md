@@ -107,7 +107,7 @@ the testing afterwards ("prioritize the testing and UI for iphone and laptop, pu
    errors, layout fits, the change works. Screenshots only to judge a layout or a failure.
 3. Docs updated (see above). Then push `master` and confirm the Railway deploy came up (`/api/health`).
 4. **After the push:** the full walkthrough suite `node tools/uitest/run.js --base http://localhost:PORT` (all suites, 1440 / 390 /
-   360; it seeds and cleans up its own data, `--suite home,seen` to narrow it) and any other checks (other widths, unchanged pages).
+   375 = iPhone 13 mini; the user's devices are iPhone 13 and newer and MacBooks from the last 5 years, docs/testing.md; it seeds and cleans up its own data, `--suite home,seen` to narrow it) and any other checks (other widths, unchanged pages).
    A failure there is fixed straight away in a follow-up push and logged in `docs/bugs-and-issues.md`.
 5. Write the update note for the user (2026-12-06). There is ONE file, `../Movies/H-MMAM/PM_YYYY-MM-DD_UPDATES.md`
    (e.g. `9-25PM_2026-12-06_UPDATES.md`).

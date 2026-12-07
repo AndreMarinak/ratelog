@@ -51,7 +51,7 @@ class GetPersonHandlerTest {
         ),
     )
 
-    private fun query(department: String? = null, type: FilmographyType = FilmographyType.ALL, sort: FilmographySort = FilmographySort.NEWEST) =
+    private fun query(department: String? = null, type: FilmographyType = FilmographyType.ALL, sort: FilmographySort = FilmographySort.POPULAR) =
         GetPersonQuery(31, me, Lang.en, department, type, sort)
 
     @Test
@@ -60,7 +60,7 @@ class GetPersonHandlerTest {
         home.setMark(me, MediaType.movie, 13, TitleMark(WatchStatus.WATCHED, 9.0))
         home.setMark(me, MediaType.tvshow, 2574, TitleMark(WatchStatus.WANT_TO_WATCH, null))
 
-        val page = handler.handle(query()).getOrNull()!!
+        val page = handler.handle(query(sort = FilmographySort.NEWEST)).getOrNull()!!
 
         assertEquals("acting", page.department?.slug)
         assertEquals(listOf("Toy Story 5", "Toy Story", "Forrest Gump", "Bosom Buddies"), page.entries.map { it.title })
@@ -105,10 +105,12 @@ class GetPersonHandlerTest {
         // The default department needs no parameter; other tabs keep the current type and sort.
         assertEquals(listOf("/person/31", "/person/31?dept=directing", "/person/31?dept=writing"), view.departmentTabs.map { it.href })
         assertEquals(listOf("/person/31", "/person/31?type=movie", "/person/31?type=tv"), view.typeTabs.map { it.href })
-        assertEquals(listOf("/person/31", "/person/31?sort=popular"), view.sortTabs.map { it.href })
+        assertEquals(listOf("/person/31", "/person/31?sort=newest"), view.sortTabs.map { it.href })
+        assertEquals(listOf("popular", "newest"), view.sortTabs.map { it.value })
         assertTrue(view.departmentTabs[0].active)
 
-        val upcoming = view.tiles.first()
+        // Most popular is the default sort (2026-12-07), so the upcoming title is no longer first.
+        val upcoming = view.tiles.first { it.title == "Toy Story 5" }
         assertEquals("Toy Story 5", upcoming.title)
         assertTrue(upcoming.actions.upcoming)
         val gump = view.tiles.first { it.title == "Forrest Gump" }
@@ -180,7 +182,7 @@ class GetPersonHandlerTest {
     fun `appearances are hidden by default, with the switch's count`() {
         whenever(client.person(31, Lang.en)).thenReturn(hanksWithShows.right())
 
-        val page = handler.handle(query()).getOrNull()!!
+        val page = handler.handle(query(sort = FilmographySort.NEWEST)).getOrNull()!!
         assertFalse(page.appearances)
         assertEquals(3, page.appearanceCount)
         assertEquals(listOf("Toy Story 5", "Toy Story", "Forrest Gump", "Bosom Buddies"), page.entries.map { it.title })
@@ -191,7 +193,8 @@ class GetPersonHandlerTest {
         assertFalse(switch.on)
         assertEquals(3, switch.count)
         assertEquals("person.appearances.himself", switch.labelKey)
-        assertEquals("/person/31?appearances=1", switch.href)
+        // This page is sorted Newest (not the default), so the switch keeps the sort.
+        assertEquals("/person/31?sort=newest&appearances=1", switch.href)
         // Movies only: just the documentary.
         assertEquals(1, handler.handle(query(type = FilmographyType.MOVIE)).getOrNull()!!.appearanceCount)
     }
@@ -212,7 +215,7 @@ class GetPersonHandlerTest {
         assertEquals("/person/31", view.appearancesSwitch!!.href)
         assertEquals(listOf("/person/31?appearances=1", "/person/31?dept=directing&appearances=1", "/person/31?dept=writing&appearances=1"), view.departmentTabs.map { it.href })
         assertEquals("/person/31?type=tv&appearances=1", view.typeTabs.first { it.value == "tv" }.href)
-        assertEquals("/person/31?sort=popular&appearances=1", view.sortTabs.first { it.value == "popular" }.href)
+        assertEquals("/person/31?sort=newest&appearances=1", view.sortTabs.first { it.value == "newest" }.href)
 
         val many = hanksWithShows.copy(credits = (1..75).map { credit(it, "Film $it", "2000-01-01") } + appearance(5, "Talk", "Self"))
         whenever(client.person(31, Lang.en)).thenReturn(many.right())
@@ -243,7 +246,7 @@ class GetPersonHandlerTest {
         assertEquals(2, off.appearancesSwitch!!.count)
         assertEquals("/person/99?dept=acting&appearances=1", off.appearancesSwitch!!.href)
 
-        val on = handler.handle(GetPersonQuery(99, me, Lang.en, department = "acting", appearances = true)).getOrNull()!!
+        val on = handler.handle(GetPersonQuery(99, me, Lang.en, department = "acting", sort = FilmographySort.NEWEST, appearances = true)).getOrNull()!!
         assertEquals("acting", on.department?.slug)
         assertEquals(listOf("Awards", "Talk Show"), on.entries.map { it.title })
     }
