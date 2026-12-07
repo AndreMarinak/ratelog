@@ -57,6 +57,12 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
   path `watchlist/seen/BackPath.kt`; markup `T/fragments/back-nav.html`, `S/back-nav.js/css`. Tests `backnav/`, `BackPathTest`; UI `backnav`; decisions `navigation-and-reloads`.
 - **In-place saves:** `S/inplace.js` (+ `inplace.css`): forms/buttons with `data-inplace` post by fetch and patch the page instead
   of reloading. Used in `title-actions`, `list-header`, `list-progress`, `official-lists`, the rate modals, `follow-button`, `add-to-list-modal`, `list-detail.html`, `tvshow-detail.html`.
+- **Taps (iPhone) and quiet focus:** `S/modal.js` (on every page) also holds `window.Taps`: `Taps.tappable(el)` gives a
+  backdrop its own click listener (iPhone Safari only sends a tap's click to an element that listens itself; every `.modal`
+  gets one), a `ratelog:tap` event on `document` for every tap or click (the `<details>` menus close on it: `browse-bar.js`,
+  `list-order.js`, `list-header.js`), and `Taps.focus(el)` (focus without a ring after a tap, `data-tap-focus` in
+  `generic.css`; used by `view-swap.js`, `list-filter.js`, `tile-actions.js`). Decisions `navigation-and-reloads`; WebKit
+  check `tools/uitest/webkit-taps.js` (docs/testing.md).
 - **`view-swap.js`:** tabs/filters swap a page region in place (Ratings switch, browse bar, `search.html`, `stats.html`, `watchlist.html`, `person.html`, `discover.html`, `ratings-unrated.html`). `S/loader.js` + `fragments/loader` show the spinner.
 - **TtlCache:** `browse/TtlCache.kt` (test `browse/TtlCacheTest`): in-memory expiring cache used by `TmdbBrowseClient`, `TmdbPersonClient`, `TmdbRecommendationsClient`, `GetForYouHandler`, `GetListSuggestionsHandler`.
 - **TMDB clients:** `tmdb/TmdbClient.kt` (core, movie/TV/search), `TmdbRateLimiter.kt` (40 req/s, one instance per client),
