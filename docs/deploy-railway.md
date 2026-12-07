@@ -39,6 +39,8 @@ Optional security settings (the defaults are right for Railway; see "Security ha
 | `RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT` | `3` | TMDB-using requests one account may have running at once (`0` = no cap) |
 | `RATELOG_DB_POOL_SIZE`, `RATELOG_DB_CONNECTION_TIMEOUT_MS` | `10`, `5000` | database connections, and how long a request waits for a free one |
 | `RATELOG_CSP_REPORT_ONLY` | `false` | `true` sends the Content-Security-Policy as report-only (browsers log violations instead of blocking): an escape hatch if a page breaks after a change |
+| `RATELOG_FEATURES_TAGS` | `false` | `true` shows tags in the web UI |
+| `RATELOG_FEATURES_PEOPLE` | `true` | cast and crew names link to person pages (`false` hides the links) |
 | `SESSION_COOKIE_SECURE` | `true` | keep it on Railway; `false` only for signing in over plain http from another host |
 
 ## 3. Domain
@@ -58,7 +60,7 @@ Check the Deploy Logs for `Started RatelogApplicationKt` or the first `Caused by
 - The container runs as an unprivileged user (uid 10001) since 2026-11-23. Nothing on Railway needs changing for it; the app only writes to `/tmp`.
 - Response headers include `Content-Security-Policy`, `Referrer-Policy`, `Permissions-Policy` and `X-Frame-Options: DENY`, and the `JSESSIONID` cookie is `Secure; SameSite=Lax`.
 - Sign-ins lock for 15 minutes after 10 wrong passwords for one username from one address (or 30 from one address); 50 for one username from anywhere lock it for browsers that have never signed in to it (a signed-in device keeps a cookie that skips that ceiling). The counts live in memory, so a redeploy clears them. Lock events are logged as `Sign-in locked for 15 minutes: ...` with a masked name and address. New and changed passwords need 8+ characters.
-- **Once after the 2026-12-06 release, check the client address** (next section).
+- Re-check the client address after moving hosts (next section); it was checked on 2026-12-07.
 
 ## Client address
 
@@ -82,7 +84,7 @@ curl -s -H "Authorization: Bearer $RATELOG_TOKEN" -H "X-Real-IP: 192.0.2.1" -H "
 - `resolvedIp` is `192.0.2.1`: the proxy passes the header through. Use `forwarded-for` if `xForwardedFor` ends with your
   address, else `socket`.
 - `resolvedIp` is `192.0.2.2`, or an address that is the same for every device (Railway's own): set
-  `RATELOG_CLIENT_IP_STRATEGY=header` **only if** `xRealIp` shows your real address (not `192.0.2.1`), i.e. the edge replaced
+  the default `header` is not working here, so use `header` again only if `xRealIp` shows your real address (not `192.0.2.1`), i.e. the edge replaced
   the header you sent.
 - Neither shows your real address: set `socket` (every visitor then shares one address: the per-address locks act like
   per-username ones again, which is safe but lets a stranger slow your sign-ins) and note it in `docs/bugs-and-issues.md`.

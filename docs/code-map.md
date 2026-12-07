@@ -3,7 +3,7 @@
 Read this first to find files; then read only line ranges. Paths are relative to `src/main/kotlin/org/ratelog/` (**K**),
 `src/main/resources/templates/` (**T**), `src/main/resources/static/` (**S**), `src/test/kotlin/org/ratelog/` (**Test**),
 `tools/uitest/suites/` (**UI**). Decisions: `docs/decisions/<topic>.md` (index in [design-decisions.md](design-decisions.md)).
-Keep this file current (CLAUDE.md, Documentation table). Map of master as of 2026-12-06.
+Keep this file current (CLAUDE.md, Documentation table). Map of master as of 2026-12-07.
 
 ## How a feature is laid out
 
@@ -34,7 +34,7 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 | List progress / tick-off | `customlist/progress/{addunseen,markall,web}`, `GetListProgressHandler` | `fragments/list-progress` | `list-tick.js`, `list-progress.css` | `customlist/progress` | lists | seen |
 | Surprise me (random pick) | `surprise/` (`SurprisePicker`, `SurpriseTitleLoader`, `fromlist/PickFromListController/Handler` `/list/{id}/surprise`, `fromwatchlist/PickFromWatchlistController/Handler` `/watchlist/surprise`, `web/SurpriseCard`) | `fragments/surprise` (button, sheet, card); included in `fragments/list-progress`, `watchlist.html`, `list-detail.html` | `surprise.js/css` | `surprise/` | lists | surprise |
 | List suggestions | `customlist/suggest/{add,web}` (`ListSuggestionsController` row + `view=grid`, `GetListSuggestionsHandler`, uses `TtlCache`) | `fragments/list-suggest` (`row`, `grid`) | `list-suggest.js/css` (the grid reuses Discover's `browse.css`) | `customlist/suggest` | lists | listsuggest |
-| Official lists | `customlist/official/{browse,mark,web}` (`OfficialListsPageController`, `SetListOfficialController`) | `lists-official.html`, `fragments/official-lists` | `official-lists.css` | `customlist/official` | official-and-saved-lists | - |
+| Official lists | `customlist/official/{browse,category,mark,web}` (`OfficialListsPageController`, `SetListOfficialController`, `SetOfficialCategoryController`; `web/OfficialListBackLinkInterceptor` and `OfficialListVisibilityInterceptor`) | `lists-official.html`, `fragments/official-lists` | `official-lists.css` | `customlist/official` | official-and-saved-lists | - |
 | Share links (public views) | `customlist/share` (`ListSharePolicy` decides what's shareable, `SharedListAccess` in `SecurityConfig`, `ListShareInterceptor` (+ the owner's `OwnerShareView`), `SharePreviewController` + `PreviewImageRenderer` for `/list/{id}/preview.png`), `customlist/share/link` (private lists' secret links: `ShareLinkHandler`, `ShareLinkController` `/list/{id}/share-link[/new,/off]`, `ShareLinkPageController` `/s/{token}` + preview, `ListShareLinkRepository`, `ShareLinkToken`; API in `ApiListController`), `user/login/LoginNext` (return after login) | `list-shared.html`, `share-link-gone.html`, `fragments/share`, `fragments/share-link` | `share.js/css` | `customlist/share`, `customlist/share/link`, `user/login` | official-and-saved-lists, security-and-limits | sharelinks |
 | Saved lists | `customlist/saved/{browse,intitle,set,web}` (`SetListSavedController`, `GetSavedListsHandler`) | `fragments/saved-lists` | `saved-lists.js/css` | `customlist/saved` | official-and-saved-lists | savedlists |
 | Search (+ year menu) | `search/` (`SearchController` also serves `/`, `SearchHandler`, `SearchYearMenu`, `SearchYearFilter`), `search/trending`, `person/search` | `search.html`, `fragments/search-people` | `search.js`, `search-type.js`, `search-results.css`, `search-people.css` | `search/` | home-and-discover | - |
@@ -45,7 +45,7 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 | Stats | `stats/` (`GetStatsHandler`, `StatsCalculator`, `StatsDAO`), `stats/web/StatsController` | `stats.html` | `stats.css`, `breakdown.js/css` | `stats/` | stats | - |
 | Tags | `tag/{create,update,delete,assign,unassign,replace,list,detail,title}` (`TagsPageController`, `TagDetailController`) | `tags.html`, `tag-detail.html`, `fragments/tags` | none (plain forms; CSS in `components.css`) | `tag/` | ratings | - |
 | Community / follow / profile | `feed/` + `feed/community/{people}` (`CommunityController`), `user/profile` (`ProfileController`), `user/{follow,togglefollow,search}`, `movie/togglefollow`, `tvshow/togglefollow` | `community.html`, `profile.html`, `fragments/community-people`, `follow-button` | `community-people.css`, `follow-button.js`, `follow.css`, `usersearch.js` | `feed/`, `user/` | community-and-accounts | - |
-| API + tokens + AI guide | `api/` (`ApiController`, `ApiModels`, `ApiErrors`, `ApiSecurityConfig`, `Api*Controller` per area), `apitoken/{create,revoke,admin}` (`admin`: Admin > Users' "Revoke API tokens"), `ApiSettingsController`, `ApiGuide.kt` | `api-settings.html`, `fragments/api-guide` | `api-guide.js/css` | `api/`, `apitoken/` | api-and-external-data | - |
+| API + tokens + AI guide | `api/` (`ApiController`, `ApiModels`, `ApiErrors`, `ApiSecurityConfig`, `Api*Controller` per area), `apitoken/{create,revoke,admin}` (`admin`: Admin > Users' "Revoke API tokens"), `ApiSettingsController`, `ApiGuide.kt`; `ApiBodyLimitFilter` (413 `body_too_large`), `ApiConnectionController` (`/api/v1/me/connection`) | `api-settings.html`, `fragments/api-guide` | `api-guide.js/css` | `api/`, `apitoken/` | api-and-external-data | - |
 | Import | `import/letterboxd/` (`LetterboxdImportController`, `LetterboxdCsvParser`, `LetterboxdImportRunner`, `LetterboxdImportLimits`); batch import is in `api/` | `fragments/letterboxd-import-modal` | `modal.js` | `import/` | api-and-external-data | - |
 | Admin / config | `usage/` (Admin > Usage), `config/` (`ConfigurationController`, `GeneralConfig*`, handlers), `system/` (`AdminPasswordBootstrap`, `FeatureFlagsAdvice`, `TmdbApiKeyEnvOverride`), `tmdb/DailyJobToSyncMetadata` | `admin/configuration.html`, `admin/usage.html`, `fragments/admin-create-user-modal` | `confirm.js`, `usage.css` | `config/`, `system/` | platform-and-deploy | - |
 | Users / login / security | `user/{login,create,edit,delete,addaccount,listusers,changelang,changemetadataLang}`, `SecurityConfig.kt`, `security/`, `i18n/UserLocaleInterceptor`, `annotations/CurrentUser` | `login.html`, `account-add.html`, `fragments/edit-user-modal`, `nav`, `head` | `nav.js/css` | `user/`, `security/` | community-and-accounts, security-and-limits | - |
@@ -59,15 +59,15 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
   of reloading. Used in `title-actions`, `list-header`, `list-progress`, `official-lists`, the rate modals, `follow-button`, `add-to-list-modal`, `list-detail.html`, `tvshow-detail.html`.
 - **`view-swap.js`:** tabs/filters swap a page region in place (Ratings switch, browse bar, `search.html`, `stats.html`, `watchlist.html`, `person.html`, `discover.html`, `ratings-unrated.html`). `S/loader.js` + `fragments/loader` show the spinner.
 - **TtlCache:** `browse/TtlCache.kt` (test `browse/TtlCacheTest`): in-memory expiring cache used by `TmdbBrowseClient`, `TmdbPersonClient`, `TmdbRecommendationsClient`, `GetForYouHandler`, `GetListSuggestionsHandler`.
-- **TMDB clients:** `tmdb/TmdbClient.kt` (core, movie/TV/search), `TmdbRateLimiter.kt` (40 req/s, one instance per client),
+- **TMDB clients:** `tmdb/TmdbClient.kt` (core, movie/TV/search), `TmdbRateLimiter.kt` (one app-wide bean from `TmdbLimitsConfig`: 40 req/s, 5 s wait, 3 requests per account at once; tests get their own),
   `TmdbError`/`system/TmdbErrorAdvice` (error page `tmdb-error.html`), `TmdbApiKeySeeder`. Feature clients: `browse/TmdbBrowseClient`, `extras/TmdbExtrasClient`, `home/TmdbDiscoverClient`, `person/TmdbPersonClient`, `recommendations/TmdbRecommendationsClient`. Mock `TmdbClient` in tests.
 - **Usage meter:** `usage/` (`ApiUsageMeter` in-memory counters, `ApiUsageInterceptor` on every outside `RestClient`, `TmdbRateLimiter` counts busy refusals, `MdbListClient` counts skipped-while-paused; `ApiUsageService` flushes to `api_usage_daily` each minute / on shutdown, 90-day cleanup; `UsageController` serves `/admin/usage`, `admin/usage.html`, `usage.css`, test `usage/ApiUsageTest`). A new outside `RestClient` must add the interceptor (a test checks).
 - **Security:** `security/SecurityHeaders.kt` (CSP, headers), `RateLimitFilter` + `RequestRateLimiter`, `LoginThrottle(Filter)`,
   `SessionRevalidationFilter`, `ProxyHeadersConfig`, `LogSafe`; chains in `SecurityConfig.kt` (web) and `api/ApiSecurityConfig.kt` (`/api/v1`, bearer tokens). Decisions `security-and-limits`.
-- **Error pages/advice:** `system/GlobalExceptionHandler`, `NotFoundAdvice` (`not-found.html`), `PageLimits`.
+- **Error pages/advice:** `system/GlobalExceptionHandler`, `NotFoundAdvice` (`not-found.html`), `PageLimits`, `system/HealthCheckController` (`/api/health`, used by `railway.toml`).
 - **`messages.properties` sections:** one `# Heading (fork)` comment block per feature (Auth, Nav, Movies, Lists, Admin, API access, Statuses and watchlist, Tags, Quick rating, Browse, Discover, Official lists, Seen toggle, List order, Tile rate...). Add new keys in a new/own block at the end; keys with `{0}` use MessageFormat (apostrophe written `''`); add to every `messages_*.properties` language file that has the block.
 - **Test fakes:** `Test/test/InMemory*Repository.kt` (one per repository, e.g. `InMemoryMediaStatusRepository`, `InMemoryCustomListRepository`); mock `TmdbClient` with mockito-kotlin. Add a fake when you add a repository.
-- **Flyway:** upstream owns `V1-V9x`; the fork uses `V1000+`. Reserved ranges are listed at the top of `docs/roadmap.md` (and `decisions/platform-and-deploy.md`): claim your number there in the same commit. Latest on master: `V1144__create_rewatches.sql`.
+- **Flyway:** upstream owns `V1-V21`; the fork uses `V1000+`. Reserved ranges are listed at the top of `docs/roadmap.md` (and `decisions/platform-and-deploy.md`): claim your number there in the same commit. Next free number and ranges: top of `docs/roadmap.md`.
 - **Shared view types:** `VOs.kt`, `Date.kt`, `RatingScores.kt` at the package root; `RatelogApplication.kt`.
 
 ## Where to look when...
@@ -88,7 +88,7 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 
 ## Known awkward spots
 
-- Five TMDB clients each create their own `TmdbRateLimiter` (the 40/s limit is per client, not global).
+- All six TMDB clients share one `TmdbRateLimiter` bean (`TmdbLimitsConfig`); the Letterboxd import adds its own 10/s pacing on top.
 - `search/SearchController` serves `/` (home) as well as search; the Home dashboard lives in `home/dashboard` with its template as a fragment.
 - Tags have no JS or CSS file of their own (plain forms in `fragments/tags.html`).
 - Rate-modal logic is split across `slider.js`, `rating-mode.js`, `tile-rate.js` and the `rate-*-modal` fragments.
