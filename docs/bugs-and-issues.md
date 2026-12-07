@@ -95,6 +95,10 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **The API key icon was off the screen on phones** (user, 2026-12-06: "can I see the token icon on mobile and click it?"):
+  on your own profile the header row (name + edit / import / stats / key icons) didn't wrap, because its wrap rule lives in
+  `follow.css`, which `profile.html` only loaded on other people's profiles (for the Follow button). On a 390px iPhone the key
+  started 2px from the right edge. `follow.css` now loads on every profile; the icons wrap under the name. Found in WebKit.
 - **Search results skip most of each TMDB page** (upstream, found 2026-11-24 building the search Year menu): results page N
   shows the first 9 titles of TMDB page N (Any: of movies and shows interleaved) and page N+1 starts at TMDB page N+1, so
   titles 10-20 of every TMDB page (and most shows for Any) never appear, however far you scroll. `SearchHandler`'s

@@ -147,3 +147,9 @@ or the five categories, create and edit) and the delete confirmation were plain 
   and Back still leaves the page in one step (no entry is added).
 - **Not changed here:** the "Rate it?" prompt after Seen still saves with a page load (it lives in
   `fragments/title-actions.html`, which another branch was editing; see bugs-and-issues Open).
+
+### Ratings search box text (2026-12-06)
+
+The user: change the Ratings search placeholder from "Search by name" to "Search rated movies/shows by name", with "movies and
+tv shows respectively". The Movies view says **"Search rated movies by name"**, the TV view **"Search rated shows by name"**
+(`movies.search.placeholder` / `tvshows.search.placeholder`), so it's clear the box searches your ratings, not TMDB.

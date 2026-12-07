@@ -99,7 +99,8 @@ button.follow-btn:focus-visible {
 }
 
 /* Profiles: the name and the button share a row; a long name on a phone pushes the button onto its own line instead of
-   past the screen edge (profile.html's header, `.profile-head`). */
+   past the screen edge (profile.html's header, `.profile-head`). Loaded on your own profile too since 2026-12-06: there the
+   row holds the edit / import / stats / API key icons, and the key ran off a phone's screen without this rule. */
 .profile-head {
   flex-wrap: wrap;
   gap: 12px 16px;

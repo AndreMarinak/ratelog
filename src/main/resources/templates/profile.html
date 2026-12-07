@@ -151,8 +151,10 @@
     <div th:if="${isLoggedUser}" th:replace="~{fragments/create-list-modal :: createListModal}"></div>
     <div th:replace="~{fragments/review-detail-modal :: reviewDetailModal}"></div>
 </div>
+<!--/* follow.css on every profile: it also holds the header's wrap rule (.profile-head), so on your own profile the icons
+       (edit, import, stats, API key) wrap under your name on a phone instead of running off the screen (2026-12-06). */-->
+<link rel="stylesheet" href="/follow.css">
 <th:block th:unless="${isLoggedUser}">
-    <link rel="stylesheet" href="/follow.css">
     <script src="/confirm.js" defer></script>
     <script src="/follow-button.js" defer></script>
 </th:block>
