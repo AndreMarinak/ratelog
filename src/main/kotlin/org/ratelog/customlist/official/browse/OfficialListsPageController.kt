@@ -34,7 +34,13 @@ class OfficialListsPageController(
     ): String {
         val mode = OfficialListsType.parse(type)
         val lists = handler.handle(user?.id, containing = mode)
-        model.addAttribute("officialPage", OfficialListsPageView.of(lists, OfficialCategory.parse(category), mode, readOnly = user == null))
+        model.addAttribute(
+            "officialPage",
+            OfficialListsPageView.of(
+                lists, OfficialCategory.parse(category), mode, readOnly = user == null,
+                savedRequested = category?.trim()?.lowercase() == OfficialTab.SAVED_KEY,
+            ),
+        )
         model.addAttribute("signedOut", user == null)
         if (user == null) {
             // "Log in" comes back to this tab.

@@ -122,7 +122,9 @@ Code: `customlist/official/OfficialCategory.kt` (`OfficialCategory`, `OfficialCa
 - **The page:** tabs at the top, **All · Best of all time · Genres · People · Series in order · TV**, each with its count;
   a tab with no lists is hidden. Pills in one line that scrolls sideways on phones (six tabs don't fit at 360px, and wrapping
   them would take two lines). **All** is one row per category like Home's rows (heading = the long name, "Genres & themes";
-  "See all N" opens the tab), with **your saved lists first in their own "Saved" row**; the category rows then keep their usual
+  "See all N" opens the tab), with **your saved lists first in their own "Saved" row** (since 2026-12-07 it has "More" like the others, opening a
+  **Saved** tab, `?category=saved`, right after All, shown only when something is saved; user: "the saved ones don't have an
+  arrow to click more"); the category rows then keep their usual
   order (most recently active), since saved lists are already up top. A **tab** is that category as a grid, saved lists
   first, as the whole page was before. `?category=series` is the tab; `?type=movie|tv` (Discover's "See all") is kept on
   every tab. An unknown or empty category shows All.

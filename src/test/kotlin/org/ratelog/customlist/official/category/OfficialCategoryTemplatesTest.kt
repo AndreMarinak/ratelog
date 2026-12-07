@@ -78,7 +78,7 @@ class OfficialCategoryTemplatesTest {
 
         assertTrue(html.contains("""data-view-links="category""""))
         assertTrue(html.contains("""id="officialView""""))
-        assertEquals(listOf("all", "best", "genres", "series", "tv"), Regex("""data-tab="([a-z]+)"""").findAll(html).map { it.groupValues[1] }.toList(), "People has no lists")
+        assertEquals(listOf("all", "saved", "best", "genres", "series", "tv"), Regex("""data-tab="([a-z]+)"""").findAll(html).map { it.groupValues[1] }.toList(), "People has no lists; a list is saved, so there is a Saved tab")
         assertTrue(html.contains(">Best of all time<") && html.contains(">Series in order<") && html.contains(">Genres<"))
         assertTrue(html.contains("""aria-current="page""""))
         assertTrue(html.contains("""id="official-saved""""))
