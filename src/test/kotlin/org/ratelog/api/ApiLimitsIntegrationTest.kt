@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.context.WebApplicationContext
 import org.springframework.web.servlet.config.annotation.EnableWebMvc
@@ -55,6 +56,7 @@ class ApiLimitsIntegrationTest {
     @RestController
     class Stub {
         @PostMapping("/api/v1/stub") fun write() = mapOf("ok" to true)
+        @PostMapping("/api/v1/echo") fun echo(@RequestBody body: Map<String, String>) = mapOf("length" to (body["name"]?.length ?: 0))
     }
 
     @Autowired lateinit var context: WebApplicationContext
@@ -78,6 +80,24 @@ class ApiLimitsIntegrationTest {
     }
 
     private fun MockHttpServletRequestBuilder.token(raw: String) = header("Authorization", "Bearer $raw")
+
+    @Test
+    fun `a JSON body over 1 MB gets 413 body_too_large, one under it is read`() {
+        val raw = tokenFor(anAccount())
+        val big = mvc.perform(
+            post("/api/v1/echo").token(raw).contentType("application/json").content("{\"name\":\"" + "a".repeat(1_100_000) + "\"}")
+        ).andReturn().response
+        assertEquals(413, big.status)
+        val error = jacksonObjectMapper().readValue<Map<String, String>>(big.contentAsString)
+        assertEquals("body_too_large", error["error"])
+        assertEquals("Request body is larger than 1 MB", error["message"])
+
+        val fine = mvc.perform(
+            post("/api/v1/echo").token(tokenFor(anAccount())).contentType("application/json").content("{\"name\":\"" + "a".repeat(900_000) + "\"}")
+        ).andReturn().response
+        assertEquals(200, fine.status)
+        assertEquals("{\"length\":900000}", fine.contentAsString)
+    }
 
     @Test
     fun `an account's tokens share one request bucket`() {

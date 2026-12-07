@@ -24,6 +24,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.web.filter.OncePerRequestFilter
 
 /**
@@ -39,6 +40,8 @@ class ApiSecurityConfig(
     private val messageSource: MessageSource,
     @Value("\${ratelog.rate-limit.enabled:true}") private val rateLimitEnabled: Boolean,
     private val clientIp: ClientIpResolver,
+    /** Fork (2026-12-07): the largest request body the API reads (ApiBodyLimitFilter); 1 MB. */
+    @Value("\${ratelog.api.max-body-bytes:1048576}") private val maxBodyBytes: Long,
 ) {
     @Bean
     @Order(1)
@@ -64,6 +67,8 @@ class ApiSecurityConfig(
                     writeJsonError(response, HttpStatus.FORBIDDEN, "forbidden", "Not allowed")
                 }
             }
+            // Fork (2026-12-07): oversized bodies are refused first, before any work (413 body_too_large).
+            .addFilterBefore(ApiBodyLimitFilter(maxBodyBytes), SecurityContextHolderFilter::class.java)
             // Not a Spring bean on purpose: a @Component filter would also be registered globally.
             .addFilterBefore(ApiTokenAuthenticationFilter(apiTokenRepository, userRepository), UsernamePasswordAuthenticationFilter::class.java)
         return http.build()

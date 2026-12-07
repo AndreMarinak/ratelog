@@ -38,6 +38,12 @@ node tools/uitest/run.js --base http://localhost:8125
 node tools/uitest/run.js --base http://localhost:8125 --suite home,seen --viewports desktop,phone390
 ```
 
+- **Time limit:** the full run (9 suites x 3 viewports) took about 35 minutes on 2026-12-07, so `timeout 900` or `1200` cuts
+  it off mid-suite, and a killed run can't clean up (its token and lists stay; revoke the token in the test database). Use
+  `timeout 2700`, or split it with `--suite`.
+- **A branch that changes the suite** (e.g. `lib/api.js`) runs its own copy without `npm ci` in the worktree, borrowing the
+  main checkout's packages: `NODE_PATH=<main checkout>/tools/uitest/node_modules node tools/uitest/run.js --base ...`.
+
 | Flag | Default | |
 |---|---|---|
 | `--base` | (required) | app URL, any port |
@@ -69,8 +75,9 @@ revoke every token they create, even when they fail (`finally`).
 
 Every suite must pass on a fresh database, on a database full of leftover data, and on a second run in a row. So:
 
-- **The runner makes its own API token** through `/settings/api` (named `uitest <stamp>`). It is kept in memory only: never
-  printed, never written to a file. It is revoked at the end.
+- **The runner makes its own API token** through `/settings/api` (named `uitest <stamp>`), typing the account password
+  (`--password`, the same one it signs in with) into the form, which asks for it since 2026-12-07. It is kept in memory
+  only: never printed, never written to a file. It is revoked at the end.
 - **Before anything runs, it snapshots** every rating and status of the account (`GET /api/v1/ratings`, `/api/v1/statuses`;
   since 2026-11-24 a status also records `onWatchlist`, so a Watched title on the watchlist is put back as both).
   At the end it puts back every rating / status that differs (whatever a step changed, even a title it picked at random) and

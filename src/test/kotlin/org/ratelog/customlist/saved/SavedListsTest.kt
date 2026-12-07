@@ -107,7 +107,7 @@ class SavedListsTest {
         save(a)
         save(b)
         f.setOfficial.handle(org.ratelog.customlist.official.mark.SetListOfficial(a.id!!, f.admin.id!!, official = false))
-        UpdateListHandler(f.lists).handle(UpdateListCommand(a.id!!, f.admin.id!!, "A", isPublic = false))
+        UpdateListHandler(f.lists, f.official).handle(UpdateListCommand(a.id!!, f.admin.id!!, "A", isPublic = false))
 
         val off = save(a, saved = false).getOrNull()!!
         assertTrue(!off.saved && off.changed, "a saved list that became private can still be taken off")
@@ -212,7 +212,7 @@ class SavedListsTest {
     fun `a saved list that is hidden or no longer official is shown nowhere, and comes back`() {
         val (a) = fourOfficial()
         saveAt(a, 5_000)
-        val edit = UpdateListHandler(f.lists)
+        val edit = UpdateListHandler(f.lists, f.official)
 
         edit.handle(UpdateListCommand(a.id!!, f.admin.id!!, "A", isPublic = false))
 

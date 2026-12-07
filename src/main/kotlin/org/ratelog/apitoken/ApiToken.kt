@@ -24,6 +24,12 @@ interface ApiTokenRepository {
     fun save(token: ApiToken): ApiToken
     fun delete(id: ApiToken.Id)
     fun touch(id: ApiToken.Id, epochMs: Long)
+
+    /** Fork (2026-12-07): revokes every token of the account (a password change or reset, or an admin); how many went. */
+    fun deleteByUserId(userId: User.Id): Int
+
+    /** Fork (2026-12-07): how many tokens each account holds (accounts without any are left out), for the admin page. */
+    fun countByUser(): Map<User.Id, Int>
 }
 
 /**

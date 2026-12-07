@@ -101,6 +101,23 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **API tokens outlived a password change** (review, 2026-12-07): changing or resetting a password ended browser sessions
+  but left the account's API tokens working, and admins had no way to cancel them. Now a new password revokes them all
+  (`EditUserHandler`), and Admin > Users has "Revoke API tokens".
+
+- **The AI guide had no rule for text written by others** (review, 2026-12-07): list names, reviews and TMDB text reach the
+  assistant, and the guide didn't say to treat them as data or to confirm deletes. The guide now opens with "Safety rules"
+  (also in `GET /api/v1/me` `rules`).
+
+- **No size cap on API request bodies** (review, 2026-12-07): very large JSON bodies were read in full before validation, so a
+  burst of them could use a lot of memory. Bodies over 1 MB now get `413 body_too_large` (`ApiBodyLimitFilter`).
+
+- **An official list's owner could rename it after it was marked** (review, 2026-12-07): the name every account sees could be
+  changed without an admin. Now only admins rename official lists (`UpdateListHandler`; `403 official_name_locked`).
+
+- **Creating an API token didn't ask for the password** (review, 2026-12-07): a signed-in session was enough. The form now
+  asks for the account password, counted by the sign-in throttle (`CreateApiTokenHandler`, `ApiSettingsController`).
+
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
   (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".

@@ -83,7 +83,7 @@ function stamp() {
   let cleanOk = false;
   try {
     await admin.login();
-    api = makeApi(args.base, await createToken(admin, prefix));
+    api = makeApi(args.base, await createToken(admin, prefix, args.password));
     const me = await api.must('GET', '/me');
     before = await snapshot(api);
     console.log(`setup: logged in as ${me.username}; snapshot of ${Object.keys(before.movie).length} movie ratings, ` +

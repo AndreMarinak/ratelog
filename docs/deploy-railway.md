@@ -30,6 +30,7 @@ Optional security settings (the defaults are right for Railway; see "Security ha
 | `RATELOG_RATE_LIMIT_ENABLED` | `true` | general "too many requests" limit per account (all its API tokens share it) / signed-out IP (`429` + `Retry-After`) |
 | `RATELOG_RATE_LIMIT_READS_PER_MINUTE`, `RATELOG_RATE_LIMIT_READ_BURST` | `600`, `100` | read requests (GET) per minute, plus a burst |
 | `RATELOG_RATE_LIMIT_WRITES_PER_MINUTE`, `RATELOG_RATE_LIMIT_WRITE_BURST` | `60`, `30` | writes (POST, PUT, PATCH, DELETE) per minute, plus a burst |
+| `RATELOG_API_MAX_BODY_BYTES` | `1048576` | the largest `/api/v1` request body read (1 MB); bigger ones get `413 body_too_large` |
 | `RATELOG_CLIENT_IP_STRATEGY` | `header` | how the client address for the sign-in lock and signed-out limits is found: `forwarded-for`, `header` or `socket` (see [Client address](#client-address)) |
 | `RATELOG_CLIENT_IP_HEADER` | `X-Real-IP` | the header the `header` strategy reads |
 | `RATELOG_TMDB_REQUESTS_PER_SECOND` | `40` | the whole app's TMDB budget (TMDB allows about 50 a second per IP) |

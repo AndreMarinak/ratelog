@@ -62,6 +62,9 @@
     <th:block th:replace="~{fragments/list-suggest :: placeholder(${list}, ${isOwner}, ${listProgress}, ${listOrder})}"></th:block>
 
     <!--/* Fork: th:replace runs before th:if, so the condition must sit on a wrapper (else a missing list 500s). */-->
+    <th:block th:if="${list != null and isOwner != true and listOfficial != null and listOfficial.canToggle and listOfficial.official and list.isPublic}">
+        <div th:replace="~{fragments/edit-list-modal :: renameListModal(${list})}"></div>
+    </th:block>
     <th:block th:if="${isOwner}">
         <div th:replace="~{fragments/edit-list-modal :: editListModal(${list})}"></div>
         <div th:replace="~{fragments/delete-list-modal :: deleteListModal(${list})}"></div>

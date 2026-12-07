@@ -52,7 +52,7 @@ class ApiOfficialListsTest {
     private val controller = ApiListController(
         customListRepository = f.lists,
         createListHandler = CreateListHandler(f.lists, ListLimitPolicy.fixed(ListLimitPolicy.USER_MAX)),
-        updateListHandler = UpdateListHandler(f.lists),
+        updateListHandler = UpdateListHandler(f.lists, f.official),
         deleteListHandler = DeleteListHandler(f.lists),
         removeFromListHandler = RemoveFromListHandler(f.lists),
         addListItemsService = AddListItemsService(
@@ -195,6 +195,47 @@ class ApiOfficialListsTest {
         val andresPublic = f.list(andre, "Andre's public", isPublic = true)
         controller.update(admin, andresPublic.id!!.value, UpdateListRequest(isOfficial = true))
         assertTrue(controller.update(admin, andresPublic.id!!.value, UpdateListRequest(isOfficial = false)).isPublic, "a public one stays public")
+    }
+
+    // --- Fork (2026-12-07): an official list keeps its name unless an admin renames it ---
+
+    @Test
+    fun `the owner of an official list can't rename it (403 official_name_locked), but can change the rest`() {
+        val list = f.list(andre, "Andre's heist films", isPublic = true)
+        f.markOfficial(list)
+        val id = list.id!!.value
+
+        val e = error { controller.patch(andre, id, UpdateListRequest(name = "Spam")) }
+        assertEquals(HttpStatus.FORBIDDEN, e.status)
+        assertEquals("official_name_locked", e.code)
+        assertEquals("Andre's heist films", f.reload(list)!!.name.value)
+
+        assertEquals("Andre's heist films", controller.update(andre, id, UpdateListRequest(name = "Andre's heist films", numbered = false)).name,
+            "sending the current name back is fine")
+        assertFalse(controller.update(andre, id, UpdateListRequest(isPublic = false)).isPublic)
+    }
+
+    @Test
+    fun `an admin renames someone else's public official list, the name only`() {
+        val list = f.list(andre, "Andre's heist films", isPublic = true)
+        f.markOfficial(list)
+        val id = list.id!!.value
+
+        assertEquals("Heist films", (controller.patch(admin, id, UpdateListRequest(name = "Heist films")) as ListDetailDto).name)
+        assertForbidden(error { controller.update(admin, id, UpdateListRequest(name = "X", isPublic = false)) })
+        assertForbidden(error { controller.update(admin, id, UpdateListRequest(name = "X", numbered = false)) })
+        assertForbidden(error { controller.update(admin, id, UpdateListRequest(name = "X", isOfficial = false)) })
+        assertEquals("Heist films", f.reload(list)!!.name.value)
+        assertTrue(f.official.isOfficial(list.id!!), "nothing is half-applied")
+    }
+
+    @Test
+    fun `un-marking an official list lets its owner rename it again`() {
+        val list = f.list(andre, "Andre's heist films", isPublic = true)
+        f.markOfficial(list)
+        controller.update(admin, list.id!!.value, UpdateListRequest(isOfficial = false))
+
+        assertEquals("Renamed", controller.update(andre, list.id!!.value, UpdateListRequest(name = "Renamed")).name)
     }
 
     @Test

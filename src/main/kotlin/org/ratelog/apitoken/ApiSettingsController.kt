@@ -6,6 +6,11 @@ import org.ratelog.apitoken.create.CreateApiTokenError
 import org.ratelog.apitoken.create.CreateApiTokenHandler
 import org.ratelog.apitoken.revoke.RevokeApiTokenCommand
 import org.ratelog.apitoken.revoke.RevokeApiTokenHandler
+import org.ratelog.security.ClientIpResolver
+import org.ratelog.security.LoginThrottle
+import org.ratelog.security.LoginThrottleFilter
+import arrow.core.Either
+import java.time.Duration
 import org.ratelog.user.User
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.MediaType
@@ -36,7 +41,13 @@ class ApiSettingsController(
     private val createHandler: CreateApiTokenHandler,
     private val revokeHandler: RevokeApiTokenHandler,
     private val apiGuide: ApiGuide,
+    /** Fork (2026-12-07): wrong passwords on the create form count like failed sign-ins, and a sign-in lock applies. */
+    private val loginThrottle: LoginThrottle,
+    private val clientIp: ClientIpResolver,
 ) {
+    /** How the throttle's delay is waited out (replaced in tests). */
+    internal var pause: (Duration) -> Unit = { Thread.sleep(it.toMillis()) }
+
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC)
 
     @GetMapping("/settings/api")
@@ -69,18 +80,30 @@ class ApiSettingsController(
     fun create(
         @CurrentUser user: User,
         @RequestParam name: String,
+        @RequestParam(name = "password", required = false) password: String?,
+        request: HttpServletRequest,
         redirectAttributes: RedirectAttributes,
     ): String {
-        createHandler.handle(CreateApiTokenCommand(user.id!!, name)).fold(
-            { error ->
-                redirectAttributes.addFlashAttribute(
-                    "error",
-                    when (error) {
-                        CreateApiTokenError.InvalidName -> "api.token.error.name"
-                        CreateApiTokenError.TokenLimitExceeded -> "api.token.error.limit"
-                    }
-                )
-            },
+        // Fork (2026-12-07): the account password is asked for, under the sign-in throttle (security/LoginThrottle), with
+        // the login form's protections: one check at a time per username (the lock is re-checked inside, so parallel
+        // requests can't slip past it), and the delay for failures from other addresses before the password is compared.
+        val username = user.username.value
+        val ip = clientIp.resolve(request)
+        val outcome = loginThrottle.oneAtATime(username, LoginThrottleFilter.GATE_WAIT) {
+            if (loginThrottle.isLocked(username, ip)) return@oneAtATime Either.Left("api.token.error.locked")
+            loginThrottle.delayFor(username, ip).takeIf { !it.isZero }?.let(pause)
+            createHandler.handle(CreateApiTokenCommand(user.id!!, name, password.orEmpty())).mapLeft { error ->
+                if (error == CreateApiTokenError.WrongPassword && !password.isNullOrEmpty()) loginThrottle.recordFailure(username, ip)
+                when (error) {
+                    CreateApiTokenError.InvalidName -> "api.token.error.name"
+                    CreateApiTokenError.TokenLimitExceeded -> "api.token.error.limit"
+                    CreateApiTokenError.WrongPassword ->
+                        if (loginThrottle.isLocked(username, ip)) "api.token.error.locked" else "api.token.error.password"
+                }
+            }
+        } ?: Either.Left("api.token.error.busy")
+        outcome.fold(
+            { errorKey -> redirectAttributes.addFlashAttribute("error", errorKey) },
             { created ->
                 redirectAttributes.addFlashAttribute("newToken", created.plainToken)
                 redirectAttributes.addFlashAttribute("newTokenName", created.token.name)

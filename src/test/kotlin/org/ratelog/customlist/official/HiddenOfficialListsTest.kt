@@ -29,7 +29,7 @@ import org.thymeleaf.context.ILazyContextVariable
 class HiddenOfficialListsTest {
 
     private val f = OfficialListsFixture()
-    private val editForm = UpdateListHandler(f.lists)
+    private val editForm = UpdateListHandler(f.lists, f.official)
     private val listsController = ListsPageController(f.listsPage, f.p.handler)
     private val discoverAdvice = DiscoverOfficialListsAdvice(f.getOfficial)
 
