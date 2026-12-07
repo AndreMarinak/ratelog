@@ -61,8 +61,11 @@
   text-decoration: none;
   white-space: nowrap;
 
-  &:hover {
-    color: var(--text);
+  /* Hover look only with a mouse: a touch screen keeps :hover on the last thing tapped (2026-12-07). */
+  @media (hover: hover) {
+    &:hover {
+      color: var(--text);
+    }
   }
 
   &.active {

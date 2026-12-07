@@ -72,9 +72,12 @@
     height: 16px;
   }
 
-  &:hover {
-    border-color: var(--accent);
-    color: var(--text);
+  /* Hover look only with a mouse: a touch screen keeps :hover on the last thing tapped (2026-12-07). */
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
   }
 
   &:focus-visible {
@@ -134,9 +137,12 @@
   white-space: nowrap;
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 
-  &:hover {
-    border-color: var(--accent);
-    color: var(--text);
+  /* Hover look only with a mouse: a touch screen keeps :hover on the last thing tapped (2026-12-07). */
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
   }
 
   &:focus-visible {

@@ -31,8 +31,11 @@
     flex-shrink: 0;
   }
 
-  &:hover {
-    border-color: var(--accent);
+  /* Hover look only with a mouse: a touch screen keeps :hover on the last thing tapped (2026-12-07). */
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--accent);
+    }
   }
 
   &:focus-visible {
@@ -174,8 +177,11 @@
     flex-shrink: 0;
   }
 
-  &:hover {
-    border-color: var(--accent);
+  /* Hover look only with a mouse: a touch screen keeps :hover on the last thing tapped (2026-12-07). */
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--accent);
+    }
   }
 
   &:focus-visible {

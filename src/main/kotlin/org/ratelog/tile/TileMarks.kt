@@ -55,6 +55,15 @@ class TileMarks(
     fun ratedBySeason(a: TileActionsView): Boolean =
         !a.isMovie && a.type == "tv" && a.score != null && a.tmdbId in seasonRatedShows
 
+    /**
+     * Fork (2026-12-07): the tile's Seen is locked: a rated movie ([TileActionsView.seenLocked]), or a seen show rated as a
+     * whole (a score and no rated season, `SeenState.ratedAsWhole`), which the tile's own view can't tell from a season
+     * average. Like the title page, its chooser then says "You rated it, so it stays seen" instead of offering
+     * "Mark as not seen", which the server refuses.
+     */
+    fun seenLocked(a: TileActionsView): Boolean =
+        a.seenLocked || (a.type == "tv" && a.seen && a.score != null && !ratedBySeason(a))
+
     private fun <T> load(what: String, none: T, query: (User.Id) -> T): T {
         val userId = currentUser()?.id ?: return none
         return try {

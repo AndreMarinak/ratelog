@@ -11,12 +11,6 @@ Problems found while building and running the fork: what happened, the cause, an
   position being recorded, so Back restores the older one (y≈2). Fix idea: let the click / `pagehide` saves through while
   restoring (only skip the scroll-event saves). Not caused by the poster ladder (it adds no layout to the tiles).
 
-- **Tapping outside a sheet may not close it on an iPhone** (found 2026-12-06 in WebKit, iPhone 13 emulation, building
-  Surprise me; not yet seen on a real device): `modal.js` closes a modal on a click on its backdrop, listened on `document`,
-  but iOS Safari only turns a tap into a click on an element that listens for clicks itself. In WebKit the backdrop got
-  `touchend` and no `click`, even with `cursor: pointer`. Surprise me's sheet has its own listener (`surprise.js`), so it
-  closes; the other sheets (add to list, rate, edit list...) still close with ✕ and Esc. The fix for all: a click listener
-  on each `.modal` in `modal.js`. Also on phones the site header stays above the backdrop, so a tap on it navigates.
 - **`SecurityChainIntegrationTest` can fail at random** (seen once, 2026-11-24, searchyear branch; passed on the re-run):
   "posts still need the CSRF token" got `/login?error=true` when signing in. Likely cause: each test signs in from
   `198.51.100.(nanoTime % 250)`, so two tests can share an address, and the lockout test's wrong passwords then count
@@ -112,6 +106,31 @@ Problems found while building and running the fork: what happened, the cause, an
   the JS-disabled tab, not an app error; until it is found, run the suite under `timeout` and check the log's last line.
 
 ## Fixed
+
+- **A show rated as a whole still offered "Mark as not seen" on its poster** (audit, 2026-12-07): the poster's view never knew
+  a show's score was a whole-show one, so its Seen wasn't locked; the chooser offered "Mark as not seen" (the server then
+  refused it with a toast) and the eye read "Seen (tap to unmark)". `TileMarks.seenLocked()` now locks it from the page's one
+  season-ratings query, like the title page ("You rated it, so it stays seen").
+
+- **A tapped tab or pill looked selected twice** (user, 2026-12-07: "when I click a filter, it kinda has two selected or looks
+  like it with orange rings"): after an in-place swap the script puts focus back on the tapped tab, and Safari (which never
+  focuses what you tap) drew that as keyboard focus, a ring around the active border. On touch screens a pill's hover look
+  (an accent border or a filled background) also stayed on the last pill tapped. Focus a script restores after a tap or click
+  now shows no ring (`Taps.focus` in `modal.js`; keys still get it), and the tabs', pills' and chips' hover looks only apply
+  with a mouse (`@media (hover: hover)`).
+
+- **Tapping outside didn't close menus and sheets on an iPhone** (found 2026-12-06 in WebKit, confirmed by the 2026-12-07
+  audit): every outside-close listened for `click` on `document`, and iPhone Safari only turns a tap into a click on something
+  clickable, so a tap on a dimmed backdrop or on plain page text did nothing (a tap on a poster closed the menu and opened the
+  title). Backdrops now listen for clicks themselves (`Taps.tappable`: every `.modal`, the poster chooser, the rate picker, the
+  title page's Seen menu), and the `<details>` menus (search / Discover / Watchlist bar menus, list Sort and "⋯") also close on
+  `ratelog:tap`, a tap measured from pointer events. The note that the site header stayed above the backdrop was not
+  reproduced (the backdrop covers it).
+
+- **Tapping the ☰ on an iPhone opened the title page** (audit, 2026-12-07): the poster ladder's ☰ was a plain `<span>`, and
+  iPhone Safari sends a tap only to something clickable, so it went to the poster link under it instead of opening the "⋯"
+  chooser (Chrome's phone emulation sent it to the ☰, so the suite passed). The ☰ is a `<button>` now
+  ([posters-and-tiles.md](decisions/posters-and-tiles.md#the-poster-ladder-one-badge-spot-for-score-seen-saved-2026-12-07)).
 
 - **The list toolbar was wider than an iPhone** (audit, 2026-12-07): the phone label "Surprise" next to the dice pushed the
   toolbar past 375-430 px, so the Seen tab and Mark seen were cut off on every list (hidden by `overflow-x: clip`, which is why

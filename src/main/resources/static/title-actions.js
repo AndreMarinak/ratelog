@@ -140,6 +140,8 @@
         const backdrop = document.createElement('div');
         backdrop.className = 'tile-menu-backdrop';
         backdrop.hidden = true;
+        // iPhone Safari only sends a tap's click to an element that listens itself (modal.js, 2026-12-07).
+        window.Taps?.tappable(backdrop);
         menu.style.visibility = 'hidden';
         document.body.append(backdrop, menu);
         seenMenu = { menu, backdrop, button };

@@ -213,3 +213,10 @@ a {
   white-space: nowrap;
   border: 0;
 }
+
+/* Fork (2026-12-07, user: "when I click a filter, it kinda has two selected ... with orange rings"): focus a script put
+   back on a tab or pill after a tap or a click (modal.js `Taps.focus`) shows no ring; the ring comes back at the next key
+   press. Keyboard focus is untouched: every tab, pill and chip keeps its :focus-visible ring. */
+[data-tap-focus]:focus-visible {
+  outline: none !important;
+}

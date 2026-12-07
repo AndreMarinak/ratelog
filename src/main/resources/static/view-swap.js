@@ -67,6 +67,9 @@
         return active || [...group.querySelectorAll('a[href], summary, select')].find(visible) || null;
     }
 
+    // Fork (2026-12-07): no focus ring when the swap came from a tap or a click (modal.js `Taps.focus`), only from keys.
+    const focusQuietly = (el) => (window.Taps ? window.Taps.focus(el) : el.focus({ preventScroll: true }));
+
     // Re-open a keep-open menu on the fresh region; true when focus has been placed.
     function reopen(key, region) {
         const menu = region.querySelector(`details[data-menu="${CSS.escape(key.menu)}"]`);
@@ -81,7 +84,7 @@
         menu.open = true;
         const option = key.option ? menu.querySelector(`a[data-option="${CSS.escape(key.option)}"]`) : null;
         const target = (visible(option) && option) || menu.querySelector(':scope > summary');
-        if (target) target.focus({ preventScroll: true });
+        if (target) focusQuietly(target);
         return true;
     }
 
@@ -103,7 +106,7 @@
         let target = key.menu ? region.querySelector(`details[data-menu="${CSS.escape(key.menu)}"] > summary`) : null;
         if (!target) target = inGroup(byName(key.group));
         if (!target) target = inGroup(byName(region.dataset.viewFallback));
-        if (target) target.focus({ preventScroll: true });
+        if (target) focusQuietly(target);
     }
 
     // Stylesheets inside a region (the browse bar brings its own <link>) are kept loaded in <head>: a <link> swapped

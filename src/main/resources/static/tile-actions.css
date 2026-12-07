@@ -648,6 +648,8 @@ body:has(.list-tick-bar) .tile-toast {
   inset: 0;
   z-index: 1099;
   background: rgba(0, 0, 0, 0.55);
+  /* It listens for clicks itself (iPhone taps, modal.js): no grey flash over the screen. */
+  -webkit-tap-highlight-color: transparent;
 
   &[hidden] {
     display: none;
@@ -891,9 +893,18 @@ button.tile-menu-item {
   place-items: center;
   width: var(--tile-act-size);
   height: var(--tile-act-size);
+  /* A <button> since 2026-12-07 (iPhone taps): none of the base button look. */
+  padding: 0;
+  border: 0;
   border-radius: 999px;
   background: var(--tile-chip);
+  box-shadow: none;
   color: var(--accent);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
 
   svg {
     width: 15px;

@@ -119,6 +119,10 @@ does not create yet.
 
 ## Status
 
+iPhone taps (2026-12-07, `feat/b1taps` on master `0c94050`, fresh `ratelog_b1taps` database, port 8251): new WebKit tap
+check (`tools/uitest/webkit-taps.js`, above) **all passed** in WebKit iPhone 13, 13 mini (375) and 14 Pro Max (430) (14
+checks each) and Chrome 1536x730 @1.25 (5 checks). Suite `home,tilerate,seen,savedlists`, desktop / 390 / 375: **207/207** (home 64, tilerate 69, seen 56, savedlists 18).
+
 What fits tonight (2026-12-07, `feat/tonight` on master `8d7d3b1`, fresh `ratelog_tonight` database, port 8224): new `tonight`
 suite (8 steps). Desktop / 390 / 375: **377 steps run, 0 failures** (home 64, seen 56, tilerate 54, title 27, recs 25, tonight
 24, surprise 15, listsuggest 18, savedlists 18, sharelinks 39, backnav 37 of 39): `backnav`'s "no JS" step hung at 375 in both
@@ -191,7 +195,7 @@ Last verification (2026-11-23, master `7addbcf`, fresh `ratelog_uitests` databas
 full runs in a row, both **247/247** (home 58, seen 50, tilerate 54, title 21, recs 25, backnav 39), no retries, nothing
 skipped; each run's cleanup left the account with no ratings, statuses or `uitest` lists (the next run's snapshot read 0).
 
-## Safari (iPhone): not in the suite, checked by hand before every push
+## Safari (iPhone): not in the suite, checked before every push (`tools/uitest/webkit-taps.js` for taps)
 
 The suite drives Chrome; its phone viewports emulate an iPhone's size, touch and user agent, not Safari's layout engine. On
 2026-11-24 a WebKit-only layout bug (the poster "⋯" 12px from the corner, see [bugs-and-issues.md](bugs-and-issues.md#fixed))
@@ -200,6 +204,34 @@ sheets and sticky bars in WebKit too: Playwright's WebKit with `devices['iPhone 
 and hand WebKit the session cookie with `addCookies`: WebKit on Windows drops the app's Secure cookie over plain http; or start
 the app with `SESSION_COOKIE_SECURE=false` to sign in through the page). Playwright's WebKit on Windows reports every cookie as
 `SameSite=None`, the session cookie too, so check SameSite in Chromium (2026-12-06).
+
+### WebKit tap check (`tools/uitest/webkit-taps.js`, 2026-12-07)
+
+Chrome's phone emulation sends a tap's click to whatever is under the finger; iPhone Safari sends it only to something
+clickable (a link, a form control, an element with its own click listener). Two bugs passed the suite for that reason (the
+poster ☰ opened the title page; taps outside menus and sheets did nothing). The suite drives Puppeteer + Chrome and can't run
+WebKit, so this separate Playwright script is the reusable check. It runs WebKit `iPhone 13`, `iPhone 13 Mini` (375) and
+`iPhone 14 Pro Max` (430), and Chrome at 1536x730 @1.25 (the user's laptop):
+
+- tap ☰, the eye and ★ on posters: the "⋯" chooser opens, no navigation;
+- the chooser, the rate picker, the add-to-list sheet, the search Year menu, a Discover filter menu, a Watchlist "What fits
+  tonight" menu and a list's Sort menu: a tap inside keeps it open, a drag outside (pointer events, a scroll) keeps it open,
+  a tap outside closes it (and opens nothing);
+- after tapping a list tab or an official lists tab exactly one tab looks selected and none has a focus ring (screenshots);
+  on the laptop a keyboard Tab still shows the ring (also after Enter swaps the tabs) and a mouse click shows none;
+- a show rated as a whole: no "Mark as not seen" in the chooser, the eye says "you rated it";
+- no console, page or CSP errors.
+
+```bash
+# app started with SESSION_COOKIE_SECURE=false (WebKit on Windows drops the Secure cookie over http)
+PLAYWRIGHT_CORE=C:/Users/amari/Documents/GitHub/AIReminder/node_modules/playwright-core   timeout 900 node tools/uitest/webkit-taps.js --base http://localhost:8251 [--devices ip13,ip375,ip430,laptop] [--out dir]
+```
+
+It seeds its own data through the API like the suite (a `webkittaps <stamp>` token made with the account password and
+revoked in `finally`; two `webkittaps <stamp> ...` lists, one official and public, deleted at the end; Whiplash, Toy Story,
+Inception, Up, Coco and The Office put back to their earlier rating / status / watchlist state). Output: one `OK` / `FAIL`
+line per check, `results.txt` and screenshots in `tools/uitest/screenshots/webkit-taps-<stamp>/`; exit code 1 on any failure.
+A full run (four devices) takes about 6 minutes. Playwright's browsers come from that `playwright-core` (never `npm ci` for it).
 
 ## Add a step
 

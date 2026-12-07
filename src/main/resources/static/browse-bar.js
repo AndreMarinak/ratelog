@@ -1,6 +1,6 @@
 // Fork: browse bar menus (templates/fragments/browse-bar.html). The menus are <details> elements full of
 // plain links, so they work without this file; this only keeps one open at a time, closes them on an outside
-// click or Escape, and nudges a panel back on screen when it would overflow the viewport.
+// click or tap (iPhone: modal.js's `ratelog:tap`) or Escape, and nudges a panel back on screen when it would overflow.
 // Fork (2026-11-24): the Service menu's "Show all services" search box (hidden without JS) filters that list as you
 // type, and keeps its text when the menu comes back open after a pick (view-swap.js re-opens keep-open menus); a
 // checkbox option ticks the moment it is clicked, before the in-place swap lands.
@@ -105,16 +105,20 @@
         keepOnScreen(details);
     }, true);
 
+    const closeOutside = (target) => menus().forEach((details) => {
+        if (details.open && !details.contains(target)) details.open = false;
+    });
+
     document.addEventListener('click', (event) => {
         const option = event.target.closest && event.target.closest('.browse-bar a.bb-option[data-keep-open]');
         if (option && option.querySelector('.bb-tick') && event.button === 0 &&
             !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
             option.classList.toggle('active');
         }
-        menus().forEach((details) => {
-            if (details.open && !details.contains(event.target)) details.open = false;
-        });
+        closeOutside(event.target);
     });
+    // Fork (2026-12-07): iPhone Safari sends no click for a tap on plain page text (modal.js, `ratelog:tap`).
+    document.addEventListener('ratelog:tap', (event) => closeOutside(event.detail.target));
 
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;

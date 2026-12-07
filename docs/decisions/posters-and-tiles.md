@@ -198,6 +198,9 @@ be able to click the same button instead of another one?"*, so the chooser's See
   "Seen · You rated it, so it stays seen"** (a rated movie: tapping it shows the existing locked message), then Rate and Add to
   list. Not seen: Seen reads "Mark as seen" as before and there is no Watched again row. Flattened into the chooser rather than
   a second menu: the chooser already is a menu, and a nested one would be one more tap.
+  *(2026-12-07: a show rated as a whole gets the locked row too, like its title page, and the eye reads "Seen (you rated it)"
+  with a mouse. The poster's view didn't know a show's score was a whole-show one, so it offered "Mark as not seen", which
+  the server refused; `TileMarks.seenLocked()` tells from the page's one season-ratings query.)*
 - **Watched again saves in place** (`POST /rewatch` with `X-Requested-With: fetch`, JSON): the chooser closes and the toast
   says "Logged a rewatch of Dune." with **Undo** (`POST /rewatch/delete`, deletes that row) and **"Update your rating?"**
   ("Rate it?" when unrated), which opens the poster's own ★: the rating picker, or a show's seasons / a detailed rating's
@@ -236,6 +239,13 @@ the watchlist and lists ideas into one ☰ icon.
   chooser still says where a title is (Watchlist ✓, "In your lists").
 - **With a mouse,** hovering the poster swaps the ☰ for the four buttons (the bookmark and the list button show the same
   thing, on the ★'s spot). **On touch,** tapping the ☰ opens the "⋯" chooser, like the eye and the score.
+- **The ☰ is a real `<button>` (2026-12-07, iPhone):** it was a `<span role="img">`, and iPhone Safari only turns a tap into a
+  click on something clickable (a link, a form control, an element with its own click listener; the chooser's listener on
+  `document` doesn't count), so the tap went to the poster link under it and opened the title page. Chrome's phone
+  emulation sent the click to the ☰, so only WebKit showed it. Now it is `<button type="button" aria-haspopup="dialog">` with
+  the chip look (no base button padding, border or hover colour) and `tabindex="-1"`: keyboards already have "⋯" and the
+  four buttons, which say the same thing, and with a mouse the ☰ is hidden while the tile is hovered or focused. The eye
+  (a `<button>`) and the ★ (an `<a>`) were already clickable. WebKit check: `tools/uitest/webkit-taps.js`.
 - **In place:** adding or removing from the watchlist (poster bookmark or "⋯"), Seen, a rating and the list sheet all update the
   ☰ with no reload, on every copy of the title on the page. `tile-actions.js` `syncSaved()` re-ranks from the stack's own
   state (bookmark `is-on` = watchlist, `data-lists` = list count, ★ / eye `is-on`); the list sheet's `list:membership` event

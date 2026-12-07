@@ -5,6 +5,22 @@
 - **Confirmation before destructive one-click actions** (remove from list, remove tag, revoke token) uses a `data-confirm` attribute + native `confirm()` (`static/confirm.js`): works inside modals and without extra UI code.
 - **Explicit `back` on form posts.** The new endpoints (`/seen/toggle`, `/watchlist/item`) take a `back` field and fall back to the Referer, then `/watchlist`; only a local path (+ query, + #fragment for `back`) is ever used, so a crafted value can't redirect off-site (`BackPath`). Since 2026-11-23 the older Referer redirects (follow buttons, deleting a rating, `/status`) use it too.
 - **Modals are capped to the viewport** (`max-height: 100dvh - 32px`, internal scroll) and become bottom sheets on phones.
+- **A tap outside closes every menu and sheet, on an iPhone too (2026-12-07).** iPhone Safari only turns a tap into a click
+  on something clickable (a link, a form control, an element with a click listener of its own; a `document` listener doesn't
+  count), so `static/modal.js` holds the two shared pieces: `Taps.tappable(el)` gives a backdrop its own click listener (every
+  `.modal`; the poster chooser, rate picker and title page Seen menu register theirs), and a `ratelog:tap` event on
+  `document` (a pointer that goes up within 10px of where it went down, `detail.target` = where it went down) closes the
+  `<details>` menus when it lands outside them (`browse-bar.js`, `list-order.js`, `list-header.js`). The browser still decides
+  what a tap is on backdrops, so scrolling a sheet closes nothing and a tap inside a sheet never does; a drag starting outside
+  a menu is not a tap. Backdrops set `-webkit-tap-highlight-color: transparent` so the tap doesn't flash the screen grey.
+  A new menu or sheet that closes on an outside click uses these instead of a bare `document` click listener.
+- **Focus rings for keys, hover looks for mice (2026-12-07,** user: "when I click a filter, it kinda has two selected or looks
+  like it with orange rings"**).** Tabs, pills and chips show their ring only on `:focus-visible`, and a script that moves
+  focus after a tap or click (`view-swap.js` and `list-filter.js` after a swap, the poster chooser) uses `Taps.focus(el)`,
+  which hides the ring on that element until a key is pressed (`data-tap-focus`, `generic.css`): Safari counts script focus
+  as keyboard focus because it never focuses what you tap. With the keyboard the ring is unchanged. Hover looks that resemble
+  the selected state (an accent border, a filled background) sit in `@media (hover: hover)`, since a touch screen keeps
+  `:hover` on the last thing tapped.
 - **Navigation:** desktop shows logo + "Ratelog" wordmark (both link home), Ratings · Discover · Watchlist · Lists · Community (Tags when enabled), and an always-visible search field (`/` focuses it). At 900px and below: logo + search + menu sheet on top (Community, Profile, Configuration, Logout; Tags when enabled), and a 5-tab bottom bar with Home leftmost (user preference), then Ratings, Discover, Watchlist, Lists.
 - **Phone bottom sheets hug their content** (`height: auto`, still capped at 92dvh): upstream made phone modals full height, which left the add-to-list sheet mostly empty.
 - **No full-screen loader** (user, 2026-11-23: "for the watchlist why does there need to be a loading animation that covers whole

@@ -27,7 +27,7 @@
 */-->
 <div th:fragment="actions(a, title)" th:if="${a != null}" class="tile-actions" data-tile-actions
      th:classappend="${a.upcoming} ? 'is-upcoming' : ''"
-     th:with="inList=${tileMarks != null and tileMarks.inList(a)}, saved=${tileSavedHidden != true and tileMarks != null} ? ${tileMarks.saved(a)} : null, seasons=${tileMarks != null and tileMarks.ratedBySeason(a)}, detailed=${a.ratingDetailed or (tileMarks != null and tileMarks.detailed(a)) or seasons}"
+     th:with="inList=${tileMarks != null and tileMarks.inList(a)}, saved=${tileSavedHidden != true and tileMarks != null} ? ${tileMarks.saved(a)} : null, seasons=${tileMarks != null and tileMarks.ratedBySeason(a)}, detailed=${a.ratingDetailed or (tileMarks != null and tileMarks.detailed(a)) or seasons}, locked=${a.seenLocked or (tileMarks != null and tileMarks.seenLocked(a))}"
      th:attr="data-label-seen-off=#{tile.seen.mark},data-label-seen-on=#{tile.seen.on},data-label-seen-locked=#{tile.seen.locked},data-label-add=#{watchlist.quick.add},data-label-remove=#{watchlist.quick.remove},data-title=${title},data-key=${a.type + ':' + a.tmdbId}">
     <!--/* Fork (tile menu): touch screens get this one button instead of the four (tile-actions.css hides it with a
            mouse). It opens the chooser (Watchlist / Seen / Rate / Add to list, tile-actions.js), whose rows use the
@@ -55,7 +55,7 @@
     <!--/* Upcoming: no eye and no ★, so the list button sits under the bookmark (the Upcoming badge is bottom left). */-->
     <!--/* Upcoming: the Upcoming badge fills the bottom of the poster, so ☰ goes top right: under "⋯" on touch, on the
            bookmark's spot with a mouse (tile-actions.css; the bookmark takes it back on hover). */-->
-    <th:block th:if="${a.upcoming}"><span th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></span></th:block>
+    <th:block th:if="${a.upcoming}"><button th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></button></th:block>
     <th:block th:if="${a.upcoming}"><a th:replace="~{fragments/tile-actions :: listButton(${a}, ${title}, ${inList})}"></a></th:block>
 
     <!--/* Bottom right, where your score badge always sat: Add to list, the Seen eye, then ★ ("★ 8.5" once rated).
@@ -63,15 +63,16 @@
            chooser (touch). */-->
     <div th:unless="${a.upcoming}" class="tile-acts-bottom">
         <a th:replace="~{fragments/tile-actions :: listButton(${a}, ${title}, ${inList})}"></a>
-        <!--/* Seen: not offered on upcoming titles. A rated title is locked on: tapping it only explains why. */-->
+        <!--/* Seen: not offered on upcoming titles. A rated title is locked on: tapping it only explains why. Fork
+               (2026-12-07): `locked` also covers a show rated as a whole (TileMarks.seenLocked), like the title page. */-->
         <form th:if="${a.canToggleSeen}" class="tile-act tile-seen"
-              th:classappend="(${a.seen} ? 'is-on' : '') + (${a.seenLocked} ? ' is-locked' : '')"
+              th:classappend="(${a.seen} ? 'is-on' : '') + (${locked} ? ' is-locked' : '')"
               action="/seen/toggle" method="post" data-tile-act="seen">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
             <input type="hidden" name="tmdbId" th:value="${a.tmdbId}" />
             <input type="hidden" name="type" th:value="${a.type}" />
             <button type="submit"
-                    th:with="label=${a.seenLocked} ? #{tile.seen.locked} : (${a.seen} ? #{tile.seen.on} : #{tile.seen.mark})"
+                    th:with="label=${locked} ? #{tile.seen.locked} : (${a.seen} ? #{tile.seen.on} : #{tile.seen.mark})"
                     th:title="${label}" th:aria-label="${label} + ': ' + ${title}" th:aria-pressed="${a.seen}">
                 <i data-lucide="eye" aria-hidden="true"></i>
                 <!--/* Shown instead of the eye in list tick-off mode (tile-actions.css). */-->
@@ -90,20 +91,22 @@
             <i data-lucide="star" aria-hidden="true"></i>
             <span th:if="${a.scoreLabel != null}" class="tile-rate-score" th:text="${a.scoreLabel}">8.5</span>
         </a>
-        <span th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></span>
+        <button th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></button>
     </div>
 </div>
 
 <!--/* Fork (poster ladder, 2026-12-07): ☰ "on your watchlist / in N of your lists", in the corner the score and the eye use
        and only when neither shows (`saved` is a TileSavedMark; null leaves it out). `data-lists` is the list count, which
-       tile-actions.js keeps up to date with the list sheet; the watchlist half is the bookmark's `is-on`. A status mark,
-       not a button: on touch a tap opens the "⋯" chooser like the other marks; with a mouse it gives way to the buttons
-       on hover. */-->
-<span th:fragment="savedMark(saved, title)" th:if="${saved != null}" class="tile-act tile-saved" data-tile-saved
-      role="img" th:hidden="${!saved.visible}" th:attr="data-lists=${saved.lists}"
-      th:with="label=#{${saved.labelKey}(${saved.lists})}" th:title="${label}" th:aria-label="${label} + ': ' + ${title}">
+       tile-actions.js keeps up to date with the list sheet; the watchlist half is the bookmark's `is-on`. It looks like a
+       status mark, but on touch a tap opens the "⋯" chooser like the other marks; with a mouse it gives way to the
+       buttons on hover. Fork (2026-12-07, iPhone): a real <button>, because iPhone Safari only sends a tap's click to
+       something clickable; on a plain <span> the tap went to the poster link under it and opened the title page.
+       tabindex -1: keyboards use "⋯" or the four buttons, which say the same thing. */-->
+<button th:fragment="savedMark(saved, title)" th:if="${saved != null}" type="button" class="tile-act tile-saved" data-tile-saved
+        tabindex="-1" aria-haspopup="dialog" th:hidden="${!saved.visible}" th:attr="data-lists=${saved.lists}"
+        th:with="label=#{${saved.labelKey}(${saved.lists})}" th:title="${label}" th:aria-label="${label} + ': ' + ${title}">
     <i data-lucide="list" aria-hidden="true"></i>
-</span>
+</button>
 
 <!--/* Add to list: the title page's add-to-list sheet, loaded in place by tile-rate.js (GET /tile/lists). Ticked
        (list-checks) once the title is in any of your lists. Without JS: the title page, which opens its sheet. */-->

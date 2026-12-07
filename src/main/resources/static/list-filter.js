@@ -32,7 +32,8 @@
     const target = fromSort
       ? region.querySelector('details[data-list-sort] > summary')
       : region.querySelector('.list-filter-tabs .status-segment.active');
-    if (target) target.focus({ preventScroll: true });
+    // Fork (2026-12-07): no focus ring when the swap came from a tap or a click (modal.js `Taps.focus`), only from keys.
+    if (target) (window.Taps ? window.Taps.focus(target) : target.focus({ preventScroll: true }));
   }
 
   let seq = 0;

@@ -169,6 +169,8 @@
         menuBackdrop = document.createElement('div');
         menuBackdrop.className = 'tile-menu-backdrop';
         menuBackdrop.hidden = true;
+        // iPhone Safari only sends a tap's click to an element that listens itself (modal.js, 2026-12-07).
+        window.Taps?.tappable(menuBackdrop);
         document.body.append(menuBackdrop, menu);
         return true;
     }
@@ -286,6 +288,9 @@
         menu.style.top = `${top + window.scrollY}px`;
     }
 
+    // Fork (2026-12-07): opened or closed by a tap, the focus moves without a ring (modal.js `Taps.focus`); by keys, with.
+    const focusQuietly = (el) => (window.Taps ? window.Taps.focus(el) : el.focus({ preventScroll: true }));
+
     function openMenu(button) {
         const stack = button.closest('[data-tile-actions]');
         if (!stack || (!menu && !buildMenu())) return false;
@@ -298,7 +303,7 @@
         menu.style.visibility = '';
         button.setAttribute('aria-expanded', 'true');
         const first = [...menu.querySelectorAll('[data-menu-act]')].find((el) => !el.hidden);
-        if (first) first.focus({ preventScroll: true });
+        if (first) focusQuietly(first);
         return true;
     }
 
@@ -309,7 +314,7 @@
         menuBackdrop.hidden = true;
         button.setAttribute('aria-expanded', 'false');
         menuFor = null;
-        if (restoreFocus && button.isConnected) button.focus({ preventScroll: true });
+        if (restoreFocus && button.isConnected) focusQuietly(button);
     }
 
     // Fork (2026-11-24, rewatch log): "Watched again" from the chooser: POST /rewatch (JSON), toast with Undo (deletes that

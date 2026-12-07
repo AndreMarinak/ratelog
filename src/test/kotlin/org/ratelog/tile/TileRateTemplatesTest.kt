@@ -169,6 +169,20 @@ class TileRateTemplatesTest {
     }
 
     @Test
+    fun `a show rated as a whole has a locked Seen, like the title page, and one rated by season does not`() {
+        // 2026-12-07: the chooser offered "Mark as not seen" (from the eye's missing is-locked) and the server refused it.
+        val marks = TileMarks(FakeTileMarksRepository(seasonRated = setOf(1396))) { user }
+        val whole = actions(tile(tmdbId = 2316, type = MediaType.tvshow, score = 8.0, status = WatchStatus.WATCHED), title = "The Office", marks = marks)
+        val seen = tag(whole, "tile-act tile-seen")
+        assertTrue(seen.contains("is-on is-locked"), seen)
+        assertTrue(whole.contains("aria-label=\"Seen (you rated it): The Office\""), whole)
+
+        val bySeason = actions(tile(tmdbId = 1396, type = MediaType.tvshow, score = 7.5, status = WatchStatus.WATCHED), title = "Breaking Bad", marks = marks)
+        assertFalse(tag(bySeason, "tile-act tile-seen").contains("is-locked"), "un-seeing moves it back to Watching")
+        assertTrue(bySeason.contains("aria-label=\"Seen (tap to unmark): Breaking Bad\""), bySeason)
+    }
+
+    @Test
     fun `upcoming titles get no star, and their list button takes the eye's slot`() {
         val html = actions(tile(date = LocalDate.parse("2026-12-18"), status = WatchStatus.WANT_TO_WATCH), title = "Avengers: Doomsday")
 
@@ -374,7 +388,11 @@ class TileRateTemplatesTest {
         val saved = tag(html, "tile-act tile-saved")
         assertFalse(saved.contains("hidden"), saved)
         assertTrue(saved.contains("data-tile-saved"))
-        assertTrue(saved.contains("role=\"img\""))
+        // A real button (2026-12-07): iPhone Safari sent a tap on a plain <span> to the poster link under it.
+        assertTrue(saved.startsWith("<button type=\"button\""), saved)
+        assertTrue(saved.contains("aria-haspopup=\"dialog\""), saved)
+        assertTrue(saved.contains("tabindex=\"-1\""), "keyboards use the chooser button or the four buttons")
+        assertFalse(saved.contains("role=\"img\""), saved)
         assertTrue(saved.contains("data-lists=\"0\""), saved)
         assertTrue(saved.contains("title=\"On your watchlist\""), saved)
         assertTrue(saved.contains("aria-label=\"On your watchlist: The Matrix\""), saved)
