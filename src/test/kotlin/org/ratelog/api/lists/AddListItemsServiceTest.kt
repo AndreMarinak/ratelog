@@ -198,4 +198,18 @@ class AddListItemsServiceTest {
         service.addItems(listId, user, Lang.en, listOf(ItemInput(title = "Heat", year = 1995)))
         assertTrue(tags.findByUserId(user).isEmpty())
     }
+
+    @Test
+    fun `a full list reports list_full and adds nothing`() {
+        // Fork (2026-12-06): a list holds at most 1,000 titles.
+        (1..AddToListHandler.MAX_ITEMS).forEach { n ->
+            lists.addItem(org.ratelog.customlist.CustomListItem(null, listId, 100_000L + n, org.ratelog.MediaType.movie, n, 0L))
+        }
+
+        val result = service.addItems(listId, user, Lang.en, listOf(ItemInput(tmdbId = 949, type = "movie")))
+
+        assertEquals(listOf("list_full"), result.unresolved.map { it.reason })
+        assertTrue(result.added.isEmpty())
+        assertEquals(AddToListHandler.MAX_ITEMS, lists.findById(listId)!!.items.size)
+    }
 }
