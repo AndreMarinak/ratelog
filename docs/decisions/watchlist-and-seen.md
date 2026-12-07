@@ -125,3 +125,42 @@ same button instead of another one?"*, so it lives in the Seen button. Code: `or
   usual toast: "Logged a rewatch of "Dune" and took it off your watchlist." Undo (`unrewatch` with the row's id) deletes that
   row and puts it back on To watch (as a rewatch). Not on an upcoming rewatch (only Remove beside the date). Tab counts: To
   watch −1, Seen unchanged.
+
+## What fits tonight: filter and sort the Watchlist (2026-12-06)
+
+Asked by the user on 2026-12-06: filter and sort the Watchlist so it answers "what can I watch tonight?" (until then it had
+only its tabs). Code: `watchlist/tonight/` (`TonightFilters`, `TonightView`, `TonightBarViews`, `TitleRuntimes`), wired into
+`GetWatchlistHandler` / `WatchlistController`; markup in `watchlist.html` (fragment `tonight`), layout `tonight-bar.css`.
+
+- **A compact bar under the tabs: Length · Genre · Year · Sort.** The menus are Discover's (`fragments/browse-bar :: browseMenu`,
+  `browse-bar.css` / `.js`): plain links that apply in place and replace the URL (`view-swap.js`, group `tonight`; one Back
+  leaves the page), so reload, sharing and Back from a title show the same view. Genre is a single choice like Discover's
+  (TMDB's genres for the type, A-Z); Year is the Discover / search Year menu (This year, Last year, decades, then the decade's
+  years; it stays open on a decade), without Upcoming. On laptops it is one row with "12 titles · Reset" on the right; on
+  phones (375-430) four equal pills, a set one showing its value ("Under 90m", "Comedy", "1990s", "Shortest") instead of its
+  name, with the count and Reset on a second line. Panels span the bar on phones.
+- **Length:** movies Any / Under 90 min / Under 2 hours / 2 hours+; shows by **episode length** (TMDB's episode runtime, cached
+  with the title) Any / Under 30 min / Under 1 hour / 1 hour+. "Under" includes its bound (runtimes are rounded, a 90-minute
+  film counts as under 90) so the options never overlap: 2 hours+ is over 120, 1 hour+ is over 60. Season count was the other
+  option for TV, but episode length is what decides "tonight".
+- **Sort:** Date added (the tab's own order, newest first, the default; "Most recent" on the other tabs, which are ordered by
+  when the status changed) / Shortest first / Highest rated (TMDB's stored average; 0 = no votes yet) / Newest release /
+  Oldest release / Title A-Z (accent-insensitive). Titles missing the sort's value go last, in the tab's order. While a length
+  filter or Shortest first is on, tiles show the length after the year ("1h 38m", "30m/ep"); Highest rated shows "TMDB 7.9".
+- **Stored data only.** Genres, year and score come from the title rows; lengths from the `title_extras` cache, read in one query
+  per type. A filter change never waits on TMDB. A title with no stored length only shows under Any length and sorts last for
+  Shortest first; a note says how many ("2 titles have no length stored yet, so they're left out."). Missing lengths are
+  looked up in the background by Stats' runtime filler (now `TitleRuntimeFiller` too, movies and shows): on a watchlist view,
+  at most 40 titles whose length was never looked up (or whose failed lookup is due again), each one once, on the extras pool
+  that title pages use; the note then adds "Looking them up now: reload in a minute." The API's statuses list is unchanged
+  (no filters, no length lookups).
+- **Filters stay when switching tabs** (To watch · Watching · Seen · Dropped): "comedies under 2 hours" is a question you ask
+  of any tab. **Movies / TV keeps the year, the sort and a genre both have** (Comedy, Drama; Action becomes Action & Adventure,
+  as on Discover) and **drops the length** (runtime and episode length are different scales). Tab counts stay the tab
+  totals; the bar's count is the filtered tab and follows tiles that leave or come back (`watchlist.js`).
+- **Reset** (and the count) show once anything is set, sort included. A filter that leaves nothing says "Nothing on this tab
+  matches these filters." instead of the tab's empty text.
+- **Surprise me picks from the filtered set.** The button follows `len`, `genre`, `decade`, `year` from the page URL (not the
+  sort, which doesn't change what can be picked); with a filter on, `/watchlist/surprise` draws from exactly the page's
+  filtered list (`PickFromWatchlistHandler` asks `GetWatchlistHandler` with the same filters), and Pick again / the no-JS
+  fallback keep them.

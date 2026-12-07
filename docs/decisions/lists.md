@@ -207,7 +207,8 @@ random from what the page shows right now and shows it in a small sheet.
   `aria-label`), so Sort + Surprise me + Mark seen stay on one row at 360px. Not in tick-off or reorder mode (the toolbar is
   for marking / ordering there). Watchlist: on the title row, right of "Watchlist", with its label; it sits above the
   in-place tabs (`#watchlistView`), so at click time it copies `status` and `type` from the page URL, which the tabs replace
-  (`data-surprise-follow="status type"`).
+  (`data-surprise-follow="status type"`; since "What fits tonight", 2026-12-06, also `len genre decade year`, so it picks
+  from the filtered tab: [watchlist-and-seen.md](watchlist-and-seen.md#what-fits-tonight-filter-and-sort-the-watchlist-2026-12-06)).
 - **The whole filtered set, counted on the server.** `GET /list/{id}/surprise?show=` and `GET /watchlist/surprise?status=&type=`
   read the same parameters the pages read, so the draw is exactly the tab's titles, not the posters loaded on screen. A list
   uses list progress's own rules (`GetListProgressHandler`): your lists and public ones (official lists included; a private

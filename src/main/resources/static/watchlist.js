@@ -22,6 +22,11 @@
         const visible = grid ? grid.querySelectorAll('.watchlist-item:not([hidden])').length : 0;
         if (empty) empty.hidden = visible > 0;
         if (hint) hint.hidden = visible === 0;
+        // Fork ("What fits tonight"): the filtered count ("12 titles") follows the tiles that leave or come back.
+        const counter = document.querySelector('[data-tonight-count]');
+        if (counter && counter.dataset.other) {
+            counter.textContent = visible === 1 ? counter.dataset.one : counter.dataset.other.replace('{0}', String(visible));
+        }
     }
 
     // Fork (tile rating): a rating from the poster's ★ (tile-rate.js) can move the title to another tab.
