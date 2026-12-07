@@ -25,7 +25,7 @@ and never make one up. Do not print the token back or put it in a list, a review
 - Matching is strict: the exact title (ignoring case, accents, punctuation, a leading The/A/An) must match, and so must the
   year (or be within one year when only one title fits). Nothing is guessed.
 - What cannot be placed comes back in `unresolved`: `{input, reason, message, candidates}` where `reason` is `not_found`,
-  `ambiguous`, `invalid` or `tmdb_error`, and `candidates` are `{tmdbId, type, title, originalTitle, year, tmdbVoteAverage, overview}`.
+  `ambiguous`, `invalid`, `tmdb_error` or `list_full` (the list already has 1,000 titles), and `candidates` are `{tmdbId, type, title, originalTitle, year, tmdbVoteAverage, overview}`.
   Pick the right one and send it again as `{"tmdbId": ..., "type": ...}`. If none is clearly right, do not guess: tell the user.
 - Look titles up with `GET /api/v1/search?q=Heat&type=movie&year=1995` (`{results: [Candidate]}`), or the dry run
   `POST /api/v1/resolve` with `{"title": "Heat", "year": 1995, "type": "movie"}` (`{status: matched|ambiguous|not_found, match, candidates}`).
@@ -33,7 +33,7 @@ and never make one up. Do not print the token back or put it in a list, a review
 ## Job 1: build a ranked list from research
 
 1. Research the list. For each entry note **title + release year + type**.
-2. Create it. Up to **100 items per request**, at most 50 lists per user. Items keep the order you send (rank order):
+2. Create it. Up to **100 items per request**, at most 1,000 titles per list, at most 50 lists per user. Items keep the order you send (rank order):
 
        POST /api/v1/lists
        {"name": "Heist classics", "isPublic": false, "numbered": true,
@@ -126,9 +126,11 @@ generousGenre, harshestGenre, top, years}` for the user's own ratings. Hours cou
 
 - Errors are `{"error": "<code>", "message": "..."}`. Common codes: `unauthorized` 401, `forbidden` 403, `not_found` 404
   (also for other people's lists), `invalid_json` / `invalid_parameter` / `invalid_type` / `invalid_rating` / `invalid_score`
-  400, `too_many_items` 413 (over 100 items), `rate_limited` 429, `tmdb_error` 502, `tmdb_not_configured` 503.
-- Rate limit: each token may send 600 reads and 60 writes a minute (plus a short burst). On `429` wait the `Retry-After`
-  seconds and send the same request again. Batching items (up to 100 per request) keeps you far below it.
+  400, `too_many_items` 413 (over 100 items), `rate_limited` 429, `tmdb_error` 502, `tmdb_not_configured` 503,
+  `tmdb_busy` 503 (TMDB lookups are busy: wait the `Retry-After` seconds and send it again).
+- Rate limit: each account (all its tokens together) may send 600 reads and 60 writes a minute (plus a short burst). On
+  `429` wait the `Retry-After` seconds and send the same request again. Batching items (up to 100 per request) keeps you
+  far below it. Send requests one after another, not many at once: an account gets at most 3 TMDB lookups at a time.
 
 ## Rules for you
 

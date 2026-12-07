@@ -126,7 +126,7 @@ class ShareLinksSecurityTest {
     private val ip = "198.51.100.${nextIp.getAndIncrement()}"
 
     private fun run(request: MockHttpServletRequestBuilder, session: MockHttpSession = MockHttpSession()): MockHttpServletResponse =
-        mvc.perform(request.session(session).header("X-Real-IP", ip)).andReturn().response
+        mvc.perform(request.session(session).header("X-Forwarded-For", ip)).andReturn().response
 
     private fun anonymous(path: String) = run(get(path))
 

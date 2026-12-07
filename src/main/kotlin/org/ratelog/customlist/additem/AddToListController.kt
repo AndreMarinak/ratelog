@@ -28,6 +28,7 @@ class AddToListController(
                     is AddToListError.ListNotFound -> "list.error.not.found"
                     is AddToListError.NotOwner -> "list.error.not.owner"
                     is AddToListError.ItemAlreadyInList -> "list.error.item.already.in.list"
+                    is AddToListError.ListFull -> "list.error.full"
                 }
                 redirectAttributes.addFlashAttribute("error", message)
                 "redirect:/list/$id"

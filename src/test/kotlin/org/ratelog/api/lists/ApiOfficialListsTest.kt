@@ -181,16 +181,14 @@ class ApiOfficialListsTest {
     }
 
     @Test
-    fun `an admin token can mark and un-mark someone else's list, even a private one`() {
+    fun `an admin token can mark and un-mark someone else's public list, but not mark a private one`() {
+        // Fork (2026-12-06): an admin marks only lists it can read, and the answer never carries a list it can't read.
         val andresList = f.list(andre, "Andre's canon")
 
-        val marked = controller.update(admin, andresList.id!!.value, UpdateListRequest(isOfficial = true))
-        assertTrue(marked.isOfficial)
-        assertFalse(marked.isPublic, "an admin marking someone's private list doesn't publish it")
-
-        val unmarked = controller.update(admin, andresList.id!!.value, UpdateListRequest(isOfficial = false))
-        assertFalse(unmarked.isOfficial)
-        assertFalse(unmarked.isPublic, "un-marking doesn't change it either")
+        assertEquals(HttpStatus.NOT_FOUND, error { controller.patch(admin, andresList.id!!.value, UpdateListRequest(isOfficial = true)) }.status)
+        assertFalse(f.official.isOfficial(andresList.id!!), "nothing changes")
+        assertEquals(HttpStatus.NOT_FOUND, error { controller.patch(admin, andresList.id!!.value, UpdateListRequest(isOfficial = false)) }.status,
+            "sending false to a private list that isn't official doesn't open it either")
         assertEquals(andre.id, f.reload(andresList)!!.userId)
 
         val andresPublic = f.list(andre, "Andre's public", isPublic = true)
@@ -200,12 +198,12 @@ class ApiOfficialListsTest {
 
     @Test
     fun `an admin can't rename someone else's list through the same request`() {
-        val andresList = f.list(andre, "Andre's canon")
+        val andresList = f.list(andre, "Andre's canon", isPublic = true)
 
         assertForbidden(error { controller.update(admin, andresList.id!!.value, UpdateListRequest(name = "Renamed", isOfficial = true)) })
 
         assertFalse(f.official.isOfficial(andresList.id!!), "nothing is half-applied")
-        assertFalse(f.reload(andresList)!!.isPublic)
+        assertEquals("Andre's canon", f.reload(andresList)!!.name.value)
     }
 
     @Test
@@ -288,10 +286,15 @@ class ApiOfficialListsTest {
         val list = f.list(andre, "Andre's drafts")
         f.markOfficial(list)
 
-        val detail = controller.update(mod, list.id!!.value, UpdateListRequest(isOfficial = false))
+        val categorised = controller.patch(mod, list.id!!.value, UpdateListRequest(officialCategory = "best"))
+        assertEquals(mapOf("id" to list.id!!.value, "isOfficial" to true, "category" to "best"), categorised,
+            "a category change on a hidden list answers only the mark and the category")
 
-        assertFalse(detail.isOfficial)
-        assertFalse(detail.isPublic)
+        val answer = controller.patch(mod, list.id!!.value, UpdateListRequest(isOfficial = false))
+
+        assertEquals(mapOf("id" to list.id!!.value, "isOfficial" to false, "category" to null), answer, "only the mark, never the hidden list's content")
+        assertFalse(f.official.isOfficial(list.id!!))
+        assertFalse(f.reload(list)!!.isPublic)
         assertEquals(HttpStatus.NOT_FOUND, error { controller.update(mod, f.list(andre, "Other").id!!.value, UpdateListRequest(isOfficial = false)) }.status,
             "un-marking a list that isn't official doesn't open someone's private list")
     }
@@ -399,7 +402,7 @@ class ApiOfficialListsTest {
     @Test
     fun `admins and superadmins both count, and the role is re-checked against the account`() {
         val mod: User = f.users.save(UserFactory.aUser(username = "mod", role = Role.ADMIN))
-        val list = f.list(andre, "Andre's")
+        val list = f.list(andre, "Andre's", isPublic = true)
         assertTrue(controller.update(mod, list.id!!.value, UpdateListRequest(isOfficial = true)).isOfficial)
 
         // A principal that claims ADMIN for an account that is a plain USER in the database.
@@ -430,7 +433,7 @@ class ApiOfficialListsTest {
 
     @Test
     fun `marking and picking the category go in one request, on PATCH and POST`() {
-        val list = f.list(andre, "Heists")
+        val list = f.list(andre, "Heists", isPublic = true)
         val marked = controller.update(admin, list.id!!.value, UpdateListRequest(isOfficial = true, isPublic = null, officialCategory = "genres"))
         assertTrue(marked.isOfficial)
         assertEquals("genres", marked.category)

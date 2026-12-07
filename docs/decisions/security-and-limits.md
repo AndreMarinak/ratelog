@@ -1,5 +1,79 @@
 # Security and limits
 
+## Limits pass (2026-12-06)
+
+The user approved a second pass on 2026-12-06 (a private review found one account could slow the whole site, plus smaller
+issues). What changed and why:
+
+- **TMDB calls never hold a database connection.** Pages that ask TMDB used to run inside a transaction, so each kept one of
+  the pool's 10 connections for the whole TMDB wait; enough slow TMDB requests at once left no connection for any other
+  page (even ones that never call TMDB). Now: search (`SearchHandler`) and the trending row have no transaction; title pages
+  (`DetailMovieHandler`, `DetailTvShowHandler`) ask TMDB first and then save the title and its translations in one short
+  transaction (`TransactionOperations`); the reads run on their own. (`GetTagDetailHandler` reads stored titles only.)
+  `tmdb/TmdbOutsideTransactionsTest` runs the handlers as Spring beans with transactions on and fails if a TMDB call happens
+  inside one.
+- **One TMDB budget for the whole app, with a bounded wait.** `tmdb/TmdbRateLimiter` is one shared bean for all six TMDB
+  clients (search/titles, browse, extras, people, recommendations, Discover feeds): **40 requests a second**
+  (`RATELOG_TMDB_REQUESTS_PER_SECOND`). Before, each client had its own 40, so the app as a whole could go well past TMDB's
+  own limit. A page waits **at most 5 s** for a permit (`RATELOG_TMDB_MAX_WAIT_SECONDS`), then gets the "TMDB is busy, try
+  again in a few seconds" page (`503`; the API answers `503 tmdb_busy` with `Retry-After: 5`) instead of queueing without
+  end. Background work (the Letterboxd import, the daily sync) waits up to 2 minutes; the import's own 10 a second now
+  really is part of the app's 40. Discover's feeds treat a busy moment as "unavailable" without caching it.
+- **At most 3 TMDB-using requests per account at once** (`RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT`). A request takes one of its
+  account's slots at its first TMDB call (waiting at most the same 5 s) and returns it when the request ends; cached pages
+  take none. So one account (or one script) can't fill the TMDB budget; three covers several tabs and Home's lazy rows.
+- **Search result pages are cached for 10 minutes** (`TmdbClient`; key: query ignoring case, language, page, year; 400
+  pages per type). A repeated search, the next load of a decade, a title looked up again by the API or a list import, cost
+  no TMDB call. Whole-page results and the decade fill (up to 5 TMDB pages per load) stay as the user asked (2026-11-24);
+  the cache and the limits are what keep them cheap. The trending row is cached for 30 minutes.
+- **Database pool:** 10 connections (`RATELOG_DB_POOL_SIZE`) and a **5 s wait** for a free one
+  (`RATELOG_DB_CONNECTION_TIMEOUT_MS`, was Hikari's 30 s), so a stall fails fast and shows in the logs.
+- **Official mark (API):** an admin can mark only a list it can read: a public list, or its own. Un-marking still reaches
+  every official list, hidden ones included, but then the answer is only `{id, isOfficial}`, never the list's content
+  (`PATCH` answers with the list only to its owner, or anyone when it is public). The same rule is in
+  `SetListOfficialHandler`, so the web switch follows it too.
+- **Sign-in lock per account and address** (`security/LoginThrottle`), replacing the username-wide lock of 2026-11-23,
+  which let anyone lock the right password out from the owner's own address:
+  - **10 failures for one username from one address** (IPv6: one /64 network) in 15 minutes lock that pair for 15
+    minutes; **30 failures from one address**, any usernames, lock the address. Both refuse before the password check.
+  - **Username-wide**, from every address: a **growing delay** for failures from *other* addresses (none below 5, then
+    250 ms doubling up to 3 s), and a **ceiling of 50 failures in 15 minutes** that locks the username for 15 minutes for
+    every browser **except one holding a known-device cookie** of that account. So guesses spread over many addresses are
+    capped, and the owner's own devices still get in.
+  - **One sign-in at a time per username** (a fair gate; names share 1,024 stripes so memory stays fixed). The delay runs
+    inside the gate, so parallel requests wait their turn instead of all paying it at once. A sign-in that waits more than
+    6 s behind others gets "Another sign-in for this account is being checked. Try again in a few seconds."
+  - **Known-device cookie** (`security/KnownDevices`): set at every successful password sign-in, one per account
+    (`ratelog_device_<id>`), `HttpOnly`, `Secure` (like the session cookie), `SameSite=Lax`, one year. Its value is the
+    account id, an expiry and an HMAC-SHA256 signature over both and the account's current password hash, keyed by the
+    app's remember-me key: it can't be forged, holds nothing secret, and a password change retires every one. It only lifts
+    the username-wide ceiling; the per-address locks and the delay still apply.
+  - A correct password clears that username's failure counts but never ends a running lock. Lock events are logged with
+    a masked username (`ad…(5)`) and a shortened address (`203.0.113.x`), never a password.
+- **Client address** (`security/ClientIpResolver`, `RATELOG_CLIENT_IP_STRATEGY`). A header a client can send is no longer
+  trusted blindly. Default `forwarded-for`: the right-most `X-Forwarded-For` entry that isn't a private, loopback,
+  link-local or shared (100.64/10) address, i.e. the one the hosting proxy appended, else the socket address. `header` uses
+  `RATELOG_CLIENT_IP_HEADER` (`X-Real-IP`; only safe if the proxy always replaces it) and `socket` the TCP peer.
+  `TrustedForwardedHeaderFilter` keeps the socket address and the raw `X-Forwarded-For` for it, since Spring's
+  forwarded-header handling replaces the remote address with the left-most (client-written) entry. Why a setting: Railway
+  documents `X-Real-IP` but not whether it replaces a client-sent one, nor its `X-Forwarded-For` behaviour.
+  `GET /api/v1/me/connection` shows what the app sees, and [deploy-railway.md](../deploy-railway.md#client-address) says
+  how to check and switch.
+- **Request rate limit per account for API tokens too.** Every token of an account counts against the account's bucket,
+  the one its browser sessions use (before, each token had its own, and an account may hold 20). No separate per-token
+  limit inside it: the account bucket already bounds what any number of tokens can do. Signed-out visitors, the public
+  share pages included (`/lists/official`, shareable `/list/{id}` and their previews), count per client address as
+  resolved above (IPv6: per /64), so rotating `X-Real-IP` or the left part of `X-Forwarded-For` gets no fresh bucket.
+- **Smaller fixes:** search text reaches TMDB literally (`{x}` used to give a `500`, `C++` lost its pluses); API errors
+  answer fixed messages naming only the field (`Invalid value for items[1].title`, `Missing parameter q`), never framework
+  text or class names; `watchedAt` before 1870 or with an out-of-range year is a `400 invalid_date` (was a `500` or
+  accepted); `tools/export-account.py` needs `https://` (plain http only for localhost), never sends the token on a
+  redirect to another host or scheme, and prefixes spreadsheet cells that start with `=`, `+`, `-`, `@` with `'`; usernames
+  are unique ignoring case on create and rename (migration `V1148` adds a unique index on `LOWER(username)` only when no
+  such pair exists, so it can't fail on existing data; sign-in stays an exact match); a list holds **at most 1,000
+  titles** ("This list is full..." in the add-to-list sheet and list page, `list_full` per item in the API), and the list
+  page reads its titles and the viewer's follows in a few queries per list instead of two per title.
+
 ## Security hardening (2026-11-23)
 
 The user asked for a hardening pass on 2026-11-23. The rules now:
@@ -11,20 +85,20 @@ The user asked for a hardening pass on 2026-11-23. The rules now:
   `currentUser.role` check see the current role. Remember-me logins follow the same rules: they load the account fresh,
   and a password change invalidates the cookie. Changing your own password keeps your current session (the profile
   form refreshes it) and ends the others. API tokens already read the account on every request.
-- **Sign-in throttling** (`security/LoginThrottle`, in memory, resets on restart): 10 failed sign-ins for one username
+- **Sign-in throttling** *(Superseded 2026-12-06 by "Sign-in lock per account and address" above)* (`security/LoginThrottle`, in memory, resets on restart): 10 failed sign-ins for one username
   within 15 minutes lock that username for 15 minutes; 30 failures from one client IP lock that IP for 15 minutes. While
   locked, sign-ins are refused before the password is checked, even a correct one, and the login page says "Too many
   failed sign-in attempts. Wait 15 minutes". Locks always expire, and attempts made during a lock don't extend it.
   Unknown usernames are counted exactly like real ones, so the answers never show which accounts exist. A correct
-  password clears that username's count. The client IP is the `X-Real-IP` header Railway's edge sets
-  (`RATELOG_CLIENT_IP_HEADER`), else the socket address. At most 10,000 keys are tracked.
+  password clears that username's count. The client IP was the `X-Real-IP` header *(superseded 2026-12-06: see "Client
+  address" above)*, else the socket address. At most 10,000 keys are tracked.
 - **Password rules for new and changed passwords:** at least 8 characters, at most 72 bytes (the most BCrypt uses).
   Signing in never applies them, so older, shorter passwords keep working, also as the "current password" when changing
   to a new one. `ADMIN_PASSWORD` keeps its own 12-character minimum. Changing your own account always needs your current
   password, the superadmin included; only a superadmin editing someone else skips it.
 - **Request rate limit** (approved 2026-11-23, `security/RateLimitFilter` + `RequestRateLimiter`, in memory): one token
-  bucket per key for reads and one for writes (POST, PUT, PATCH, DELETE). Keys: the API token for `/api/v1`, the account
-  for browser sessions, the client IP otherwise. A bucket holds a minute's worth plus a burst and refills at the
+  bucket per key for reads and one for writes (POST, PUT, PATCH, DELETE). Keys: the account (browser sessions and, since
+  2026-12-06, every API token of the account), the client IP otherwise. A bucket holds a minute's worth plus a burst and refills at the
   per-minute rate. Defaults: **600 reads a minute + 100 burst, 60 writes a minute + 30 burst**, set in `application.yml`
   (`ratelog.rate-limit.*`, env `RATELOG_RATE_LIMIT_ENABLED`, `..._READS_PER_MINUTE`, `..._READ_BURST`,
   `..._WRITES_PER_MINUTE`, `..._WRITE_BURST`). Static files and `/api/health` are exempt; sign-in posts are handled by the
@@ -37,7 +111,7 @@ The user asked for a hardening pass on 2026-11-23. The rules now:
   re-importing skips titles already rated). The file is parsed during the upload, so format and size problems show at
   once; the TMDB lookups then run in the background (the upload returns right away, and Railway closes requests that
   are idle for 5 minutes). One import per account, two at once across the app, 4 lookup threads each, and all imports
-  share **10 TMDB requests a second** of the app's 40, so pages keep the rest. An import stops starting new rows after
+  share **10 TMDB requests a second** of the app's 40 (one shared budget since 2026-12-06), so pages keep the rest. An import stops starting new rows after
   60 minutes. The method-wide transaction is gone: each save commits on its own and no connection is held during
   lookups. The result is logged as counts only.
 - **Cookies and proxy headers.** The session cookie is `Secure` and `SameSite=Lax`; browsers accept Secure cookies on

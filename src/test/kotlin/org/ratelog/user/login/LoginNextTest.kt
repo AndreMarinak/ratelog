@@ -68,7 +68,7 @@ class LoginNextTest {
     @Test
     fun `a wrong password keeps the page to go back to, a lock doesn't`() {
         val throttle = LoginThrottle()
-        val handler = ThrottlingFailureHandler(throttle, ClientIpResolver("X-Real-IP"), "/login?error=true", "/login?error=locked")
+        val handler = ThrottlingFailureHandler(throttle, ClientIpResolver(ClientIpResolver.Strategy.HEADER, "X-Real-IP"), "/login?error=true", "/login?error=locked")
         fun fail(next: String?, user: String = "andre"): String? {
             val request = MockHttpServletRequest("POST", "/login/process").apply {
                 addParameter("username", user)

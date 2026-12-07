@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional
 sealed interface SetListMembershipError {
     data object ListNotFound : SetListMembershipError
     data object NotOwner : SetListMembershipError
+    /** Fork (2026-12-06): the list already holds the most titles a list can. */
+    data object ListFull : SetListMembershipError
 }
 
 /**
@@ -71,6 +73,7 @@ class SetListMembershipHandler(
                                 AddToListError.ListNotFound -> raise(SetListMembershipError.ListNotFound)
                                 AddToListError.NotOwner -> raise(SetListMembershipError.NotOwner)
                                 AddToListError.ItemAlreadyInList -> false
+                                AddToListError.ListFull -> raise(SetListMembershipError.ListFull)
                             }
                         },
                         { true },

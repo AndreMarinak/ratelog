@@ -14,8 +14,8 @@ import org.springframework.web.util.HtmlUtils
 import java.util.Locale
 
 /**
- * General request rate limit ("too many requests"), on top of the login throttle. Keys: the API token for `/api/v1`,
- * the signed-in account for browser sessions, else the client IP. Writes (POST, PUT, PATCH, DELETE) and reads have
+ * General request rate limit ("too many requests"), on top of the login throttle. Keys: the signed-in account (browser
+ * sessions and every API token of the account share one bucket), else the client IP ([ClientIpResolver]). Writes (POST, PUT, PATCH, DELETE) and reads have
  * separate buckets. Static files and `/api/health` are exempt.
  *
  * Over the limit: `429` with `Retry-After`, as the API's JSON error, the in-place scripts' JSON (`{ok:false, message}`,
@@ -40,9 +40,10 @@ class RateLimitFilter(
     }
 
     private fun keyFor(request: HttpServletRequest): String {
-        (request.getAttribute(API_TOKEN_ID_ATTRIBUTE) as? Long)?.let { return "token:$it" }
+        // Fork (2026-12-06): API tokens count against their account's bucket, the same one its browser sessions use, so
+        // more tokens never mean more requests.
         (SecurityContextHolder.getContext().authentication?.principal as? AppUserDetails)?.let { return "user:${it.id.value}" }
-        return "ip:" + (clientIp.resolve(request) ?: "unknown")
+        return "ip:" + (clientIp.resolve(request)?.let(ClientIpResolver::groupKey) ?: "unknown")
     }
 
     private fun reject(request: HttpServletRequest, response: HttpServletResponse, retryAfter: Long) {
@@ -83,7 +84,7 @@ class RateLimitFilter(
 
     companion object {
         const val TOO_MANY_REQUESTS = 429
-        /** Set by the API token filter: the token's id, so each token gets its own bucket. */
+        /** Set by the API token filter: the token's id (the rate limit counts per account, not per token). */
         const val API_TOKEN_ID_ATTRIBUTE = "org.ratelog.security.apiTokenId"
         private val WRITE_METHODS = setOf("POST", "PUT", "PATCH", "DELETE")
     }

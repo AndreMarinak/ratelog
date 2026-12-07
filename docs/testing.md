@@ -21,6 +21,10 @@ TMDB_API_KEY=... POSTGRES_DB=ratelog_mytest PORT=8125 java -jar target/ratelog-1
   `export TMDB_API_KEY="$(docker exec ratelog-postgres psql -U postgres -d ratelog_uitest -Atc "select value from general_config where key='tmdb_api_key'")"`
   (pass it only through the environment; never print it).
 - A fresh database gets the default `admin` / `admin` login, which is what the suite uses.
+- Sign-in limits (2026-12-06): the suite signs in from one address, so it never meets the username-wide ceiling (50 failed
+  sign-ins) or the slow-down (failures from *other* addresses). A test that wants to check them sends its own
+  `X-Forwarded-For` per attempt; unit tests cover them (`LoginThrottleTest`, `LoginLockIntegrationTest`). Search results are
+  cached for 10 minutes, so a test that counts TMDB calls uses a fresh query.
 - When done: stop the app and `docker exec ratelog-postgres dropdb -U postgres ratelog_mytest`.
 
 ## Run the suite
@@ -143,7 +147,9 @@ The suite drives Chrome; its phone viewports emulate an iPhone's size, touch and
 2026-11-24 a WebKit-only layout bug (the poster "⋯" 12px from the corner, see [bugs-and-issues.md](bugs-and-issues.md#fixed))
 passed every check here and reached the user's iPhone. Until the suite gets a WebKit pass, check layout changes to posters,
 sheets and sticky bars in WebKit too: Playwright's WebKit with `devices['iPhone 13']` measures the same boxes (log in from Node
-and hand WebKit the session cookie with `addCookies`: WebKit on Windows drops the app's Secure cookie over plain http).
+and hand WebKit the session cookie with `addCookies`: WebKit on Windows drops the app's Secure cookie over plain http; or start
+the app with `SESSION_COOKIE_SECURE=false` to sign in through the page). Playwright's WebKit on Windows reports every cookie as
+`SameSite=None`, the session cookie too, so check SameSite in Chromium (2026-12-06).
 
 ## Add a step
 

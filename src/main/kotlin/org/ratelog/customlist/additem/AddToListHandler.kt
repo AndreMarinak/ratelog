@@ -2,6 +2,7 @@ package org.ratelog.customlist.additem
 
 import arrow.core.Either
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import org.ratelog.MediaType
 import org.ratelog.customlist.CustomList
 import org.ratelog.customlist.CustomListItem
@@ -14,6 +15,8 @@ sealed interface AddToListError {
     data object ListNotFound : AddToListError
     data object NotOwner : AddToListError
     data object ItemAlreadyInList : AddToListError
+    /** Fork (2026-12-06): the list already holds [AddToListHandler.MAX_ITEMS] titles. */
+    data object ListFull : AddToListError
 }
 
 data class AddToListCommand(
@@ -47,6 +50,7 @@ class AddToListHandler(
         if (existingItem != null) {
             raise(AddToListError.ItemAlreadyInList)
         }
+        ensure(list.items.size < MAX_ITEMS) { AddToListError.ListFull }
 
         val maxPosition = list.items.maxOfOrNull { it.position } ?: 0
 
@@ -58,5 +62,10 @@ class AddToListHandler(
             position = maxPosition + 1,
             addedAtEpochMs = System.currentTimeMillis()
         ).let(customListRepository::addItem)
+    }
+
+    companion object {
+        /** Fork (2026-12-06): a list's size cap, so a list page stays quick for everyone who opens it. */
+        const val MAX_ITEMS = 1000
     }
 }

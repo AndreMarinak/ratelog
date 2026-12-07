@@ -114,6 +114,11 @@ class ApiRewatchControllerTest {
         watched()
         assertEquals("invalid_date", error { controller.log(user, "movie", 949, LogRewatchRequest("2026-12-01")) }.code, "future")
         assertEquals("invalid_date", error { controller.log(user, "movie", 949, LogRewatchRequest("last tuesday")) }.code)
+        // Fork (2026-12-06): an out-of-range year is a 400, never a 500, and nothing before 1870 is taken.
+        assertEquals("invalid_date", error { controller.log(user, "movie", 949, LogRewatchRequest("-999999999-01-01T00:00:00Z")) }.code)
+        assertEquals("invalid_date", error { controller.log(user, "movie", 949, LogRewatchRequest("+999999999-12-31T00:00:00Z")) }.code)
+        assertEquals("invalid_date", error { controller.log(user, "movie", 949, LogRewatchRequest("0001-01-01")) }.code)
+        assertEquals("invalid_date", error { controller.log(user, "movie", 949, LogRewatchRequest("1869-12-31T23:59:59Z")) }.code)
         assertEquals("invalid_type", error { controller.log(user, "book", 949, null) }.code)
         assertEquals("invalid_parameter", error { controller.log(user, "movie", 0, null) }.code)
         assertTrue(rewatches.all().isEmpty())

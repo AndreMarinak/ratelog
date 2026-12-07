@@ -4,6 +4,9 @@ import org.ratelog.customlist.share.SharePaths
 import org.ratelog.customlist.share.SharedListAccess
 import org.ratelog.security.ClientIpResolver
 import org.ratelog.security.LoginThrottle
+import org.ratelog.security.ClientIpConfig
+import org.ratelog.security.KnownDeviceSuccessHandler
+import org.ratelog.security.KnownDevices
 import org.ratelog.security.LoginThrottleFilter
 import org.ratelog.security.RateLimitFilter
 import org.ratelog.security.RequestRateLimiter
@@ -17,6 +20,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.MessageSource
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration
@@ -36,14 +40,17 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 
 @Configuration
 @EnableWebSecurity
+@Import(ClientIpConfig::class)
 class SecurityConfig(
     private val rememberMeKeyProvider: RememberMeKeyProvider,
     private val userRepository: UserRepository,
     // No Kotlin default values here: a @Configuration class is subclassed by CGLIB, and the extra constructor Kotlin
     // generates for defaults stops Spring from finding the primary one.
-    @Value("\${ratelog.security.client-ip-header:X-Real-IP}") private val clientIpHeader: String,
+    // Fork (2026-12-06): the client address, by the configured strategy (security/ClientIpResolver).
+    private val clientIp: ClientIpResolver,
     @Value("\${ratelog.security.csp-report-only:false}") private val cspReportOnly: Boolean,
     @Value("\${ratelog.rate-limit.enabled:true}") private val rateLimitEnabled: Boolean,
+    @Value("\${server.servlet.session.cookie.secure:true}") private val secureCookies: Boolean,
 ) {
 
     @Bean
@@ -72,8 +79,8 @@ class SecurityConfig(
             RequestAttributeSecurityContextRepository(),
             HttpSessionSecurityContextRepository(),
         )
-        val clientIp = ClientIpResolver(clientIpHeader)
         http.securityContext { it.securityContextRepository(securityContextRepository) }
+        val knownDevices = KnownDevices(userRepository, rememberMeKeyProvider.key(), secureCookies)
 
         http
             .authorizeHttpRequests { auth ->
@@ -98,7 +105,8 @@ class SecurityConfig(
                     .loginPage("/login")
                     .loginProcessingUrl(LOGIN_PROCESSING_URL)
                     // Fork: count failed sign-ins (LoginThrottle); same targets as before ("/" and "/login?error=true").
-                    .successHandler(ThrottlingSuccessHandler(loginThrottle, "/"))
+                    // Fork (2026-12-06): and set the known-device cookie (security/KnownDevices).
+                    .successHandler(KnownDeviceSuccessHandler(knownDevices, ThrottlingSuccessHandler(loginThrottle, "/")))
                     .failureHandler(ThrottlingFailureHandler(loginThrottle, clientIp, "/login?error=true", LOCKED_URL))
                     .permitAll()
             }
@@ -111,7 +119,10 @@ class SecurityConfig(
         }
 
         // Fork: refuse sign-ins for a locked username/IP before the password is checked.
-        http.addFilterBefore(LoginThrottleFilter(loginThrottle, clientIp, LOGIN_PROCESSING_URL, LOCKED_URL), UsernamePasswordAuthenticationFilter::class.java)
+        http.addFilterBefore(
+            LoginThrottleFilter(loginThrottle, clientIp, LOGIN_PROCESSING_URL, LOCKED_URL, knownDevice = knownDevices::isKnown),
+            UsernamePasswordAuthenticationFilter::class.java,
+        )
         // Fork: role changes, deletions and password changes apply to open sessions (and remember-me logins) at once.
         http.addFilterAfter(SessionRevalidationFilter(userRepository, securityContextRepository), RememberMeAuthenticationFilter::class.java)
         // Fork: general "too many requests" limit per account (anonymous: per IP), once the user is known.

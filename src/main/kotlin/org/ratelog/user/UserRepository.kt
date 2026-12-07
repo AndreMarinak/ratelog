@@ -21,6 +21,8 @@ data class User(
 interface UserRepository {
     fun findById(id: User.Id): User?
     fun findByUsername(username: Username): User?
+    /** Fork (2026-12-06): `Admin` finds `admin`. Sign-in stays an exact match; this is for "is the name taken". */
+    fun findByUsernameIgnoringCase(username: Username): User?
     fun findByEmail(email: Email): User?
     fun save(user: User): User
     fun findByUsernameContaining(username: Username): List<User>

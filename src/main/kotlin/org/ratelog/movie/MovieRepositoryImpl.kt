@@ -19,6 +19,9 @@ class MovieRepositoryImpl(
     override fun findById(id: Movie.Id): Movie? =
         id.value.let(movieDAO::findById).getOrNull()?.toDomain()
 
+    override fun findByIds(ids: Collection<Movie.Id>): List<Movie> =
+        if (ids.isEmpty()) emptyList() else movieDAO.findAllById(ids.map { it.value }).map { it.toDomain() }
+
     override fun findByTmdbId(tmdbId: TmdbId): Movie? =
         tmdbId.value.let(movieDAO::findByTmdbId).getOrNull()?.toDomain()
 

@@ -10,6 +10,11 @@ spring:
     username: ${POSTGRES_USER:postgres}
     password: ${POSTGRES_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
+    # Fork (2026-12-06): explicit pool size, and a short wait for a free connection, so a stall fails fast and shows in
+    # the logs instead of hanging pages for 30 s.
+    hikari:
+      maximum-pool-size: ${RATELOG_DB_POOL_SIZE:10}
+      connection-timeout: ${RATELOG_DB_CONNECTION_TIMEOUT_MS:5000}
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -38,7 +43,11 @@ server:
 
 ratelog:
   security:
-    # Fork: header holding the client IP for login throttling (Railway's edge sets X-Real-IP); else the socket address.
+    # Fork (2026-12-06): how the client address for the login lock and the signed-out request limit is found
+    # (security/ClientIpResolver): forwarded-for (default: the right-most X-Forwarded-For entry that isn't a private
+    # address, else the socket), header (client-ip-header below; only if the proxy always replaces it) or socket.
+    # GET /api/v1/me/connection shows what the app sees; docs/deploy-railway.md "Client address" says how to choose.
+    client-ip-strategy: ${RATELOG_CLIENT_IP_STRATEGY:forwarded-for}
     client-ip-header: ${RATELOG_CLIENT_IP_HEADER:X-Real-IP}
     # Fork: true sends the CSP as Content-Security-Policy-Report-Only (browsers log violations instead of blocking).
     csp-report-only: ${RATELOG_CSP_REPORT_ONLY:false}
@@ -57,3 +66,10 @@ ratelog:
     people: true
   tmdb:
     base-url: https://api.themoviedb.org/3
+    # Fork (2026-12-06): one TMDB budget for the whole app (tmdb/TmdbRateLimiter): requests a second, how long a page
+    # waits for a permit before the "TMDB is busy" page / 503, and how many TMDB-using requests one account may have
+    # running at once. Search result pages are cached for search-cache-minutes.
+    requests-per-second: ${RATELOG_TMDB_REQUESTS_PER_SECOND:40}
+    max-wait-seconds: ${RATELOG_TMDB_MAX_WAIT_SECONDS:5}
+    per-account-in-flight: ${RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT:3}
+    search-cache-minutes: 10

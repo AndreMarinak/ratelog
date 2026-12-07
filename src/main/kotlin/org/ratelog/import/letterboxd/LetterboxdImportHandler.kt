@@ -18,6 +18,7 @@ import org.ratelog.tvshow.rating.TvRatingRepository
 import org.ratelog.user.User
 import org.springframework.stereotype.Component
 import java.time.Instant
+import org.ratelog.tmdb.TmdbRateLimiter
 import java.util.concurrent.Executors
 
 data class ImportLetterboxdCommand(
@@ -85,7 +86,8 @@ class LetterboxdImportHandler(
             val futures = entries.map { entry ->
                 executor.submit<ProcessResult> {
                     try {
-                        if (budget.isExpired()) ProcessResult.NotProcessed else processEntry(entry, userId, budget)
+                        // Fork (2026-12-06): background work waits longer for the app's shared TMDB budget than a page does.
+                        if (budget.isExpired()) ProcessResult.NotProcessed else TmdbRateLimiter.patiently { processEntry(entry, userId, budget) }
                     } catch (e: Exception) {
                         // Fork: class name only; TMDB exception messages can contain the request URL.
                         ProcessResult.Error(e.javaClass.simpleName)

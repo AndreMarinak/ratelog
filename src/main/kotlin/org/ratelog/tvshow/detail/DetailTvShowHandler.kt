@@ -15,7 +15,7 @@ import org.ratelog.tmdb.TmdbClient
 import org.ratelog.tvshow.rating.TvRatingRepository
 import org.ratelog.user.User
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionOperations
 
 data class GetTvShowDetail(
     val userId: User.Id,
@@ -76,22 +76,29 @@ class DetailTvShowHandler(
     private val tvDescriptionRepository: TvDescriptionRepository,
     private val tvRatingRepository: TvRatingRepository,
     private val customListRepository: CustomListRepository,
+    private val transactions: TransactionOperations,
 ) {
-    @Transactional
+    /**
+     * Fork (2026-12-06): no method-wide transaction. TMDB is asked first, holding no database connection; the show and
+     * its translations are then saved in one short transaction, and the reads run on their own.
+     */
     fun handle(query: GetTvShowDetail): Either<DetailTvShowHandlerError, GetTvShowDetailResult> = either {
         val tmdbShow = tmdbClient.tvShowDetails(query.tmdbId)
             .mapLeft { DetailTvShowHandlerError.TvShowNotFound }
             .bind()
 
         val show = query.tmdbId.let(tvShowRepository::findByTmdbId)
-        val savedShow = show ?: tmdbShow.let(tvShowRepository::save)
+        val tmdbId = show?.tmdbId ?: tmdbShow.tmdbId
+        val translations = if (tvDescriptionRepository.existsAnyByTmdbId(tmdbId)) null
+        else tmdbClient.tvTranslations(tmdbId, (show ?: tmdbShow).originalName).getOrNull()
 
-        if (!tvDescriptionRepository.existsAnyByTmdbId(savedShow.tmdbId)) {
-            tmdbClient.tvTranslations(savedShow.tmdbId, savedShow.originalName).fold(
-                { },
-                { tvDescriptionRepository.saveAll(it) }
-            )
-        }
+        val savedShow = if (show != null && translations == null) show else transactions.execute {
+            val saved = tvShowRepository.findByTmdbId(query.tmdbId) ?: tvShowRepository.save(tmdbShow)
+            if (translations != null && !tvDescriptionRepository.existsAnyByTmdbId(saved.tmdbId)) {
+                tvDescriptionRepository.saveAll(translations)
+            }
+            saved
+        }!!
 
         val description = tvDescriptionRepository.findByTmdbIdAndLang(savedShow.tmdbId, query.lang)
         val title = description?.name?.value ?: savedShow.originalName.value

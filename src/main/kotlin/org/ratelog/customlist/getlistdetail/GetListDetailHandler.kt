@@ -59,9 +59,18 @@ class GetListDetailHandler(
             raise(GetListDetailError.NotAuthorized)
         }
 
-        val items = list.items.map { item ->
-            toDetailItem(item, list.userId, query.userId)
-        }
+        // Fork (2026-12-06): the titles and the viewer's follows in a few queries per list, not two per title.
+        val movieIds = list.items.filter { it.mediaType == MediaType.movie }.map { Movie.Id(it.mediaId) }.distinct()
+        val showIds = list.items.filter { it.mediaType == MediaType.tvshow }.map { TvShow.Id(it.mediaId) }.distinct()
+        val titles = Titles(
+            movies = movieRepository.findByIds(movieIds).associateBy { it.id!!.value },
+            shows = tvShowRepository.findByIds(showIds).associateBy { it.id!!.value },
+            followedMovies = query.userId?.takeIf { movieIds.isNotEmpty() }
+                ?.let { movieRepository.findFollowedMovies(it).mapNotNullTo(HashSet()) { m -> m.id?.value } }.orEmpty(),
+            followedShows = query.userId?.takeIf { showIds.isNotEmpty() }
+                ?.let { tvShowRepository.findFollowedTvShows(it).mapNotNullTo(HashSet()) { s -> s.id?.value } }.orEmpty(),
+        )
+        val items = list.items.map { item -> toDetailItem(item, titles) }
 
         ListDetail(
             id = list.id!!,
@@ -73,11 +82,18 @@ class GetListDetailHandler(
         )
     }
 
-    private fun toDetailItem(item: CustomListItem, listOwnerId: User.Id, loggedUserId: User.Id?): ListDetailItem {
+    private class Titles(
+        val movies: Map<Long, Movie>,
+        val shows: Map<Long, TvShow>,
+        val followedMovies: Set<Long>,
+        val followedShows: Set<Long>,
+    )
+
+    private fun toDetailItem(item: CustomListItem, titles: Titles): ListDetailItem {
         return when (item.mediaType) {
             MediaType.movie -> {
-                val movie = movieRepository.findById(Movie.Id(item.mediaId))
-                val isFollowed = loggedUserId?.let { movie?.id?.let { movieId -> movieRepository.isFollowed(it, movieId) } } ?: false
+                val movie = titles.movies[item.mediaId]
+                val isFollowed = item.mediaId in titles.followedMovies
                 ListDetailItem(
                     id = item.id!!,
                     mediaId = item.mediaId,
@@ -92,8 +108,8 @@ class GetListDetailHandler(
                 )
             }
             MediaType.tvshow -> {
-                val tvShow = tvShowRepository.findById(TvShow.Id(item.mediaId))
-                val isFollowed = loggedUserId?.let { tvShow?.id?.let { showId -> tvShowRepository.isFollowed(it, showId) } } ?: false
+                val tvShow = titles.shows[item.mediaId]
+                val isFollowed = item.mediaId in titles.followedShows
                 ListDetailItem(
                     id = item.id!!,
                     mediaId = item.mediaId,

@@ -37,7 +37,7 @@ class DetailTvShowHandlerTest {
         tvDescriptionRepository = InMemoryTvDescriptionRepository()
         tvRatingRepository = InMemoryTvRatingRepository()
         customListRepository = InMemoryCustomListRepository()
-        handler = DetailTvShowHandler(tmdbClient, tvShowRepository, tvDescriptionRepository, tvRatingRepository, customListRepository)
+        handler = DetailTvShowHandler(tmdbClient, tvShowRepository, tvDescriptionRepository, tvRatingRepository, customListRepository, org.springframework.transaction.support.TransactionOperations.withoutTransaction())
         whenever(tmdbClient.tvWatchProviders(any(), any())).thenReturn(WatchProviders(WatchRegion("ES"), emptyList(), null).right())
     }
 

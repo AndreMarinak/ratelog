@@ -98,6 +98,7 @@ class AddSuggestionController(
                 when (error) {
                     AddSuggestionError.ListNotFound -> Outcome.Failed("list.error.not.found", HttpStatus.NOT_FOUND)
                     AddSuggestionError.NotOwner -> Outcome.Failed("list.error.not.owner", HttpStatus.FORBIDDEN)
+                    AddSuggestionError.ListFull -> Outcome.Failed("list.error.full", HttpStatus.CONFLICT)
                     AddSuggestionError.TitleNotFound -> Outcome.Failed("list.suggest.error.title", HttpStatus.NOT_FOUND)
                     AddSuggestionError.TmdbNotConfigured, AddSuggestionError.TmdbUnavailable ->
                         Outcome.Failed("list.suggest.error.tmdb", HttpStatus.BAD_GATEWAY)

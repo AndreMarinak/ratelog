@@ -15,7 +15,7 @@ import java.time.Clock
 
 sealed interface SetListOfficialError {
     data object ListNotFound : SetListOfficialError
-    /** Only ADMIN / SUPERADMIN accounts can mark or un-mark lists, on any list. */
+    /** Only ADMIN / SUPERADMIN accounts can mark lists (public ones, or their own) and un-mark any official list. */
     data object NotAdmin : SetListOfficialError
 }
 
@@ -60,6 +60,8 @@ class SetListOfficialHandler(
         val actor = userRepository.findById(command.actorId)
         ensure(actor != null && actor.role.isAdminLike) { SetListOfficialError.NotAdmin }
         val list = customListRepository.findById(command.listId) ?: raise(SetListOfficialError.ListNotFound)
+        // Fork (2026-12-06): only a list the admin can read (public, or its own) can be marked; un-marking reaches any.
+        ensure(!command.official || list.isPublic || list.userId == command.actorId) { SetListOfficialError.ListNotFound }
 
         val changed = if (command.official) {
             officialLists.mark(command.listId, clock.millis(), command.category)

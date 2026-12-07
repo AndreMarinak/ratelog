@@ -39,9 +39,10 @@ class TmdbBrowseClient(
     @Value("\${ratelog.tmdb.base-url}") baseUrl: String = "https://api.themoviedb.org/3",
     @Value("\${ratelog.browse.cache-minutes:45}") pageCacheMinutes: Long = 45,
     private val clock: Clock = Clock.systemUTC(),
+    /** Fork (2026-12-06): the app-wide TMDB budget (TmdbLimitsConfig); tests get their own. */
+    private val rateLimiter: TmdbRateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40),
 ) {
     private val logger = LoggerFactory.getLogger(TmdbBrowseClient::class.java)
-    private val rateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40)
 
     private val pageCache = TtlCache<String, BrowseTitlePage>(Duration.ofMinutes(pageCacheMinutes), maxEntries = 500, clock)
     private val providerCache = TtlCache<String, List<BrowseProvider>>(PROVIDER_TTL, maxEntries = 64, clock)

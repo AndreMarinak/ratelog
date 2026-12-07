@@ -49,6 +49,11 @@ class TrustedForwardedHeaderFilter : ForwardedHeaderFilter() {
     }
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, filterChain: FilterChain) {
+        // Fork (2026-12-06): the socket address and X-Forwarded-For as they arrived, for ClientIpResolver (Spring's
+        // handling below replaces the remote address with the left-most entry, which a client can write).
+        request.setAttribute(ClientIpResolver.SOCKET_ADDRESS_ATTRIBUTE, request.remoteAddr)
+        request.getHeaders(ClientIpResolver.FORWARDED_FOR)?.toList()?.joinToString(", ")?.takeIf { it.isNotBlank() }
+            ?.let { request.setAttribute(ClientIpResolver.FORWARDED_FOR_ATTRIBUTE, it) }
         super.doFilterInternal(UntrustedForwardedHeadersRemoved(request), response, filterChain)
     }
 

@@ -97,6 +97,8 @@ class AddListItemsService(
                             when (error) {
                                 AddToListError.ItemAlreadyInList -> already += media.toDto()
                                 // The caller checks ownership first, so these mean the list vanished mid-request.
+                                AddToListError.ListFull ->
+                                    unresolved += UnresolvedItem(input, "list_full", "The list is full: at most ${AddToListHandler.MAX_ITEMS} titles")
                                 AddToListError.ListNotFound, AddToListError.NotOwner ->
                                     unresolved += UnresolvedItem(input, "invalid", "List is no longer available")
                             }

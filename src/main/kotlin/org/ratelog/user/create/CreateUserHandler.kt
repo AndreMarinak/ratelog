@@ -39,7 +39,8 @@ class CreateUserHandler(
         ensure(!(command.currentUser.role == Role.ADMIN && command.role == Role.ADMIN)) {
             CreateUserHandlerError.CannotCreateAdmin
         }
-        ensure(userRepository.findByUsername(command.username) == null) {
+        // Fork (2026-12-06): taken case-insensitively, so look-alike names (`Admin` next to `admin`) can't be created.
+        ensure(userRepository.findByUsernameIgnoringCase(command.username) == null) {
             CreateUserHandlerError.UsernameAlreadyExists
         }
         ensure(userRepository.findByEmail(command.email) == null) {

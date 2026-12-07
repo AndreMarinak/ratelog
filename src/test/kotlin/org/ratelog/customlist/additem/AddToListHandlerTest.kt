@@ -118,4 +118,20 @@ class AddToListHandlerTest {
         assertTrue(result.isLeft())
         assertEquals(AddToListError.ItemAlreadyInList, result.fold({ it }, { fail("Should not return success") }))
     }
+
+    @Test
+    fun `a list holds at most 1,000 titles`() {
+        // Fork (2026-12-06): the cap keeps every list page quick.
+        val list = customListRepository.save(CustomList(id = null, userId = User.Id(1), name = ListName("Big"), isPublic = false, createdAtEpochMs = 0L))
+        (1..AddToListHandler.MAX_ITEMS).forEach { id ->
+            assertTrue(handler.handle(AddToListCommand(list.id!!, User.Id(1), id.toLong(), "movie")).isRight())
+        }
+
+        val result = handler.handle(AddToListCommand(list.id!!, User.Id(1), 5000L, "movie"))
+
+        assertEquals(AddToListError.ListFull, result.leftOrNull())
+        assertEquals(AddToListHandler.MAX_ITEMS, customListRepository.findById(list.id!!)!!.items.size)
+        assertEquals(AddToListError.ItemAlreadyInList, handler.handle(AddToListCommand(list.id!!, User.Id(1), 7L, "movie")).leftOrNull(),
+            "a title already in it still says so")
+    }
 }

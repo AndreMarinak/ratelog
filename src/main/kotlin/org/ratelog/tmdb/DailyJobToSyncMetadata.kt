@@ -44,7 +44,7 @@ class DailyJobToSyncMetadata(
         val showsToSync = tvShowRepository.findActiveTvShows()
 
         val futures = showsToSync.map { show ->
-            executor.submit { syncTvShow(show) }
+            executor.submit { TmdbRateLimiter.patiently { syncTvShow(show) } }
         }
 
         futures.forEach { it.get() }
@@ -54,7 +54,7 @@ class DailyJobToSyncMetadata(
         val moviesToSync = movieRepository.findActiveMovies()
 
         val futures = moviesToSync.map { movie ->
-            executor.submit { syncMovie(movie) }
+            executor.submit { TmdbRateLimiter.patiently { syncMovie(movie) } }
         }
 
         futures.forEach { it.get() }

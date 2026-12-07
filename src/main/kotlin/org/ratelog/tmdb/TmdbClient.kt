@@ -16,6 +16,7 @@ import org.ratelog.Url
 import org.ratelog.WatchProvider
 import org.ratelog.WatchProviders
 import org.ratelog.WatchRegion
+import org.ratelog.browse.TtlCache
 import org.ratelog.config.ConfigKey
 import org.ratelog.config.GeneralConfigRepository
 import org.ratelog.movie.Movie
@@ -26,14 +27,23 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
+import java.time.Clock
 import java.time.Duration
 
 @Component
 class TmdbClient(
     private val generalConfigRepository: GeneralConfigRepository,
     @Value("\${ratelog.tmdb.base-url}") private val baseUrl: String = "https://api.themoviedb.org/3",
+    /** Fork (2026-12-06): the app-wide TMDB budget (TmdbLimitsConfig); tests get their own. */
+    private val rateLimiter: TmdbRateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40),
+    @Value("\${ratelog.tmdb.search-cache-minutes:10}") searchCacheMinutes: Long = 10,
 ) {
-    private val rateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40)
+    /**
+     * Fork (2026-12-06): search result pages, kept for a few minutes (key: query, language, page, year), so a repeated
+     * search, the next load of a decade or a title looked up again costs no TMDB call. Only successful pages are kept.
+     */
+    private val movieSearchCache = TtlCache<String, Pair<List<TmdbMovieResponse>, Int>>(Duration.ofMinutes(searchCacheMinutes), SEARCH_CACHE_ENTRIES, Clock.systemUTC())
+    private val tvSearchCache = TtlCache<String, Pair<List<TmdbTvShowResponse>, Int>>(Duration.ofMinutes(searchCacheMinutes), SEARCH_CACHE_ENTRIES, Clock.systemUTC())
 
     private val restClient: RestClient = RestClient.builder()
         .baseUrl(baseUrl)
@@ -54,26 +64,27 @@ class TmdbClient(
     /** Fork (2026-11-24): [year] narrows the search to movies released that year (TMDB `primary_release_year`). */
     fun searchMovies(query: String, lang: Lang, page: Int, year: Int?): Either<TmdbError, Pair<List<TmdbMovieResponse>, Int>> {
         if (query.isBlank()) return (emptyList<TmdbMovieResponse>() to 1).right()
-        return either {
+        return movieSearchCache.getOrLoad(searchKey(query, lang, page, year)) { either {
             requireApiKey().bind()
             rateLimiter.acquire()
 
             val response = restClient.get()
                 .uri { builder ->
+                    // Fork: the query is a URI variable, so `{x}` isn't read as a template and `+` reaches TMDB as `+`.
                     builder.path("/search/movie")
                         .queryParam("api_key", apiKey())
                         .queryParam("language", lang)
                         .queryParam("include_adult", false)
                         .queryParam("page", page)
-                        .queryParam("query", query)
+                        .queryParam("query", "{query}")
                     if (year != null) builder.queryParam("primary_release_year", year)
-                    builder.build()
+                    builder.build(mapOf("query" to query))
                 }
                 .retrieve()
                 .body(TmdbSearchResponse::class.java)
 
             (response?.results ?: emptyList<TmdbMovieResponse>()) to (response?.totalPages ?: 1)
-        }
+        } }
     }
 
     fun movieDetails(tmdbId: TmdbId): Either<TmdbError, Movie> = either {
@@ -100,26 +111,27 @@ class TmdbClient(
     /** Fork (2026-11-24): [year] narrows the search to shows first aired that year (TMDB `first_air_date_year`). */
     fun searchTvShows(query: String, lang: Lang, page: Int, year: Int?): Either<TmdbError, Pair<List<TmdbTvShowResponse>, Int>> {
         if (query.isBlank()) return (emptyList<TmdbTvShowResponse>() to 1).right()
-        return either {
+        return tvSearchCache.getOrLoad(searchKey(query, lang, page, year)) { either {
             requireApiKey().bind()
             rateLimiter.acquire()
 
             val response = restClient.get()
                 .uri { builder ->
+                    // Fork: the query is a URI variable, so `{x}` isn't read as a template and `+` reaches TMDB as `+`.
                     builder.path("/search/tv")
                         .queryParam("api_key", apiKey())
                         .queryParam("language", lang)
                         .queryParam("include_adult", false)
                         .queryParam("page", page)
-                        .queryParam("query", query)
+                        .queryParam("query", "{query}")
                     if (year != null) builder.queryParam("first_air_date_year", year)
-                    builder.build()
+                    builder.build(mapOf("query" to query))
                 }
                 .retrieve()
                 .body(TmdbTvShowSearchResponse::class.java)
 
             (response?.results ?: emptyList<TmdbTvShowResponse>()) to (response?.totalPages ?: 1)
-        }
+        } }
     }
 
     fun trendingMovies(lang: Lang): Either<TmdbError, List<TmdbMovieResponse>> = either {
@@ -288,6 +300,8 @@ class TmdbClient(
         return WatchProviders(region, flatrate, link)
     }
 
+    private fun searchKey(query: String, lang: Lang, page: Int, year: Int?) = "${query.trim().lowercase()}|$lang|$page|${year ?: ""}"
+
     private fun apiKey(): String =
         generalConfigRepository.findByKey(ConfigKey.TMDB_API_KEY)?.value.orEmpty()
 
@@ -296,5 +310,10 @@ class TmdbClient(
             return TmdbError.ApiKeyMissing.left()
         }
         return Unit.right()
+    }
+
+    companion object {
+        /** Per type: about 12 KB a page, so at most a few MB. */
+        const val SEARCH_CACHE_ENTRIES = 400
     }
 }

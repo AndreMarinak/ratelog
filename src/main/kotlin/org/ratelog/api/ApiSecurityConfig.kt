@@ -38,14 +38,14 @@ class ApiSecurityConfig(
     private val rateLimiter: RequestRateLimiter,
     private val messageSource: MessageSource,
     @Value("\${ratelog.rate-limit.enabled:true}") private val rateLimitEnabled: Boolean,
-    @Value("\${ratelog.security.client-ip-header:X-Real-IP}") private val clientIpHeader: String,
+    private val clientIp: ClientIpResolver,
 ) {
     @Bean
     @Order(1)
     fun apiSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-        // Fork: per-token "too many requests" limit (see security/RateLimitFilter).
+        // Fork: per-account "too many requests" limit (see security/RateLimitFilter), shared with the browser session.
         if (rateLimitEnabled) {
-            http.addFilterAfter(RateLimitFilter(rateLimiter, ClientIpResolver(clientIpHeader), messageSource), AnonymousAuthenticationFilter::class.java)
+            http.addFilterAfter(RateLimitFilter(rateLimiter, clientIp, messageSource), AnonymousAuthenticationFilter::class.java)
         }
         http
             .securityMatcher("/api/v1/**")

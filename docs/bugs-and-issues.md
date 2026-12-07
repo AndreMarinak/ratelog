@@ -95,6 +95,16 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Searching for text with braces or a plus sign** (found 2026-12-06): `GET /api/v1/search?q={x}` answered `500`, and `C++`
+  reached TMDB as `C  `. Cause: the query was put into the TMDB URL as part of the URI template. Fix: it is a URI variable
+  now (`TmdbClient`), so any text is sent literally. Test: `TmdbClientYearTest`.
+- **A rewatch date with an extreme year gave a `500`** (found 2026-12-06): `watchedAt` years far outside the calendar
+  overflowed the epoch milliseconds, and `0001-01-01` was accepted. Fix: such input is `400 invalid_date`, and dates before
+  1870 are refused (`ApiRewatchController`, `LogRewatchHandler`).
+- **Slow TMDB answers could slow every page** (found 2026-12-06): searches and title pages held a database connection while
+  waiting for TMDB, so many slow TMDB requests at once left none for other pages. Fixed by the limits pass
+  ([security-and-limits.md](decisions/security-and-limits.md#limits-pass-2026-12-06)).
+
 - **The API key icon was off the screen on phones** (user, 2026-12-06: "can I see the token icon on mobile and click it?"):
   on your own profile the header row (name + edit / import / stats / key icons) didn't wrap, because its wrap rule lives in
   `follow.css`, which `profile.html` only loaded on other people's profiles (for the Follow button). On a 390px iPhone the key

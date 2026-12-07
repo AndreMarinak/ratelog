@@ -30,6 +30,7 @@ When adding items you can skip ids and send `title` (+ `year`, + `type` if known
 | Method | Path | Body / params | Returns |
 |---|---|---|---|
 | GET | `/api/v1/me` | | `{id, username, role}`; `role` is `USER`, `MANAGER`, `ADMIN` or `SUPERADMIN` |
+| GET | `/api/v1/me/connection` | | `{strategy, resolvedIp, socketAddress, xRealIp, xForwardedFor}`: what the server saw of *this* request, for checking how the hosting proxy passes client addresses (2026-12-06; see `docs/deploy-railway.md` "Client address") |
 | GET | `/api/v1/search` | `q`, optional `type`, `year`, `decade`, `people` | `{results: [Candidate]}` (raw TMDB search, first page; `year` keeps titles within a year of it and those without one); `decade=1980s` (or `earlier`, like Discover) keeps only titles of that decade from TMDB's first 5 pages (up to 20; `year` wins when both are sent; an invalid decade is `400 invalid_parameter`); with `people=true` also `people: [Person]` (see [People](#people)) |
 | GET | `/api/v1/people/{tmdbPersonId}` | optional `department`, `type`, `sort` | a person and their filmography (see [People](#people)) |
 | POST | `/api/v1/resolve` | `{title, year?, type?}` | `{status: matched\|ambiguous\|not_found, match, candidates}` (dry run, saves nothing) |
@@ -64,7 +65,9 @@ At most **100 items per request**; at most 50 lists per user.
   "summary": "1 added, 0 already in list, 1 unresolved"
 }
 ```
-`reason` is one of `not_found`, `ambiguous`, `invalid`, `tmdb_error`. One bad item never fails the batch.
+`reason` is one of `not_found`, `ambiguous`, `invalid`, `tmdb_error`, `list_full`. One bad item never fails the batch.
+**A list holds at most 1,000 titles** (2026-12-06): items past that come back as `list_full` and are not added; start a
+second list for the rest.
 An item whose tags can't be applied (bad tag name, tag limit reached) is `invalid` and is not added.
 
 **Candidate**: `{tmdbId, type, title, originalTitle, year, tmdbVoteAverage, overview}`.
@@ -113,8 +116,10 @@ Admin-curated lists that **every account** sees (Lists tab, Discover, `/lists/of
   ```
   `GET /api/v1/lists` still returns only your own lists (each with `isOfficial`).
 - **Marking:** `PATCH /api/v1/lists/{id}` with `{"isOfficial": true}` or `false`, or `"isOfficial": true` on `POST /api/v1/lists`.
-  **Admin tokens only** (role ADMIN or SUPERADMIN, see `GET /api/v1/me`; MANAGER is not an admin role), and on **any** list, including other people's
-  private ones. Anyone else changing it gets `403 forbidden` and nothing changes; sending the value it already has is fine
+  **Admin tokens only** (role ADMIN or SUPERADMIN, see `GET /api/v1/me`; MANAGER is not an admin role), on a list the admin can read:
+  any **public** list, or its own (since 2026-12-06; someone else's private list is `404`, as for reading it). Un-marking works on
+  any official list, hidden ones included; for someone else's hidden list the answer is just `{"id": ..., "isOfficial": false}`,
+  never the list's content. Anyone else changing it gets `403 forbidden` and nothing changes; sending the value it already has is fine
   for any token (so a `GET` response can be sent back as is). The web page has the same switch under the list title, for admins.
 - **Hidden official lists (since 2026-11-23):** `isOfficial` and `isPublic` are independent. Marking or un-marking **never
   changes `isPublic`**; a private official list is hidden: only its owner can read it (the site shows them "Official ·
@@ -139,7 +144,7 @@ Admin-curated lists that **every account** sees (Lists tab, Discover, `/lists/of
   (or hiding it again) is what makes it shareable (or not).
 - **Changing an official list** (name, visibility, items, delete) is still the owner's job: other tokens get `403 forbidden` on a
   public official list (not `404`, since everyone can read it) and `404` on a hidden one. An admin can un-mark someone else's list
-  (hidden ones too) but not rename it. Deleting an official list removes it from the official lists too.
+  (hidden ones too, answered with `{id, isOfficial}` only) but not rename it. Deleting an official list removes it from the official lists too.
 
 ```bash
 # Mark every list named in ids.txt official and public (admin token, your own lists). Lists show newest activity first.
@@ -493,12 +498,19 @@ Non-2xx responses are `{"error": "<code>", "message": "..."}`. Codes: `unauthori
 without an admin token, or changing someone else's public official list), `not_found` (404, also for other users' lists, except public official ones, and tags),
 `invalid_json`, `invalid_parameter`, `invalid_type`, `invalid_name`, `invalid_color`, `list_limit`, `tag_limit`, `not_in_list` (400; `official_list_public` was removed 2026-11-23),
 `invalid_date` (400), `tag_exists`, `not_seen`, `not_released` (409), `too_many_items` (413), `rate_limited` (429),
-`tmdb_not_configured` (503), `tmdb_error` (502), `internal_error` (500).
+`tmdb_not_configured` (503), `tmdb_busy` (503), `tmdb_error` (502), `internal_error` (500).
+`invalid_json` and `invalid_parameter` name only the field (`Invalid value for items[1].title`, `Missing parameter q`).
 
-**Rate limit:** each token may send 600 reads (GET) and 60 writes (POST, PUT, PATCH, DELETE) a minute, plus a burst of 100
-reads and 30 writes (the server's defaults, `RATELOG_RATE_LIMIT_*`). Over it, the answer is `429 rate_limited` with a
+**Rate limit:** each **account** may send 600 reads (GET) and 60 writes (POST, PUT, PATCH, DELETE) a minute, plus a burst of 100
+reads and 30 writes (the server's defaults, `RATELOG_RATE_LIMIT_*`). All of an account's tokens and its browser sessions share
+that one budget (2026-12-06; it used to be per token). Over it, the answer is `429 rate_limited` with a
 `Retry-After` header in seconds: wait that long and send the request again. Batching items (up to 100 per request) keeps a
 big list import far below the limit.
+
+**TMDB busy (2026-12-06):** the server shares one TMDB budget (40 requests a second) among everyone, and one account may have
+at most 3 TMDB-using requests running at once. When no TMDB slot frees up within 5 seconds, the answer is
+`503 tmdb_busy` with `Retry-After: 5`: wait and send it again (and send requests one after another rather than many at once).
+Search pages are cached for 10 minutes, so repeating a search costs nothing.
 
 ## Example
 
@@ -602,7 +614,8 @@ watch "Watched again" (which also takes it off the watchlist).
 
 **Rewatch**: `{id, tmdbId, type, title, year, posterUrl, watchedAt, watchCount, lastWatchedAt}`. `watchCount` is the title's
 count after the call; `lastWatchedAt` its latest rewatch. `watchedAt` on input: a date (`2026-11-20`, counted at noon in the
-server's time zone) or an ISO instant (`2026-11-20T21:30:00Z`); default now, never in the future (`400 invalid_date`).
+server's time zone) or an ISO instant (`2026-11-20T21:30:00Z`); default now, never in the future and never before 1870
+(`400 invalid_date`).
 Errors: `409 not_seen` (the title isn't seen: mark it `watched` or rate it first, see [Statuses](#statuses-watchlist)),
 `409 not_released` (not out yet), `invalid_type`, `invalid_parameter` (400). The count shows up as `watchCount` /
 `lastWatchedAt` on [statuses](#statuses-watchlist) and [title details](#title-details-scores-and-trailers), and in

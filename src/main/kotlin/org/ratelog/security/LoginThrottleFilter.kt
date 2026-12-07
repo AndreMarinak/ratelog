@@ -14,44 +14,50 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler
 import org.springframework.web.filter.OncePerRequestFilter
-
-/** The client address for throttling: the proxy's client-IP header (Railway's edge sets `X-Real-IP`), else the socket peer. */
-class ClientIpResolver(private val header: String = DEFAULT_HEADER) {
-    fun resolve(request: HttpServletRequest): String? =
-        header.takeIf { it.isNotBlank() }
-            ?.let { request.getHeader(it) }
-            ?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }
-            ?: request.remoteAddr
-
-    companion object {
-        const val DEFAULT_HEADER = "X-Real-IP"
-    }
-}
+import java.time.Duration
 
 /**
- * In front of the form login (`POST /login/process`): a locked username or IP gets the "too many attempts" page
- * without the password being checked. Not a Spring bean on purpose (it belongs to the browser security chain only).
+ * In front of the form login (`POST /login/process`): a locked username-and-address pair, or a locked address, gets the
+ * "too many attempts" page without the password being checked; a username with failures from other addresses is slowed. Not a Spring bean on purpose (it belongs to the browser security chain only).
  */
 class LoginThrottleFilter(
     private val throttle: LoginThrottle,
     private val clientIp: ClientIpResolver,
     private val loginProcessingUrl: String,
     private val lockedUrl: String,
+    private val pause: (Duration) -> Unit = { Thread.sleep(it.toMillis()) },
+    private val knownDevice: (HttpServletRequest, String?) -> Boolean = { _, _ -> false },
+    private val busyUrl: String = "/login?error=busy",
 ) : OncePerRequestFilter() {
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean =
         request.method != "POST" || SessionRevalidationFilter.pathOf(request) != loginProcessingUrl
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-        if (throttle.isLocked(request.getParameter(USERNAME_PARAMETER), clientIp.resolve(request))) {
+        val username = request.getParameter(USERNAME_PARAMETER)
+        val ip = clientIp.resolve(request)
+        val locked = { throttle.isLocked(username, ip) { knownDevice(request, username) } }
+        if (locked()) {
             response.sendRedirect(request.contextPath + lockedUrl)
             return
         }
-        chain.doFilter(request, response)
+        // Fork (2026-12-06): one sign-in per username at a time, the delay (failures from other addresses) inside it, so
+        // parallel requests wait their turn instead of each paying the delay at once.
+        val ran = throttle.oneAtATime(username, GATE_WAIT) {
+            if (locked()) {
+                response.sendRedirect(request.contextPath + lockedUrl)
+            } else {
+                throttle.delayFor(username, ip).takeIf { !it.isZero }?.let(pause)
+                chain.doFilter(request, response)
+            }
+        }
+        if (ran == null) response.sendRedirect(request.contextPath + busyUrl)
     }
 
     companion object {
         const val USERNAME_PARAMETER = "username"
+        /** How long a sign-in waits for an earlier one of the same username (longer than the largest delay). */
+        val GATE_WAIT: Duration = Duration.ofSeconds(6)
     }
 }
 

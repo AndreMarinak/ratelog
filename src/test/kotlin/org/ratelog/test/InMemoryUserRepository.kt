@@ -15,6 +15,9 @@ class InMemoryUserRepository : UserRepository {
 
     override fun findById(id: User.Id): User? = store[id]
 
+    override fun findByUsernameIgnoringCase(username: Username): User? =
+        store.values.filter { it.username.value.equals(username.value, ignoreCase = true) }.minByOrNull { it.id!!.value }
+
     override fun findByUsername(username: Username): User? =
         store.values.find { it.username == username }
 

@@ -7,7 +7,6 @@ import org.ratelog.MediaType
 import org.ratelog.browse.BrowseDecade
 import org.ratelog.tmdb.TmdbClient
 import org.ratelog.user.User
-import org.springframework.transaction.annotation.Transactional
 
 data class SearchQuery(
     val query: String,
@@ -49,7 +48,8 @@ data class SearchResultItem(
 class SearchHandler(
     private val tmdbClient: TmdbClient,
 ) {
-    @Transactional
+    // Fork (2026-12-06): no @Transactional. A search does no database work, and a transaction held a pooled connection
+    // for the whole TMDB wait.
     fun handle(query: SearchQuery): Either<SearchHandlerError, SearchResult> = either {
         if (query.query.isBlank()) return@either SearchResult(emptyList(), false)
         val decade = query.decade

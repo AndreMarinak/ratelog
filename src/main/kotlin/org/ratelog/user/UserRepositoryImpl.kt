@@ -18,6 +18,9 @@ class UserRepositoryImpl(
     override fun findByUsername(username: Username): User? =
         userDAO.findByUsername(username.value).getOrNull()?.toDomain()
 
+    override fun findByUsernameIgnoringCase(username: Username): User? =
+        userDAO.findByUsernameIgnoringCase(username.value).getOrNull()?.toDomain()
+
     override fun findByEmail(email: Email): User? =
         userDAO.findByEmail(email.value).getOrNull()?.toDomain()
 
