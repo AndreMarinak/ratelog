@@ -14,7 +14,8 @@ Send the user's token on every request:
 
 Replace `<YOUR_TOKEN>` with the token the user gives you (it starts with `rl_`). If you have not been given one, ask for it
 and never make one up. Do not print the token back or put it in a list, a review or a URL. Test it with `GET /api/v1/me`
-(answers `{id, username, role}`). A missing or revoked token gives `401 unauthorized`.
+(answers `{id, username, role}`). A missing or revoked token gives `401 unauthorized`; changing the account's password
+revokes every token, so on a sudden `401` ask the user for a new one.
 
 ## How titles are identified
 

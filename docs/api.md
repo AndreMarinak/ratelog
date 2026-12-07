@@ -14,6 +14,10 @@ JSON API for scripts and assistants (e.g. Claude) to manage your lists. Added in
 
 Browser sessions do not work on `/api/v1` (and the API needs no CSRF token). Revoke tokens on the same page.
 
+**A new password revokes every token (2026-12-07).** Changing the account's password, or an admin resetting it, deletes all of
+its tokens at once; an admin can also revoke all of an account's tokens from Admin > Users. A revoked token answers
+`401 unauthorized`: create a new one on `/settings/api`.
+
 ## Titles
 
 A title is identified by its **TMDB id + type**. Types: `"movie"` or `"tv"` (`"tvshow"`, `"show"`, `"series"`, `"film"` are also accepted).

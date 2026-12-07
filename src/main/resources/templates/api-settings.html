@@ -34,6 +34,8 @@
         <button type="submit" class="primary" th:text="#{api.token.create}">Create token</button>
     </form>
 
+    <!--/* Fork (2026-12-07): a password change revokes every token (EditUserHandler). */-->
+    <p class="help-text api-password-note" th:text="#{api.token.password.note}">Changing your password revokes all of these tokens.</p>
     <div th:if="${#lists.isEmpty(tokens)}" class="empty-state" th:text="#{api.token.none}">No tokens yet.</div>
 
     <div th:each="token : ${tokens}" class="card flex separate centered api-token-row">

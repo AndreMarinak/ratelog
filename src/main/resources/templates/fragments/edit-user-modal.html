@@ -30,6 +30,8 @@
                 <label for="editPassword" th:text="#{admin.user.new.password}">New password</label>
                 <input type="password" id="editPassword" name="newPassword" autocomplete="new-password" minlength="8" maxlength="72">
                 <p class="help-text" th:text="#{admin.user.password.hint}">Leave empty to keep current</p>
+                <!--/* Fork (2026-12-07): a new password revokes the account's API tokens (EditUserHandler). */-->
+                <p class="help-text" th:text="#{security.password.revokes.tokens}">A new password also revokes every API token of this account.</p>
             </div>
 
             <div id="editRoleSection" class="form-group"

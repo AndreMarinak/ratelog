@@ -30,4 +30,12 @@ class InMemoryApiTokenRepository : ApiTokenRepository {
     override fun touch(id: ApiToken.Id, epochMs: Long) {
         store[id]?.let { store[id] = it.copy(lastUsedAtEpochMs = epochMs) }
     }
+
+    override fun deleteByUserId(userId: User.Id): Int {
+        val ids = store.values.filter { it.userId == userId }.mapNotNull { it.id }
+        ids.forEach(store::remove)
+        return ids.size
+    }
+
+    override fun countByUser(): Map<User.Id, Int> = store.values.groupingBy { it.userId }.eachCount()
 }

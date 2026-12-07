@@ -27,6 +27,12 @@ class ApiTokenRepositoryImpl(
     override fun touch(id: ApiToken.Id, epochMs: Long) =
         dao.touch(id.value, epochMs)
 
+    override fun deleteByUserId(userId: User.Id): Int =
+        dao.deleteByUserId(userId.value)
+
+    override fun countByUser(): Map<User.Id, Int> =
+        dao.countByUser().associate { User.Id(it.userId) to it.tokenCount.toInt() }
+
     private fun ApiTokenEntity.toDomain() = ApiToken(
         id = id?.let(ApiToken::Id),
         userId = User.Id(userId),

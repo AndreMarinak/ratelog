@@ -676,6 +676,11 @@ form.inline {
   overflow-wrap: anywhere;
 }
 
+/* Fork (2026-12-07): Admin > Users' "Revoke API tokens (N)" key button. */
+.revoke-api-tokens {
+    gap: 0.25rem;
+}
+
 .user-card-add {
   display: flex;
   flex-direction: column;

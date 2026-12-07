@@ -65,9 +65,11 @@ class EditUserController(
                     redirectAttributes.addFlashAttribute("error", errorKey)
                     "redirect:$profilePath"
                 },
-                { updated ->
-                    refreshCurrentUserDetails(updated)
-                    redirectAttributes.addFlashAttribute("success", "edit.success.user.updated")
+                { edited ->
+                    refreshCurrentUserDetails(edited.user)
+                    // Fork (2026-12-07): say so when the new password revoked API tokens.
+                    redirectAttributes.addFlashAttribute("success",
+                        if (edited.revokedApiTokens > 0) "edit.success.user.updated.tokens.revoked" else "edit.success.user.updated")
                     "redirect:$profilePath"
                 }
             )
@@ -104,11 +106,12 @@ class EditUserController(
                     redirectAttributes.addFlashAttribute("error", errorKey)
                     "redirect:/admin/configuration"
                 },
-                { updated ->
+                { edited ->
                     if (user.id!!.value == id) {
-                        refreshCurrentUserDetails(updated)
+                        refreshCurrentUserDetails(edited.user)
                     }
-                    redirectAttributes.addFlashAttribute("success", "admin.success.user.updated")
+                    redirectAttributes.addFlashAttribute("success",
+                        if (edited.revokedApiTokens > 0) "admin.success.user.updated.tokens.revoked" else "admin.success.user.updated")
                     "redirect:/admin/configuration"
                 }
             )

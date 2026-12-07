@@ -17,12 +17,13 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap
 class EditUserControllerTest {
 
     private lateinit var userRepository: InMemoryUserRepository
+    private val apiTokens = org.ratelog.test.InMemoryApiTokenRepository()
     private lateinit var controller: EditUserController
 
     @BeforeEach
     fun setUp() {
         userRepository = InMemoryUserRepository()
-        controller = EditUserController(EditUserHandler(userRepository, FakePasswordEncoder()))
+        controller = EditUserController(EditUserHandler(userRepository, FakePasswordEncoder(), apiTokens))
         SecurityContextHolder.clearContext()
     }
 

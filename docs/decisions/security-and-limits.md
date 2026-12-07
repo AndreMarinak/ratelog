@@ -1,5 +1,21 @@
 # Security and limits
 
+## API token safety (2026-12-07)
+
+The user approved five fixes on 2026-12-07 after a private review of the API tokens (users give them to AI assistants):
+
+- **A new password revokes the account's API tokens.** Changing your own password (profile) and an admin or superadmin
+  resetting it (Admin > Users > Edit) both delete every token of that account in the same transaction
+  (`EditUserHandler`), so a token that leaked stops working with the old password; tokens made afterwards work normally.
+  Always, not a checkbox: a password change is what people do when they think something leaked. The edit dialog says so
+  under "New password", the success message says the tokens went, and `/settings/api` says "Changing your password
+  revokes all of these tokens". Replacing the default `admin` password from `ADMIN_PASSWORD` at startup does the same.
+  Editing only the name or email keeps them. Logged with account ids and the count, never a token.
+- **Admins revoke all of a user's tokens** with the key button on the user's card in Admin > Users ("Revoke API tokens
+  (N)", shown only when the account has tokens; it asks first). Same reach as Edit: a superadmin any account, an admin
+  users, managers and itself (`apitoken/admin/RevokeAllApiTokensHandler`, `POST /admin/users/{id}/api-tokens/revoke`).
+  Each use is logged (acting account id, target account id, count).
+
 ## Limits pass (2026-12-06)
 
 The user approved a second pass on 2026-12-06 (a private review found one account could slow the whole site, plus smaller

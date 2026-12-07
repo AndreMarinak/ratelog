@@ -11,6 +11,7 @@ import org.ratelog.Password
 import org.ratelog.Role
 import org.ratelog.Username
 import org.ratelog.test.FakePasswordEncoder
+import org.ratelog.test.InMemoryApiTokenRepository
 import org.ratelog.test.InMemoryUserRepository
 import org.ratelog.test.UserFactory
 import org.ratelog.user.addaccount.AddAccountController
@@ -35,7 +36,7 @@ class ManagerRoleTest {
     private val users = InMemoryUserRepository()
     private val encoder = FakePasswordEncoder()
     private val createHandler = CreateUserHandler(users, encoder)
-    private val editHandler = EditUserHandler(users, encoder)
+    private val editHandler = EditUserHandler(users, encoder, InMemoryApiTokenRepository())
     private val deleteHandler = DeleteUserHandler(users)
     private val addAccount = AddAccountController(createHandler)
 

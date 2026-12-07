@@ -1,6 +1,7 @@
 package org.ratelog.system
 
 import org.ratelog.Username
+import org.ratelog.apitoken.ApiTokenRepository
 import org.ratelog.user.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component
 class AdminPasswordBootstrap(
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
+    private val apiTokenRepository: ApiTokenRepository,
     @Value("\${ADMIN_PASSWORD:}") private val adminPassword: String,
 ) {
     private val logger = LoggerFactory.getLogger(AdminPasswordBootstrap::class.java)
@@ -36,7 +38,9 @@ class AdminPasswordBootstrap(
             return
         }
         userRepository.updateCredentials(admin.id!!, admin.username, admin.email, passwordEncoder.encode(adminPassword))
-        logger.info("Default '$ADMIN_USERNAME' password replaced from ADMIN_PASSWORD")
+        // Fork (2026-12-07): like every password reset, this revokes the account's API tokens.
+        val revoked = apiTokenRepository.deleteByUserId(admin.id!!)
+        logger.info("Default '$ADMIN_USERNAME' password replaced from ADMIN_PASSWORD ({} API token(s) revoked)", revoked)
     }
 
     companion object {

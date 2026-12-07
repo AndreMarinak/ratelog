@@ -211,6 +211,9 @@ adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`), private sh
 
 ## Fixes and housekeeping done
 
+- [x] **API token safety pass** (approved 2026-12-07, after a private review): a new password (own change or admin reset)
+  revokes the account's API tokens, and admins can revoke all of an account's tokens from Admin > Users.
+  Details in [decisions/security-and-limits.md](decisions/security-and-limits.md#api-token-safety-2026-12-07).
 - [x] **Limits pass** (approved 2026-12-06): one TMDB budget for the app (40/s, a 5 s wait then a "busy" page / `503 tmdb_busy`,
   at most 3 TMDB-using requests per account), no TMDB call inside a database transaction, search pages cached 10 minutes,
   a 5 s database connection wait; sign-in lock per account and address with a username-wide ceiling that known devices

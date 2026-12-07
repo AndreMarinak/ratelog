@@ -7,7 +7,9 @@ import org.ratelog.Email
 import org.ratelog.Password
 import org.ratelog.Role
 import org.ratelog.Username
+import org.ratelog.apitoken.ApiToken
 import org.ratelog.test.FakePasswordEncoder
+import org.ratelog.test.InMemoryApiTokenRepository
 import org.ratelog.test.InMemoryUserRepository
 import org.ratelog.test.UserFactory
 import org.ratelog.user.User
@@ -17,12 +19,16 @@ class EditUserHandlerTest {
     private lateinit var userRepository: InMemoryUserRepository
     private lateinit var passwordEncoder: FakePasswordEncoder
     private lateinit var handler: EditUserHandler
+    private val apiTokens = InMemoryApiTokenRepository()
+
+    private fun tokenOf(user: User, name: String = "t") =
+        apiTokens.save(ApiToken(null, user.id!!, name, "hash-$name-${user.id!!.value}", "rl_abc", 0L, null))
 
     @BeforeEach
     fun setUp() {
         userRepository = InMemoryUserRepository()
         passwordEncoder = FakePasswordEncoder()
-        handler = EditUserHandler(userRepository, passwordEncoder)
+        handler = EditUserHandler(userRepository, passwordEncoder, apiTokens)
     }
 
     private fun command(
@@ -420,5 +426,47 @@ class EditUserHandlerTest {
         assertEquals(EditUserHandlerError.UsernameAlreadyExists, clash.fold({ it }, { Unit }))
 
         assertTrue(handler.handle(command(user, user, username = Username("User1"), currentPassword = Password("password"))).isRight())
+    }
+
+    // --- Fork (2026-12-07): a new password revokes the account's API tokens ---
+
+    @Test
+    fun `changing your own password revokes all your API tokens, and only yours`() {
+        val user = userRepository.save(UserFactory.aUser(username = "owner1"))
+        val other = userRepository.save(UserFactory.aUser(username = "other1"))
+        tokenOf(user, "a"); tokenOf(user, "b"); tokenOf(other, "c")
+
+        val result = handler.handle(command(user, user, currentPassword = Password("password"), newPassword = Password("NewPass1!")))
+
+        assertEquals(2, result.getOrNull()!!.revokedApiTokens)
+        assertTrue(apiTokens.findByUserId(user.id!!).isEmpty())
+        assertEquals(1, apiTokens.findByUserId(other.id!!).size)
+    }
+
+    @Test
+    fun `an admin or superadmin password reset revokes the target's API tokens`() {
+        val superadmin = userRepository.save(UserFactory.aUser(username = "root2", role = Role.SUPERADMIN))
+        val admin = userRepository.save(UserFactory.aUser(username = "admin2", role = Role.ADMIN))
+        val target = userRepository.save(UserFactory.aUser(username = "target2"))
+        tokenOf(target, "a")
+        assertEquals(1, handler.handle(command(superadmin, target, newPassword = Password("NewPass1!"))).getOrNull()!!.revokedApiTokens)
+
+        tokenOf(target, "b")
+        val byAdmin = handler.handle(command(admin, target, currentPassword = Password("password"), newPassword = Password("NewPass2!")))
+        assertEquals(1, byAdmin.getOrNull()!!.revokedApiTokens)
+        assertTrue(apiTokens.findByUserId(target.id!!).isEmpty())
+        assertTrue(apiTokens.findByUserId(admin.id!!).isEmpty() && apiTokens.findByUserId(superadmin.id!!).isEmpty())
+    }
+
+    @Test
+    fun `an edit without a new password, or a refused one, keeps the tokens`() {
+        val user = userRepository.save(UserFactory.aUser(username = "keeper"))
+        tokenOf(user)
+
+        val edited = handler.handle(command(user, user, email = Email("keep@example.com"), currentPassword = Password("password")))
+        assertEquals(0, edited.getOrNull()!!.revokedApiTokens)
+        handler.handle(command(user, user, currentPassword = Password("wrong"), newPassword = Password("NewPass1!")))
+
+        assertEquals(1, apiTokens.findByUserId(user.id!!).size)
     }
 }

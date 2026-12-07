@@ -7,8 +7,10 @@ import org.ratelog.Email
 import org.ratelog.Password
 import org.ratelog.Role
 import org.ratelog.Username
+import org.ratelog.apitoken.ApiTokenRepository
 import org.ratelog.user.User
 import org.ratelog.user.UserRepository
+import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -23,13 +25,19 @@ data class EditUserCommand(
     val newRole: Role?,
 )
 
+/** Fork (2026-12-07): the saved account, and how many API tokens a new password revoked. */
+data class EditedUser(val user: User, val revokedApiTokens: Int = 0)
+
 @Component
 class EditUserHandler(
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
+    private val apiTokenRepository: ApiTokenRepository,
 ) {
+    private val logger = LoggerFactory.getLogger(EditUserHandler::class.java)
+
     @Transactional
-    fun handle(command: EditUserCommand): Either<EditUserHandlerError, User> = either {
+    fun handle(command: EditUserCommand): Either<EditUserHandlerError, EditedUser> = either {
         val isSelfEdit = command.currentUser.id == command.targetUserId
         ensure(isSelfEdit || command.currentUser.role.isAdminLike) { EditUserHandlerError.Forbidden }
 
@@ -85,7 +93,15 @@ class EditUserHandler(
             userRepository.updateRole(command.targetUserId, newRole)
         }
 
-        userRepository.findById(command.targetUserId)!!
+        // Fork (2026-12-07): a new password, set by the owner or reset by an admin, also revokes every API token of the
+        // account, so a token that leaked stops working along with the old password. Tokens made afterwards work.
+        val revoked = if (command.newPassword != null) apiTokenRepository.deleteByUserId(command.targetUserId) else 0
+        if (revoked > 0) {
+            logger.info("Password of account {} changed by account {}: {} API token(s) revoked",
+                command.targetUserId.value, command.currentUser.id?.value, revoked)
+        }
+
+        EditedUser(userRepository.findById(command.targetUserId)!!, revoked)
     }
 
     companion object {
