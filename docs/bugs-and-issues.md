@@ -4,6 +4,13 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **Suggestions grid: Back can return to the top after a quick tap following a reload** (found 2026-12-07 by the suite, step
+  `listsuggest` "reload keeps the open grid...", intermittent: failed once at 375, then passed at 375 and failed at 430):
+  `list-suggest.js` `restoreScroll()` sets `restoring` for 950 ms and `saveGrid()` ignores everything meanwhile, the
+  link-click and `pagehide` saves too. A title tapped within a second of the grid coming back is opened without its scroll
+  position being recorded, so Back restores the older one (y≈2). Fix idea: let the click / `pagehide` saves through while
+  restoring (only skip the scroll-event saves). Not caused by the poster ladder (it adds no layout to the tiles).
+
 - **Tapping outside a sheet may not close it on an iPhone** (found 2026-12-06 in WebKit, iPhone 13 emulation, building
   Surprise me; not yet seen on a real device): `modal.js` closes a modal on a click on its backdrop, listened on `document`,
   but iOS Safari only turns a tap into a click on an element that listens for clicks itself. In WebKit the backdrop got
@@ -122,6 +129,11 @@ Problems found while building and running the fork: what happened, the cause, an
 
 - **Creating an API token didn't ask for the password** (review, 2026-12-07): a signed-in session was enough. The form now
   asks for the account password, counted by the sign-in throttle (`CreateApiTokenHandler`, `ApiSettingsController`).
+- **Poster ladder, caught before release (2026-12-07):** (1) on upcoming posters the ☰ sat under the "Upcoming · Dec 11" badge,
+  which nearly fills a phone poster (WebKit release gate); it moved top right. (2) `position: relative` on the bottom group
+  (to overlay the ☰ on the ★'s slot) re-anchored list tick-off mode's check, which is `position: absolute` top right of the
+  poster, to the bottom group, so the suite's phone tick-off step couldn't reach it; tick-off mode sets the group back to
+  `position: static`. Lesson: a new positioned ancestor moves every absolute descendant, check the tick-off and Upcoming states.
 
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab

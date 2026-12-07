@@ -878,3 +878,65 @@ button.tile-menu-item {
 .tile-actions:has(.tile-rate.is-on) .tile-seen {
   display: none;
 }
+
+/* Fork (poster ladder, user 2026-12-07: "I go to add it to watchlist or to a list and then it's already added to one of
+   those. How can I know that before clicking?"): the one badge spot bottom right shows the highest of ★ score › eye ›
+   ☰ (on your watchlist or in any of your own lists) › nothing. The ☰ is a status mark like the eye: the same dark chip,
+   no shadow, the accent of "In your lists". It overlays the ★'s slot (absolute, so nothing shifts when it comes or
+   goes): with a mouse the ★ is invisible there at rest and takes the spot back on hover, when the bookmark and the
+   list button say the same thing. Upcoming titles: the Upcoming badge fills the bottom of a narrow poster (it overlapped
+   the ☰ there), so their ☰ goes top right instead: under "⋯" on touch, over the bookmark's spot with a mouse. */
+.tile-saved {
+  display: grid;
+  place-items: center;
+  width: var(--tile-act-size);
+  height: var(--tile-act-size);
+  border-radius: 999px;
+  background: var(--tile-chip);
+  color: var(--accent);
+
+  svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 2.5;
+  }
+}
+
+.tile-acts-bottom {
+  position: relative;
+}
+
+/* Tick-off mode places its check against the whole poster (top right, above), not against this group. */
+.list-grid.is-ticking .tile-acts-bottom {
+  position: static;
+}
+
+.tile-acts-bottom > .tile-saved {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+/* Upcoming (a direct child, after the bookmark / badge): pulled up one slot onto the bookmark's spot with a mouse. On
+   touch the bookmark is not shown, so it simply follows "⋯". */
+@media (hover: hover) {
+  .tile-actions > .tile-saved {
+    margin-top: calc(-1 * (var(--tile-act-size) + 5px));
+  }
+}
+
+/* Rated or seen outranks it (tile-actions.js also sets `hidden`; this keeps the order if a script is late), list
+   tick-off mode shows only its checks, and Home's "Up next" row is your watchlist, so like the Watchlist page (where the
+   server leaves it out) it would say the same thing on every tile. */
+.tile-actions:has(a.tile-rate.is-on, .tile-seen.is-on) .tile-saved,
+.list-grid.is-ticking .tile-saved,
+#row-up-next .tile-saved {
+  display: none !important;
+}
+
+@media (hover: hover) {
+  :is(.home-tile-wrap, .browse-tile, .list-item, .watchlist-item, .rank-item):is(:hover, :focus-within) .tile-saved,
+  .tile-actions:focus-within .tile-saved {
+    visibility: hidden;
+  }
+}

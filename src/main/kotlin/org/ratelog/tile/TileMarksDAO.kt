@@ -10,27 +10,36 @@ data class TileKeyRow(
     @Column("tmdb_id") val tmdbId: Int,
 )
 
+/** Fork (poster ladder, 2026-12-07): a title in the viewer's lists, and in how many of them. */
+data class TileListCountRow(
+    @Column("media_type") val mediaType: String,
+    @Column("tmdb_id") val tmdbId: Int,
+    @Column("lists") val lists: Long,
+)
+
 class TileMarksMarker
 
 /*
- * Two whole-account lookups for poster tiles, each run at most once per page (TileMarks): which titles are in any of
- * the viewer's own lists, and which movies the viewer rated in detail (all five categories, so `directing` is set:
- * the DB CHECK constraints keep the five together).
+ * Whole-account lookups for poster tiles, each run at most once per page (TileMarks): which titles are in the viewer's
+ * own lists and in how many (the list button's tick and the ☰ mark's "In 2 of your lists"), and which movies the viewer
+ * rated in detail (all five categories, so `directing` is set: the DB CHECK constraints keep the five together).
+ * Indexes: custom_lists(user_id), custom_list_items(list_id) and its UNIQUE(list_id, media_id, media_type).
  */
 @SpringRepository
 interface TileMarksDAO : Repository<TileMarksMarker, Long> {
 
     @Query(
         """
-        SELECT DISTINCT i.media_type AS media_type, COALESCE(m.tmdb_id, t.tmdb_id) AS tmdb_id
+        SELECT i.media_type AS media_type, COALESCE(m.tmdb_id, t.tmdb_id) AS tmdb_id, COUNT(DISTINCT i.list_id) AS lists
         FROM custom_list_items i
         JOIN custom_lists l ON l.id = i.list_id
         LEFT JOIN movies m ON i.media_type = 'movie' AND m.id = i.media_id
         LEFT JOIN tv t ON i.media_type = 'tvshow' AND t.id = i.media_id
         WHERE l.user_id = :userId AND COALESCE(m.tmdb_id, t.tmdb_id) IS NOT NULL
+        GROUP BY i.media_type, COALESCE(m.tmdb_id, t.tmdb_id)
         """
     )
-    fun findListedTitles(userId: Long): List<TileKeyRow>
+    fun findListCounts(userId: Long): List<TileListCountRow>
 
     @Query(
         """

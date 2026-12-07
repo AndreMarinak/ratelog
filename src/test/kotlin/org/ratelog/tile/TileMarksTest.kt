@@ -17,16 +17,18 @@ class FakeTileMarksRepository(
     var detailed: Set<Int> = emptySet(),
     var failure: RuntimeException? = null,
     var seasonRated: Set<Int> = emptySet(),
+    /** List counts per title; a title only in [listed] counts as in one list. */
+    var listCounts: Map<TileKey, Int> = emptyMap(),
 ) : TileMarksRepository {
     var listQueries = 0
     var detailedQueries = 0
     var lastUser: User.Id? = null
 
-    override fun findListedTitles(userId: User.Id): Set<TileKey> {
+    override fun findListCounts(userId: User.Id): Map<TileKey, Int> {
         listQueries++
         lastUser = userId
         failure?.let { throw it }
-        return listed
+        return listed.associateWith { 1 } + listCounts
     }
 
     override fun findDetailedMovieRatings(userId: User.Id): Set<Int> {

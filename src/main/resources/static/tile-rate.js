@@ -85,8 +85,11 @@
         });
     }
 
-    /** The list button of every tile with this key. */
-    function applyLists(key, inList) {
+    /**
+     * The list button of every tile with this key, and (fork, poster ladder) its ☰ mark: `count` is the number of your
+     * lists the title is now in.
+     */
+    function applyLists(key, inList, count) {
         const d = labels();
         stacksFor(key).forEach((stack) => {
             const button = stack.querySelector('.tile-list');
@@ -99,6 +102,7 @@
                 button.setAttribute('aria-label', stack.dataset.title ? `${text}: ${stack.dataset.title}` : text);
             }
         });
+        if (window.ratelogTileActions) window.ratelogTileActions.syncSaved(key, count);
         refreshIcons();
     }
 
@@ -405,7 +409,9 @@
             const flash = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('.feedback.success, .feedback.error');
             const failed = !!(flash && flash.classList.contains('error'));
             if (!failed) {
-                applyLists(sheet.dataset.key, true);
+                // The new list holds the title: one list more than before.
+                const before = window.ratelogTileActions ? window.ratelogTileActions.listCount(sheet.dataset.key) : null;
+                applyLists(sheet.dataset.key, true, before == null ? null : before + 1);
                 window.Modals.close('addToListModal');
             }
             toast(flash ? flash.textContent.trim() : '');
@@ -551,7 +557,7 @@
     // A list ticked or unticked in a tile's sheet (list-membership.js): the tile's button follows.
     document.addEventListener('list:membership', (event) => {
         const sheet = event.target.closest && event.target.closest('[data-tile-sheet]');
-        if (sheet && event.detail) applyLists(sheet.dataset.key, event.detail.count > 0);
+        if (sheet && event.detail) applyLists(sheet.dataset.key, event.detail.count > 0, event.detail.count);
     });
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openFromUrl);

@@ -77,7 +77,7 @@ class RankingTileActionsInterceptor(
     }
 }
 
-/** Registers [RankingTileActionsInterceptor] on the Ratings tab. */
+/** Registers [RankingTileActionsInterceptor] on the Ratings tab, and [TileSavedMarkInterceptor] (it checks the view name). */
 @Configuration
 class TileWebConfig(
     private val homeRepository: HomeRepository,
@@ -85,5 +85,6 @@ class TileWebConfig(
     override fun addInterceptors(registry: InterceptorRegistry) {
         registry.addInterceptor(RankingTileActionsInterceptor(homeRepository, { UserDetailsService.getCurrentUser() }, Clock.systemDefaultZone()))
             .addPathPatterns("/movies", "/tvshows")
+        registry.addInterceptor(TileSavedMarkInterceptor())
     }
 }
