@@ -107,6 +107,7 @@ class AnonymousShareViewNoApiCallsTest {
         @Bean fun userDetailsService(repository: UserRepository) = UserDetailsService(repository)
 
         // --- Stored data ---
+        @Bean fun shareLinks() = org.ratelog.test.InMemoryListShareLinkRepository()
         @Bean fun sharedLists() = InMemorySharedListRepository().apply {
             put(LIST, "Star Wars Movies in Order", items = listOf(movie(11, "Star Wars", 1977), movie(1891, "The Empire Strikes Back", 1980), show(1399, "Game of Thrones", 2011, poster = null)))
         }

@@ -117,6 +117,7 @@ Plain form posts still redirect back with a flash message, so both paths share o
 | To rate view: rate a title | — | in place: the tile leaves, counts drop |
 | Watchlist poster ★ | — | in place: the tile leaves To watch (rating marks it seen), tab counts move |
 | Bulk "add unseen to watchlist" on a list | reload | in place since the compact header (2026-11-23, `data-inplace="#listRegion"`): the whole list region refreshes like "All seen", toast with the count; was "reload kept" |
+| List "⋯" menu: New link / Turn off (private share links, 2026-12-07) | — | in place (`data-inplace="#listRegion"`): the header re-renders with the new state; New link copies the fresh link (`share.js`), Turn off's toast says the old link no longer works. The Share button's first tap (makes the link) is a `fetch` that stays on the page |
 | List "⋯" menu: Edit list / Delete list / Make or Remove official | — | Edit / Delete open their modals (Save and Delete load a page, as before); the official switch saves in place (it already did) |
 | Discover bar filters, chips ✕, Clear all, hide-seen switch, sort, Movies / TV | page load | in place, **URL replaced** (`view-swap.js`, 2026-11-23; was a page load): the whole view is swapped from the new URL |
 | Watchlist tabs and Movies / TV filter | page load | in place, **URL replaced** (`view-swap.js`, 2026-11-23) |

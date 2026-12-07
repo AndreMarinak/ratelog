@@ -40,9 +40,11 @@ When adding items you can skip ids and send `title` (+ `year`, + `type` if known
 | PUT | `/api/v1/lists/{id}/saved` | | save an official list: `{id, saved: true, changed}` (see [Saved lists](#saved-lists)) |
 | DELETE | `/api/v1/lists/{id}/saved` | | un-save it: `{id, saved: false, changed}` |
 | POST | `/api/v1/lists` | `{name, isPublic?, isOfficial?, officialCategory?, numbered?, items?: [Item]}` | `201 {list, items: AddItemsResult \| null}` |
-| GET | `/api/v1/lists/{id}` | | `{id, name, isPublic, isOfficial, numbered, category, url, items: [ListItem], progress: {seen, total}}` (see [List progress](#list-progress)). Your lists and official lists |
+| GET | `/api/v1/lists/{id}` | | `{id, name, isPublic, isOfficial, numbered, category, url, shareLink, items: [ListItem], progress: {seen, total}}` (see [List progress](#list-progress)). Your lists and official lists. `shareLink`: your list's secret link while link sharing is on, else `null` (see [Share links](#share-links)) |
 | PATCH | `/api/v1/lists/{id}` | `{name?, isPublic?, isOfficial?, officialCategory?, numbered?}` | list detail |
 | DELETE | `/api/v1/lists/{id}` | | `204` |
+| POST | `/api/v1/lists/{id}/share-link` | | `{shareLink}`: a **new** secret link to your list for people without an account; an existing one stops working (see [Share links](#share-links)) |
+| DELETE | `/api/v1/lists/{id}/share-link` | | `204`: link sharing off, the link stops working at once |
 | POST | `/api/v1/lists/{id}/items` | `{items: [Item]}` | `AddItemsResult` |
 | PATCH | `/api/v1/lists/{id}/items/{type}/{tmdbId}` | `{position}` | list detail (see [List order](#list-order)) |
 | PUT | `/api/v1/lists/{id}/order` | `{items: [{tmdbId, type}]}` | list detail (see [List order](#list-order)) |
@@ -188,6 +190,26 @@ lists can be saved for now.
 ```bash
 curl -s -X PUT -H "Authorization: Bearer $RATELOG_TOKEN" "$RATELOG_URL/api/v1/lists/12/saved"
 curl -s -H "Authorization: Bearer $RATELOG_TOKEN" "$RATELOG_URL/api/v1/lists/saved"
+```
+
+### Share links
+
+A list's owner can share it with people who have no account through a **secret link** (added in this fork, 2026-12-07):
+`https://<site>/s/{token}`, a read-only page with the list's name, its titles in order with posters, years and ranks, the count
+and "A list by {username}". Never ratings, seen marks or anything else about the owner. Works for private and public lists;
+the list stays private everywhere else (`/list/{id}`, profiles, Community, search and the API for anyone else).
+
+- `GET /api/v1/lists/{id}` has `shareLink`: the absolute link while link sharing is on, else `null`. Owner only: `null` for
+  anyone else reading an official list.
+- `POST /api/v1/lists/{id}/share-link` makes a **new** link every time: `200 {"shareLink": "https://.../s/Xy3..."}`. A link
+  the list already had stops working at once (to read the current one without changing it, use `GET`).
+- `DELETE /api/v1/lists/{id}/share-link` turns link sharing off (`204`, also when it was off): the link stops working at once
+  and opens a "This link was turned off or doesn't exist" page (`404`).
+- Someone else's list: `404 not_found` (a public official list: `403 forbidden`, as for other changes).
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $RATELOG_TOKEN" "$RATELOG_URL/api/v1/lists/12/share-link"
+curl -s -X DELETE -H "Authorization: Bearer $RATELOG_TOKEN" "$RATELOG_URL/api/v1/lists/12/share-link"
 ```
 
 ### List order

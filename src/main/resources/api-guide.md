@@ -58,6 +58,10 @@ and never make one up. Do not print the token back or put it in a list, a review
   that order and the titles you leave out keep their order after them, so you can send only a new top 5. A title that is not
   in the list is `400 not_in_list` and nothing changes.
 - Remove a title: `DELETE /api/v1/lists/{id}/items/{type}/{tmdbId}` (`204`).
+- Share a list with someone who has no account: `POST /api/v1/lists/{id}/share-link` answers `{"shareLink": "https://.../s/..."}`,
+  a read-only page (name, titles in order, "A list by ..."; never ratings or seen marks). Every POST makes a new link and the
+  old one stops working; `GET /api/v1/lists/{id}` shows the current one as `shareLink` (`null` when off);
+  `DELETE /api/v1/lists/{id}/share-link` turns it off (`204`). Your own lists only.
 - `GET /api/v1/lists/{id}/suggestions?limit=20` titles that fit your list, best first (`skip=movie:121,tv:1396` for the next page).
 
 ## Job 3: ratings

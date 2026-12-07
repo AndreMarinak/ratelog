@@ -65,16 +65,23 @@ class SharePreviewController(
 
     private fun message(key: String, vararg args: Any): String = messages.getMessage(key, args, LocaleContextHolder.getLocale())
 
-    private fun matches(ifNoneMatch: String?, version: String): Boolean =
-        ifNoneMatch != null && ifNoneMatch.split(',').any { it.trim().removePrefix("W/") == "\"$version\"" }
-
-    private fun notModified(version: String): ResponseEntity<ByteArray> =
-        ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(version).cacheControl(CACHE).build()
-
-    private fun png(version: String, bytes: ByteArray): ResponseEntity<ByteArray> =
-        ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).eTag(version).cacheControl(CACHE).body(bytes)
+    private fun matches(ifNoneMatch: String?, version: String) = PreviewResponses.matches(ifNoneMatch, version)
+    private fun notModified(version: String) = PreviewResponses.notModified(version, CACHE)
+    private fun png(version: String, bytes: ByteArray) = PreviewResponses.png(version, bytes, CACHE)
 
     companion object {
         private val CACHE: CacheControl = CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic()
     }
+}
+
+/** The preview images' answers: a PNG with its version as the ETag, or `304` when the client already has it. */
+object PreviewResponses {
+    fun matches(ifNoneMatch: String?, version: String): Boolean =
+        ifNoneMatch != null && ifNoneMatch.split(',').any { it.trim().removePrefix("W/") == "\"$version\"" }
+
+    fun notModified(version: String, cache: CacheControl): ResponseEntity<ByteArray> =
+        ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(version).cacheControl(cache).build()
+
+    fun png(version: String, bytes: ByteArray, cache: CacheControl): ResponseEntity<ByteArray> =
+        ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).eTag(version).cacheControl(cache).body(bytes)
 }

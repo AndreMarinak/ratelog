@@ -13,6 +13,7 @@ import org.ratelog.customlist.CustomListItem
 import org.ratelog.customlist.getlistdetail.ListDetail
 import org.ratelog.customlist.getlistdetail.ListDetailItem
 import org.ratelog.customlist.official.web.ListOfficialView
+import org.ratelog.test.InMemoryListShareLinkRepository
 import org.ratelog.test.InMemorySharedListRepository
 import org.ratelog.test.InMemorySharedListRepository.Companion.movie
 import org.ratelog.test.InMemorySharedListRepository.Companion.show
@@ -64,10 +65,6 @@ class ShareLinksTest {
         assertFalse(ListSharePolicy.isShareable(facts(isPublic = true, isOfficial = false)), "an ordinary public list")
         assertFalse(ListSharePolicy.isShareable(facts(isPublic = false, isOfficial = false)), "a private list")
         assertFalse(ListSharePolicy.isShareable(null), "no such list")
-        assertFalse(
-            ListSharePolicy.isShareable(ListShareFacts(CustomList.Id(1), isPublic = true, isOfficial = false, sharedByOwner = true)),
-            "personal sharing isn't built yet",
-        )
     }
 
     @Test
@@ -231,7 +228,7 @@ class ShareLinksTest {
             addObject("list", list)
             addObject("listOfficial", ListOfficialView(official = official, canToggle = false, toggleHref = "/list/5/official"))
         }
-        ListShareInterceptor(meta).postHandle(MockHttpServletRequest(), MockHttpServletResponse(), Any(), mav)
+        ListShareInterceptor(meta, InMemoryListShareLinkRepository()).postHandle(MockHttpServletRequest(), MockHttpServletResponse(), Any(), mav)
         return mav
     }
 

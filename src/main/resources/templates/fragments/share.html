@@ -10,6 +10,9 @@
   Share button:  <th:block th:replace="~{fragments/share :: button(${listShare}, false)}"></th:block>
                  (second argument true: share the address bar's URL, so a tab of /lists/official shares that tab)
   Logged out:    <header th:replace="~{fragments/share :: publicBar(${loginHref})}"></header>
+
+  Private share links (2026-12-07): the owner's Share button and link controls are in fragments/share-link.html (their
+  <button>s must not sit in this file: `:: button` also selects every <button> element here).
 */-->
 
 <!--/* Open Graph + Twitter card tags: absolute URLs (ShareMetaFactory), a 1200x630 PNG preview. */-->

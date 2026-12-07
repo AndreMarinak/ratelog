@@ -200,7 +200,53 @@ I'm scrolling the list". Code: `customlist/share/` (`ListSharePolicy`, `SharedLi
   would be drawn without text rather than failing.
 - **Signed in**, a shareable list's page gets the same tags and button from `ListShareInterceptor` (no extra query: it
   reads the list and `listOfficial` the page already loaded), so a link copied from the address bar unfurls too.
-- **Personal lists later:** the policy has a reserved `sharedByOwner` fact. Sharing a personal list would be a per-list
+- *(Superseded by [Share links for your own lists](#share-links-for-your-own-lists-secret-links-2026-12-07): personal lists
+  get a secret `/s/{token}` link instead, `ListSharePolicy` is unchanged and the reserved fact is gone.)*
+  **Personal lists later:** the policy has a reserved `sharedByOwner` fact. Sharing a personal list would be a per-list
   "Share" switch for its owner (one column on the list, read in the same facts query) and one `||` in `isShareable`; the
   views, the security rule, the preview and the button already go through the policy. Not built: only official lists
   are shareable today.
+
+## Share links for your own lists: secret links (2026-12-07)
+
+The user, 2026-12-07: "I want to be able to share a link of my private list to someone (who doesn't have an account) and it
+show up similar to someone who doesn't have an account like official lists", then "I'd want it to still have the normal
+share button still. Yeah I like the turn off and new link too. I like 'A list by andre', and can include the list name and
+order and details of the list. Not rating or seen marks." Code: `customlist/share/link/` (`ShareLinkHandler`,
+`ShareLinkController`, `ShareLinkPageController`, `ListShareLinkRepository`, `ShareLinkToken`), `OwnerShareView` in
+`ListShareInterceptor`, `SharedListPage.renderLink`, `templates/fragments/share-link.html`, `share-link-gone.html`,
+`list-shared.html`, `static/share.{js,css}`. Migration `V1153` (`list_share_links`).
+
+- **A secret link, not a public `/list/{id}`.** `ListSharePolicy` is unchanged: a private (or ordinary public) list's own page
+  still sends a visitor to the login page, so sequential ids reveal nothing, and the list stays out of profiles, Community,
+  search and everyone else's API. Only someone holding `/s/{token}` sees it.
+- **The same Share button, in the same spot** (title row, after Save), on every list of the owner that isn't already
+  shareable as an official public list (private lists and ordinary public ones: their `/list/{id}` needs a login, so they
+  get a secret link too; an official public list keeps sharing `/list/{id}`). The first tap makes the link
+  (`POST /list/{id}/share-link`, `fetch`), then opens the share sheet or copies it ("Link copied"), like official lists. A
+  second tap sends the same link. If Safari refuses to share or copy after the round trip, a toast says "Link ready. Tap
+  Share again to send it." (the link is on the button by then, so the next tap works).
+- **Manage the link in the list's "⋯" menu** (works the same on laptop and iPhone, keeps the title row to two buttons):
+  while a link exists the menu shows "Link sharing: On / Anyone with the link can see this list.", then **New link** and
+  **Turn off**, above Delete. Both are in-place forms (`data-inplace="#listRegion"`, no reload). New link copies the fresh
+  link once the header is swapped in (Safari gets it as a `ClipboardItem` promise during the tap) and says "New link copied.
+  The old one no longer works." (or "... Tap Share to send it." when copying isn't allowed). Turn off's toast: "Link sharing
+  is off. The old link no longer works." Hidden while sharing is off (nothing to manage); the Share button's first tap shows it.
+- **The visitor's page** is the official lists' read-only page (`list-shared.html`) at `/s/{token}`: the list's name, "A list
+  by {username}" (accounts have no display name; the username is what Community shows), the count, and the titles in list
+  order with posters, years and ranks. Lists have no description field, so "details" are the count and the ranks. Never the
+  owner's ratings, seen marks, progress, email or anything else: the page is built from the list's stored titles only. Every
+  title goes to `/login?next=/s/{token}` and comes back after signing in. Stored data only: no TMDB or MDBList call.
+- **Signed in, someone else** opening the link gets the same read-only page with the app's own header, and the titles open
+  their pages. **The owner** is sent to the list's own page.
+- **Turned off, replaced or unknown:** "This link was turned off or doesn't exist" with "Ask the person who sent it for a new
+  link." (`404`), the same page and words for every case, so it never says whether a list exists.
+- **Link previews** as for official lists (Open Graph tags, the 1200x630 poster image), at the link's own URLs
+  (`/s/{token}`, `/s/{token}/preview.png`); the image only answers while the link is on and is revalidated on every fetch
+  (`Cache-Control: no-cache, private` + ETag), so turning a link off stops its preview at once.
+- **Token design:** 128 random bits (`SecureRandom`), base64url without padding (22 characters). One row per list in
+  `list_share_links` (deleted with the list): the token itself, kept so the Share button and the API can hand out the same link
+  again, and its SHA-256 (unique index) that visitors are looked up by, then a constant-time compare of the found token.
+  Storing only a hash would mean the owner could never re-share the link without making a new one.
+- **API:** `shareLink` on `GET /api/v1/lists/{id}` (owner only), `POST /api/v1/lists/{id}/share-link` (always a new link:
+  create or rotate) and `DELETE` (turn off). See [api.md](../api.md#share-links).
