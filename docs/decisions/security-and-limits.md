@@ -37,7 +37,11 @@ The user approved five fixes on 2026-12-07 after a private review of the API tok
   alone (an unlocked laptop, a copied remember-me cookie) can no longer make a lasting key. A wrong or missing password
   makes no token ("Wrong password. No token was created."). Wrong passwords count as failed sign-ins in
   `security/LoginThrottle` (the same username and address), and while a sign-in lock applies the form answers "Too many
-  wrong passwords. Wait 15 minutes" even for the right one. The password is only compared, never logged or stored. The
+  wrong passwords. Wait 15 minutes" even for the right one. The login form's other protections apply too: checks for one
+  username run one at a time (`LoginThrottle.oneAtATime`, the lock re-checked inside, so parallel requests from one session
+  get no more guesses than the lock allows), the delay for failures from other addresses runs before the password is
+  compared, and a check that waits more than 6 s gets "Another password check for this account is running". The password
+  is only compared, never logged or stored. The
   API itself has no token-creating endpoint, so nothing changed there.
 
 ## Limits pass (2026-12-06)

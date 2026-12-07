@@ -196,8 +196,10 @@ class ApiListController(
     }
 
     /**
-     * `name` / `isPublic`: the owner only. `isOfficial`: admin tokens only, on any list; sending its current value is
-     * a no-op for anyone (so a GET response can be sent back). Everything is checked before anything changes.
+     * `name` / `isPublic`: the owner only, except that an official list's name is an admin's to change (2026-12-07: its
+     * owner gets `403 official_name_locked`; an admin may rename someone else's public official list). `isOfficial`:
+     * admin tokens only, on any list; sending its current value is a no-op for anyone (so a GET response can be sent
+     * back). Everything is checked before anything changes.
      */
     fun update(@CurrentUser user: User, @PathVariable id: Long, @RequestBody body: UpdateListRequest): ListDetailDto {
         val list = customListRepository.findById(CustomList.Id(id)) ?: throw notFound("List $id not found")
