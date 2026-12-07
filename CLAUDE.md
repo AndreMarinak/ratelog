@@ -19,7 +19,8 @@ Chrome) pushed this laptop to 100% CPU, a "small popup" agent took 2+ hours, and
    build (0 failures), a SHORT browser check of their feature on laptop (Chromium 1440) and iPhone (WebKit iPhone 13), which
    gates the release, and one run of the repo suite (`tools/uitest`, rule 12). The main session re-runs the suite after the push.
 5. **Merge and ship continuously.** Merge each finished branch right away (keep both sides of docs / `messages.properties`
-   conflicts), then one clean build + one walkthrough run per batch, then push. Never let more than 2 finished branches wait.
+   conflicts), then one clean build + the laptop + iPhone gate, then push; the full walkthrough runs **after** the push (see
+   "Before every push"). Never let more than 2 finished branches wait.
 6. **Start agents from the latest master**, give each its own port and database, and don't run two agents on the same
    files at once (run them one after the other instead).
 7. **Browser tests seed their own data** (create their own lists / ratings through the API, never rely on ids or titles left
@@ -58,7 +59,8 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     everything tools returned. So: find with Grep and Read only line ranges; don't re-read a file after editing it; keep command
     output short (`-q`, log to a file, `tail`/`grep`); wait for builds with `run_in_background` + one Monitor, not repeated sleep
     polls; never `npm ci` in a worktree (one took 19 minutes): run the main checkout's `tools/uitest/run.js` with `--base`.
-    **Every background run gets a time limit** (`timeout 900 node ...`, Maven too). On 2026-12-07 a suite run hung without
+    **Every background run gets a time limit** sized to the job (`timeout 900` for a build or a few suites, about
+    `timeout 3300` for the full walkthrough, which takes about 35 minutes). On 2026-12-07 a suite run hung without
     exiting, so the agent waited idle for 30 minutes on a notification that never came.
     **Each agent keeps its scripts in its own scratchpad subfolder** (`scratchpad/<agent-name>/`): the scratchpad is shared,
     and on 2026-12-07 one audit agent overwrote another's `lib.js`.
@@ -68,7 +70,7 @@ Feature quality and the test rules below are never traded for tokens. These cut 
       If the lesson will come up again, add or adjust a rule here, dated and with the why. Delete or rewrite rules that no
       longer hold. Keep the file short: replace rules, don't pile them on.
     - **Every ~10 pushes,** or after a batch that touched many areas, one Sonnet agent checks `docs/` against the code by
-      grepping, without reading whole files. It fixes stale statements in a docs-only commit and lists what it changed.
+      grepping, without reading whole files. It fixes stale statements in a docs-only commit and lists what it changed. Run `python tools/check-doc-links.py` after any docs change (0 broken links).
 
 ## Documentation: keep it current (required)
 
