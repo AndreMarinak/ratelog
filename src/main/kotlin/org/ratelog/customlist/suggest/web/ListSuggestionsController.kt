@@ -6,6 +6,7 @@ import org.ratelog.customlist.suggest.GetListSuggestions
 import org.ratelog.customlist.suggest.GetListSuggestionsHandler
 import org.ratelog.customlist.suggest.TitleKey
 import org.ratelog.user.User
+import org.ratelog.tmdb.LazyTmdbRow
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -31,6 +32,7 @@ class ListSuggestionsController(
 ) {
     private val logger = LoggerFactory.getLogger(ListSuggestionsController::class.java)
 
+    @LazyTmdbRow
     @GetMapping("/list/{id}/suggestions")
     fun row(
         @CurrentUser user: User,

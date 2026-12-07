@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.client.RestClientException
+import org.springframework.web.method.HandlerMethod
+import org.springframework.web.servlet.HandlerMapping
 import org.springframework.web.context.request.RequestAttributes
 import org.springframework.web.context.request.RequestContextHolder
 import java.time.Duration
@@ -26,21 +28,37 @@ import kotlin.math.max
  * and waits up to [PATIENT_WAIT]. With [perAccountInFlight] > 0, a signed-in account has at most that many web requests
  * using TMDB at once: a request takes one of its account's slots at its first TMDB call (waiting at most [maxWait]) and
  * gives it back when the request ends. Worker threads and background jobs take no slot.
+ *
+ * Fork (2026-12-07, speed pass): a page's lazily loaded rows ([LazyTmdbRow] endpoints: related titles, For you, list
+ * suggestions, Discover rows) take slots from a pool of their own ([perAccountLazyInFlight]), so rows still running when
+ * TMDB is slow can no longer leave the page itself or a search waiting for a slot and then "TMDB is busy". With two pools
+ * one account can have more requests running, so each account also gets at most [perAccountPerSecond] of the app's
+ * [maxRequestsPerSecond] permits a second: one account can never use the whole budget, and other accounts always find
+ * permits left.
  */
 class TmdbRateLimiter(
     private val maxRequestsPerSecond: Int,
     private val maxWait: Duration = DEFAULT_WAIT,
     private val perAccountInFlight: Int = 0,
+    private val perAccountLazyInFlight: Int = perAccountInFlight,
+    /** 0 = no per-account share (only the app's budget). */
+    private val perAccountPerSecond: Int = 0,
 ) {
     private val semaphore = Semaphore(maxRequestsPerSecond)
     private val windowMillis = 1000L
     private val accountSlots = ConcurrentHashMap<Long, Semaphore>()
+    private val lazySlots = ConcurrentHashMap<Long, Semaphore>()
+    private val accountShares = ConcurrentHashMap<Long, Semaphore>()
 
     init {
         Thread.ofVirtual().start {
             while (!Thread.interrupted()) {
                 Thread.sleep(windowMillis)
                 semaphore.release(maxRequestsPerSecond - semaphore.availablePermits())
+                accountShares.values.forEach { share ->
+                    share.drainPermits()
+                    share.release(perAccountPerSecond)
+                }
             }
         }
     }
@@ -48,29 +66,53 @@ class TmdbRateLimiter(
     /** Waits for a permit (and the request's account slot); throws [TmdbBusyException] when the wait runs out. */
     fun acquire() {
         val wait = if (patientThread.get() == true) PATIENT_WAIT else maxWait
-        enterAccountSlot(wait)
-        if (!semaphore.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS)) throw busy()
+        val deadline = System.nanoTime() + wait.toNanos()
+        val accountId = enterAccountSlot(wait)
+        if (accountId != null && perAccountPerSecond > 0) {
+            val share = accountShares.computeIfAbsent(accountId) { Semaphore(perAccountPerSecond) }
+            if (!share.tryAcquire(remainingMillis(deadline), TimeUnit.MILLISECONDS)) throw busy()
+        }
+        if (!semaphore.tryAcquire(remainingMillis(deadline), TimeUnit.MILLISECONDS)) throw busy()
         val delay = max(0L, windowMillis / maxRequestsPerSecond - 1)
         Thread.sleep(delay)
     }
+
+    private fun remainingMillis(deadline: Long): Long = max(0L, (deadline - System.nanoTime()) / 1_000_000)
 
     private fun busy(): TmdbBusyException {
         ApiUsageMeter.shared.record(UsageSource.tmdb, UsageMetric.busy)
         return TmdbBusyException()
     }
 
-    /** Slots in use for [accountId] (tests). */
+    /** Page slots in use for [accountId] (tests). */
     internal fun slotsInUse(accountId: Long): Int = accountSlots[accountId]?.let { perAccountInFlight - it.availablePermits() } ?: 0
 
-    private fun enterAccountSlot(wait: Duration) {
-        if (perAccountInFlight <= 0) return
-        val attributes = RequestContextHolder.getRequestAttributes() ?: return
-        if (attributes.getAttribute(SLOT_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST) != null) return
-        val accountId = (SecurityContextHolder.getContext().authentication?.principal as? AppUserDetails)?.id?.value ?: return
-        val slots = accountSlots.computeIfAbsent(accountId) { Semaphore(perAccountInFlight) }
+    /** Lazy-row slots in use for [accountId] (tests). */
+    internal fun lazySlotsInUse(accountId: Long): Int = lazySlots[accountId]?.let { perAccountLazyInFlight - it.availablePermits() } ?: 0
+
+    /**
+     * Takes the request's account slot on its first TMDB call (from the lazy-row pool for a [LazyTmdbRow] endpoint) and
+     * returns the account, or null when no slot applies (no limit, no request, signed out).
+     */
+    private fun enterAccountSlot(wait: Duration): Long? {
+        if (perAccountInFlight <= 0) return null
+        val attributes = RequestContextHolder.getRequestAttributes() ?: return null
+        val accountId = (SecurityContextHolder.getContext().authentication?.principal as? AppUserDetails)?.id?.value ?: return null
+        if (attributes.getAttribute(SLOT_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST) != null) return accountId
+        val lazy = isLazyRow(attributes)
+        val pool = if (lazy) lazySlots else accountSlots
+        val slots = pool.computeIfAbsent(accountId) { Semaphore(if (lazy) perAccountLazyInFlight else perAccountInFlight) }
         if (!slots.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS)) throw busy()
         attributes.setAttribute(SLOT_ATTRIBUTE, true, RequestAttributes.SCOPE_REQUEST)
         attributes.registerDestructionCallback(SLOT_ATTRIBUTE, { slots.release() }, RequestAttributes.SCOPE_REQUEST)
+        return accountId
+    }
+
+    /** The request is handled by a [LazyTmdbRow] controller method (Spring MVC records the matched handler). */
+    private fun isLazyRow(attributes: RequestAttributes): Boolean {
+        val handler = attributes.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST) as? HandlerMethod
+            ?: return false
+        return handler.hasMethodAnnotation(LazyTmdbRow::class.java) || handler.beanType.isAnnotationPresent(LazyTmdbRow::class.java)
     }
 
     companion object {
@@ -102,6 +144,20 @@ class TmdbLimitsConfig {
     fun tmdbRateLimiter(
         @Value("\${ratelog.tmdb.requests-per-second:40}") requestsPerSecond: Int,
         @Value("\${ratelog.tmdb.max-wait-seconds:5}") maxWaitSeconds: Long,
-        @Value("\${ratelog.tmdb.per-account-in-flight:3}") perAccountInFlight: Int,
-    ): TmdbRateLimiter = TmdbRateLimiter(requestsPerSecond, Duration.ofSeconds(maxWaitSeconds), perAccountInFlight)
+        @Value("\${ratelog.tmdb.per-account-in-flight:4}") perAccountInFlight: Int,
+        @Value("\${ratelog.tmdb.per-account-lazy-in-flight:4}") perAccountLazyInFlight: Int,
+        @Value("\${ratelog.tmdb.per-account-requests-per-second:20}") perAccountPerSecond: Int,
+    ): TmdbRateLimiter = TmdbRateLimiter(
+        requestsPerSecond, Duration.ofSeconds(maxWaitSeconds), perAccountInFlight, perAccountLazyInFlight,
+        perAccountPerSecond.coerceAtMost(requestsPerSecond),
+    )
 }
+
+/**
+ * Fork (2026-12-07): a controller method that serves a row a page fetches after it has loaded (related titles, For you,
+ * list suggestions, Discover rows). Its TMDB calls take a slot from the account's lazy-row pool
+ * ([TmdbRateLimiter]), never one a page or a search needs.
+ */
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class LazyTmdbRow

@@ -5,6 +5,7 @@ import org.ratelog.annotations.CurrentUser
 import org.ratelog.recommendations.foryou.GetForYou
 import org.ratelog.recommendations.foryou.GetForYouHandler
 import org.ratelog.user.User
+import org.ratelog.tmdb.LazyTmdbRow
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -24,6 +25,7 @@ class ForYouRowController(
 ) {
     private val logger = LoggerFactory.getLogger(ForYouRowController::class.java)
 
+    @LazyTmdbRow
     @GetMapping(ForYouViews.ROW_PATH)
     fun row(@CurrentUser user: User, @RequestParam("type", required = false) type: String?, model: Model): String {
         val mediaType = parseType(type)

@@ -4,6 +4,7 @@ import org.ratelog.MediaType
 import org.ratelog.annotations.CurrentUser
 import org.ratelog.recommendations.web.RelatedRowViews
 import org.ratelog.user.User
+import org.ratelog.tmdb.LazyTmdbRow
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -23,10 +24,12 @@ class RelatedTitlesController(
 ) {
     private val logger = LoggerFactory.getLogger(RelatedTitlesController::class.java)
 
+    @LazyTmdbRow
     @GetMapping("/movie/{id}/related")
     fun movie(@CurrentUser user: User, @PathVariable("id") tmdbId: Int, model: Model): String =
         related(user, MediaType.movie, tmdbId, model)
 
+    @LazyTmdbRow
     @GetMapping("/tv/{id}/related")
     fun tv(@CurrentUser user: User, @PathVariable("id") tmdbId: Int, model: Model): String =
         related(user, MediaType.tvshow, tmdbId, model)

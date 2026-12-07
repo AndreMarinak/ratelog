@@ -8,6 +8,7 @@ import org.ratelog.browse.BrowseParams
 import org.ratelog.browse.web.BrowseBarViews
 import org.ratelog.browse.web.DiscoverRowViews
 import org.ratelog.user.User
+import org.ratelog.tmdb.LazyTmdbRow
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
@@ -84,6 +85,7 @@ class DiscoverController(
         return "discover"
     }
 
+    @LazyTmdbRow
     @GetMapping(DiscoverRowViews.ROW_PATH)
     fun row(
         @CurrentUser user: User,

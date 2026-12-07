@@ -14,6 +14,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
+import org.springframework.web.method.HandlerMethod
+import org.springframework.web.servlet.HandlerMapping
 import java.time.Duration
 
 class TmdbRateLimiterTest {
@@ -75,8 +77,56 @@ class TmdbRateLimiterTest {
         repeat(3) { limiter.acquire() }
     }
 
-    private fun request(account: Long): ServletRequestAttributes {
-        val attributes = ServletRequestAttributes(MockHttpServletRequest())
+    @Test
+    fun `fork 2026-12-07 - lazy rows have their own slots, so rows still running never leave the page busy`() {
+        val limiter = TmdbRateLimiter(maxRequestsPerSecond = 1000, maxWait = Duration.ofMillis(100), perAccountInFlight = 1, perAccountLazyInFlight = 3)
+        repeat(3) {
+            request(account = 7, lazyRow = true) // three related / For you rows waiting on a slow TMDB
+            limiter.acquire()
+        }
+        assertEquals(3, limiter.lazySlotsInUse(7))
+
+        val page = request(account = 7)
+        limiter.acquire() // the title page or search gets its slot (with all slots shared, this threw after the wait)
+        assertEquals(1, limiter.slotsInUse(7))
+
+        request(account = 7, lazyRow = true)
+        assertThrows<TmdbBusyException> { limiter.acquire() } // a fourth row waits its turn, then gives up
+        request(account = 7)
+        assertThrows<TmdbBusyException> { limiter.acquire() } // and pages are still capped per account
+
+        page.requestCompleted()
+        request(account = 7)
+        limiter.acquire()
+    }
+
+    @Test
+    fun `fork 2026-12-07 - one account gets at most its share of the budget a second, others still get permits`() {
+        val limiter = TmdbRateLimiter(
+            maxRequestsPerSecond = 1000, maxWait = Duration.ofMillis(40), perAccountInFlight = 100, perAccountPerSecond = 5,
+        )
+        var granted = 0
+        repeat(20) {
+            request(account = 7)
+            try {
+                limiter.acquire(); granted++
+            } catch (e: TmdbBusyException) {
+                // over this second's share
+            }
+        }
+        // 5 a second; the 20 tries take under a second, so at most one refill falls inside them.
+        assertTrue(granted in 5..10, "granted $granted")
+
+        repeat(5) {
+            request(account = 8)
+            limiter.acquire() // another account still gets its permits (a busy account would throw after the wait)
+        }
+    }
+
+    private fun request(account: Long, lazyRow: Boolean = false): ServletRequestAttributes {
+        val request = MockHttpServletRequest()
+        if (lazyRow) request.setAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, HandlerMethod(Rows(), Rows::class.java.getMethod("related")))
+        val attributes = ServletRequestAttributes(request)
         RequestContextHolder.setRequestAttributes(attributes)
         SecurityContextHolder.getContext().authentication = auth(account)
         return attributes
@@ -85,5 +135,10 @@ class TmdbRateLimiterTest {
     private fun auth(account: Long): UsernamePasswordAuthenticationToken {
         val principal = AppUserDetails(User.Id(account), "u$account", "u$account@example.com", "x", Lang.en, Lang.en, Role.USER)
         return UsernamePasswordAuthenticationToken(principal, null, principal.authorities)
+    }
+
+    class Rows {
+        @LazyTmdbRow
+        fun related(): String = "row"
     }
 }
