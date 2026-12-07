@@ -1,7 +1,10 @@
 package org.ratelog.customlist.browse
 
 import org.ratelog.annotations.CurrentUser
+import org.ratelog.customlist.official.OfficialCategory
+import org.ratelog.customlist.official.browse.OfficialListsPageView
 import org.ratelog.customlist.official.web.OfficialListsRowView
+import org.ratelog.customlist.official.web.OfficialSeriesLink
 import org.ratelog.customlist.progress.GetListProgressHandler
 import org.ratelog.user.User
 import org.springframework.stereotype.Controller
@@ -29,9 +32,16 @@ class ListsPageController(
 
         // Official lists: a row of cards at the top (fragments/official-lists.html); null when there are none.
         // Saved lists lead it and their toggle reads "Saved" (fork, saved lists 2026-11-24).
+        // Fork (categories, 2026-12-06): the series lists ("Star Wars Movies in Order"...) stay out of the row, which keeps
+        // the headline lists, and a line under it opens the Series tab. "See all" counts every official list (its page has them all).
+        val (series, headline) = page.official.partition { it.category == OfficialCategory.SERIES }
+        val seriesLink = OfficialSeriesLink(OfficialListsPageView.href(OfficialCategory.SERIES, null), series.size).takeIf { series.isNotEmpty() }
         model.addAttribute(
             "officialLists",
-            OfficialListsRowView.of(page.official, seen, id = "official-lists", saved = savedIds, baseOrder = page.officialBaseOrder),
+            (OfficialListsRowView.of(headline, seen, id = "official-lists", saved = savedIds, baseOrder = page.officialBaseOrder)
+                ?: OfficialListsRowView.of(series, seen, id = "official-lists", saved = savedIds, baseOrder = page.officialBaseOrder)
+                    ?.copy(titleKey = OfficialCategory.SERIES.titleKey))
+                ?.copy(total = page.official.size, seriesLink = seriesLink.takeIf { headline.isNotEmpty() }),
         )
         // Your own lists only. Fork (user, 2026-11-24: "if I pin an official list I don't think it needs to show up under
         // my lists, it being pinned under official lists is fine"): saved official lists lead the Official row above.

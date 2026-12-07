@@ -15,7 +15,13 @@ class OfficialListRepositoryImpl(
         return dao.findIn(listIds.map { it.value }.distinct()).map(CustomList::Id).toSet()
     }
 
-    override fun mark(listId: CustomList.Id, atEpochMs: Long): Boolean = dao.insert(listId.value, atEpochMs) > 0
+    override fun mark(listId: CustomList.Id, atEpochMs: Long, category: OfficialCategory?): Boolean =
+        dao.insert(listId.value, atEpochMs, category?.key) > 0
+
+    override fun storedCategory(listId: CustomList.Id): OfficialCategory? = OfficialCategory.parse(dao.findCategory(listId.value))
+
+    override fun setCategory(listId: CustomList.Id, category: OfficialCategory?): Boolean =
+        dao.updateCategory(listId.value, category?.key) > 0
 
     override fun unmark(listId: CustomList.Id): Boolean = dao.delete(listId.value) > 0
 }

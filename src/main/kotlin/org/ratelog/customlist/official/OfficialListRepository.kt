@@ -14,8 +14,17 @@ interface OfficialListRepository {
     /** Which of these lists are official, in one query. */
     fun officialAmong(listIds: Collection<CustomList.Id>): Set<CustomList.Id>
 
-    /** True if the list was not official before. */
-    fun mark(listId: CustomList.Id, atEpochMs: Long): Boolean
+    /**
+     * True if the list was not official before. [category]: the one an admin picked (null = derived from the name,
+     * [OfficialCategoryRule]). Marking an already official list changes nothing, its category included.
+     */
+    fun mark(listId: CustomList.Id, atEpochMs: Long, category: OfficialCategory? = null): Boolean
+
+    /** The category an admin picked for this official list; null when none was (or the list isn't official). */
+    fun storedCategory(listId: CustomList.Id): OfficialCategory?
+
+    /** Sets (null: clears, so the name decides again) the category of an official list. False when it isn't official. */
+    fun setCategory(listId: CustomList.Id, category: OfficialCategory?): Boolean
 
     /** True if the list was official before. */
     fun unmark(listId: CustomList.Id): Boolean

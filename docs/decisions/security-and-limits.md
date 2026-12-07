@@ -79,3 +79,31 @@ The user asked for a hardening pass on 2026-11-23. The rules now:
   `https://repo1.maven.org/maven2/<group path>/<artifact>/maven-metadata.xml` for the newest patch of the same minor line
   (never a new minor or major, e.g. Tomcat 10.1.x, not 11), change the property, run `mvn -B -ntp clean package` and the
   browser check. **Drop the overrides** when moving to Spring Boot 4 (roadmap), which manages newer versions itself.
+
+## Public share pages (2026-12-06)
+
+Share links (user, 2026-12-06; [official-and-saved-lists.md](official-and-saved-lists.md#share-links-official-lists-open-without-logging-in-2026-12-06))
+open a few pages without login. What is anonymous now, and what isn't:
+- **Open without login, GET and HEAD only:** `/lists/official` and its preview image `/lists/official/preview.png` (they only
+  ever show public official lists), and `/list/{id}` and `/list/{id}/preview.png` **when the list is shareable**
+  (`ListSharePolicy`: official and public). The rule is `customlist/share/SharedListAccess`, an `AuthorizationManager` in
+  `SecurityConfig`: signed in → as before; signed out → one primary-key query decides; any other list (hidden official,
+  ordinary public, private, missing, not a number) goes to the login page exactly as before, so a visitor learns nothing
+  about it, not even whether it exists. A signed-in user's `/list/{id}` still goes through the page's own access check.
+- **Everything else is unchanged:** title pages, people, search, Discover, the Lists tab, suggestions, the API (its own
+  token-only chain, `401` without one) and **every write** (POST / PUT / PATCH / DELETE, with or without a CSRF token) still
+  need a login. No new write path exists.
+- **What a visitor sees:** the list's name, size and titles (stored title, year, rank, poster path) and the official lists'
+  names and covers. No owner, usernames, progress, ratings, saved state or anything else about any account. The logged-out
+  page is rendered from stored data only: **no TMDB or MDBList call** can be triggered by a visitor (they cost no API
+  quota); posters come from the image CDN, which the CSP already allows.
+- **Limits still apply:** the request rate limit counts visitors per client IP (reads: 600 a minute + 100 burst; the
+  preview images are not exempt like static files). Preview images are drawn at most two at a time (a busy server answers
+  a plain card instead of queueing), cached in memory (64 images), and fetch at most five posters from `image.tmdb.org`
+  each, by stored path only (`/abc.jpg`-shaped, 2 MB max, 3-5 s timeouts, no redirects followed). Repeated unfurls are
+  served from the cache or answered `304` (ETag).
+- **Log in, then back:** `/login?next=/list/12` returns to the list after signing in. `LoginNext` only keeps a same-app path
+  (from a full URL only the path is kept, so it never leaves the site; never `/login…` or `/logout`; 512 characters max),
+  and the success / failure handlers use it, so it can't become an open redirect.
+- The CSP is unchanged: `share.js` is a static file (no inline script or handler), and the preview image and posters are
+  `'self'` and `image.tmdb.org`.

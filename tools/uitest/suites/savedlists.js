@@ -1,5 +1,5 @@
 // Saved lists (2026-11-24): Save on an official list's card and page saves in place and moves it to the front of the
-// Official sections, /lists/official puts saved lists first, the title page's "Official lists" chips put saved ones first.
+// Official sections, /lists/official puts saved lists first (its Saved row since 2026-12-06), the title page's "Official lists" chips put saved ones first.
 // Seeds two official public lists of its own (deleted at the end with the run's other lists, which drops their saves).
 const { createList } = require('../lib/api');
 
@@ -61,8 +61,9 @@ module.exports = {
     });
 
     await t.step('/lists/official: saved lists first, newest save first', async () => {
+      // Since 2026-12-06 the All tab is rows: the saved lists have their own "Saved" row on top.
       await t.go('/lists/official');
-      const order = await names('.official-grid');
+      const order = await names('#official-saved .home-row-track');
       assert(order[0] === nameB && order[1] === nameA, `order ${order.slice(0, 3).join(' | ')}`);
       await t.noOverflow();
       return order.slice(0, 2).join(' | ');
@@ -88,10 +89,10 @@ module.exports = {
       await t.pressSel(`${form} .list-save-button`);
       await t.waitFor((sel) => !document.querySelector(sel)?.classList.contains('is-saved'), form);
       await t.go('/lists/official');
-      const order = await names('.official-grid');
-      // B is still saved (first); A is back among the rest, in their usual order, with a plain "Save".
-      assert(order[0] === nameB, `order ${order.slice(0, 3).join(' | ')}`);
-      assert((await isSaved(`.official-grid [data-list-key="/list/${a}/saved"] .list-save`)) === false, 'A still shows as saved');
+      const order = await names('#official-saved .home-row-track');
+      // B is still saved (the Saved row); A is back in its category row, with a plain "Save".
+      assert(order[0] === nameB && !order.includes(nameA), `saved row ${order.slice(0, 3).join(' | ')}`);
+      assert((await isSaved(`#officialView .official-rows [data-list-key="/list/${a}/saved"] .list-save`)) === false, 'A still shows as saved');
       const saved = (await t.api.must('GET', '/lists/saved')).map((l) => l.id);
       assert(!saved.includes(a) && saved.includes(b), `API saved ${JSON.stringify(saved)}`);
       return 'back in place';

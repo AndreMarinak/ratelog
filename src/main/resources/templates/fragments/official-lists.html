@@ -6,8 +6,10 @@
   Styles in official-lists.css; the row and the cards reuse home.css (home "Your lists" collage cards).
 
   Lists tab:   <th:block th:replace="~{fragments/official-lists :: listsSection(${officialLists})}"></th:block>
-  Discover:    <th:block th:replace="~{fragments/official-lists :: discoverRow}"></th:block>   (reads `officialListsRow`)
-  List page:   listHeader (the badge) and toggle (the admin's menu item), both from fragments/list-header.html.
+  Discover:    <th:block th:replace="~{fragments/official-lists :: discoverRow}"></th:block>   (reads `officialListsRow`
+               and `seriesListsRow`: the Official row, then "Movie series in order", categories 2026-12-06)
+  List page:   listHeader (the badge), adminItems (the admin's menu items) and categoryModal (the "Make official" /
+               "Category…" dialog), all from fragments/list-header.html.
 */-->
 
 <!--/* Lists tab: a row at the very top (OfficialListsRowView, null = no official lists = nothing rendered). home.js runs the arrows. */-->
@@ -17,16 +19,29 @@
     <link rel="stylesheet" href="/saved-lists.css">
     <script src="/home.js" defer></script>
     <section th:replace="~{fragments/official-lists :: row(${row}, 'lists-section')}"></section>
+    <!--/* Fork (2026-12-06): the series lists aren't in the row; this line opens their tab. */-->
+    <a th:if="${row.seriesLink != null}" class="official-series-link" th:href="${row.seriesLink.href}" id="official-series-link">
+        <i data-lucide="list-ordered" aria-hidden="true"></i>
+        <span class="official-series-link-text" th:text="#{lists.official.series.link}">Movie series in order</span>
+        <span class="official-series-link-count" th:text="#{lists.official.series.count(${row.seriesLink.count})}">19 lists</span>
+        <i data-lucide="arrow-right" aria-hidden="true"></i>
+    </a>
 </th:block>
 </th:block>
 
-<!--/* Discover landing: the same row; `discover-row` lets discover.js run its arrows. The model value is lazy. */-->
+<!--/* Discover landing: the same row, then the series lists' row; `discover-row` lets discover.js run their arrows. Both
+       model values are lazy (and share one load). */-->
 <th:block th:fragment="discoverRow">
-<th:block th:with="officialRow=${officialListsRow}">
-<th:block th:if="${officialRow != null}">
+<th:block th:with="officialRow=${officialListsRow}, seriesRow=${seriesListsRow}">
+<th:block th:if="${officialRow != null or seriesRow != null}">
     <link rel="stylesheet" href="/official-lists.css">
     <link rel="stylesheet" href="/saved-lists.css">
+</th:block>
+<th:block th:if="${officialRow != null}">
     <section th:replace="~{fragments/official-lists :: row(${officialRow}, 'discover-row')}"></section>
+</th:block>
+<th:block th:if="${seriesRow != null}">
+    <section th:replace="~{fragments/official-lists :: row(${seriesRow}, 'discover-row')}"></section>
 </th:block>
 </th:block>
 </th:block>
@@ -34,8 +49,10 @@
 <section th:fragment="row(row, extraClass)" class="home-row official-row" th:classappend="${extraClass}" th:id="${row.id}"
          th:aria-labelledby="${row.id + '-title'}">
     <div class="home-row-head">
-        <h2 th:id="${row.id + '-title'}" th:text="#{lists.official}">Official lists</h2>
-        <a class="home-row-more" th:href="${row.seeAllHref}" th:aria-label="#{lists.official.see.all.aria(${row.total})}">
+        <h2 th:id="${row.id + '-title'}" th:text="#{${row.titleKey}}">Official lists</h2>
+        <a th:if="${row.seeAllHref != null}" class="home-row-more" th:href="${row.seeAllHref}"
+           th:attr="data-view-links=${row.seeAllInPlace} ? 'category' : null"
+           th:aria-label="#{lists.official.see.all.aria(${row.total})}">
             <span th:text="#{lists.official.see.all(${row.total})}">See all 26</span>
             <i data-lucide="arrow-right" aria-hidden="true"></i>
         </a>
@@ -48,7 +65,7 @@
             </button>
         </div>
     </div>
-    <div class="home-row-track is-lists" tabindex="0" th:aria-label="#{lists.official}" data-saved-first>
+    <div class="home-row-track is-lists" tabindex="0" th:aria-label="#{${row.titleKey}}" th:attr="data-saved-first=${row.savedFirst} ? 'true' : null">
         <th:block th:each="card : ${row.cards}">
             <th:block th:replace="~{fragments/saved-lists :: card(${card})}"></th:block>
         </th:block>
@@ -69,8 +86,55 @@
 </span>
 </th:block>
 
-<!--/* Admins: Make / Remove official (POST, CSRF, asks first). Fork 2026-11-23: an item of the list page's "⋯" menu
-       (`buttonClass` = list-actions-item), no longer a button under the title. */-->
+<!--/* Admins' items in the list page's "⋯" menu (fork, categories 2026-12-06): on an ordinary list "Make official" opens the
+       dialog below (pick the category, then confirm); on an official one "Category…" opens it, then "Remove official". */-->
+<th:block th:fragment="adminItems(official, listName, buttonClass)">
+<th:block th:if="${official != null and official.canToggle}">
+    <button type="button" th:class="${buttonClass}" data-open-modal="officialCategoryModal" th:title="#{list.official.admin.only}"
+            th:attr="data-official-category-open=${official.official} ? 'category' : 'mark'">
+        <i th:data-lucide="${official.official} ? 'layout-grid' : 'badge-check'" aria-hidden="true"></i>
+        <span th:text="${official.official} ? #{list.official.category.item} : #{list.official.mark}">Make official</span>
+    </button>
+    <th:block th:if="${official.official}">
+        <form th:replace="~{fragments/official-lists :: toggle(${official}, ${listName}, ${buttonClass})}"></form>
+    </th:block>
+</th:block>
+</th:block>
+
+<!--/* The dialog: the category as radio choices (the current one, else the one the name suggests, picked), then "Make
+       official" (with the old confirmation's text) or "Save". Inside #listRegion so a save re-renders it with the new state. */-->
+<div th:fragment="categoryModal(official, listName)" th:if="${official != null and official.canToggle}"
+     id="officialCategoryModal" class="modal medium official-category-modal" data-modal="officialCategoryModal">
+    <div class="modal-content">
+        <div class="flex separate">
+            <h2 th:text="${official.official} ? #{list.official.category.dialog.title} : #{list.official.mark.dialog.title}">Category</h2>
+            <button type="button" data-close-modal th:aria-label="#{modal.close}">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <form method="post" th:action="${official.official} ? ${official.categoryHref} : ${official.toggleHref}"
+              data-inplace="#listRegion" class="official-category-form">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <input th:unless="${official.official}" type="hidden" name="official" value="true" />
+            <p th:unless="${official.official}" class="official-category-note"
+               th:text="${official.listPublic} ? #{list.official.mark.confirm.public(${listName})} : #{list.official.mark.confirm.hidden(${listName})}">
+                Make it official?</p>
+            <fieldset class="official-category-choices">
+                <legend th:text="#{list.official.category.legend}">Show it under</legend>
+                <label th:each="choice : ${official.categories}" class="official-category-choice">
+                    <input type="radio" name="category" th:value="${choice.key}" th:checked="${choice == official.category}">
+                    <span class="official-category-name" th:text="#{${choice.titleKey}}">Best of all time</span>
+                    <span th:if="${choice == official.suggested}" class="official-category-hint" th:text="#{list.official.category.suggested}">Suggested</span>
+                </label>
+            </fieldset>
+            <button type="submit" class="primary w-100" th:text="${official.official} ? #{list.save} : #{list.official.mark}">Save</button>
+        </form>
+    </div>
+</div>
+
+<!--/* Admins: Remove official (POST, CSRF, asks first). Fork 2026-11-23: an item of the list page's "⋯" menu
+       (`buttonClass` = list-actions-item), no longer a button under the title. Since 2026-12-06 marking goes through the
+       dialog above; this form still marks too (official=true) for scripts and the no-JS path. */-->
 <form th:fragment="toggle(official, listName, buttonClass)" th:if="${official != null and official.canToggle}"
       class="list-official-toggle" method="post" th:action="${official.toggleHref}" data-inplace="#listRegion"
       th:data-confirm="${official.official}

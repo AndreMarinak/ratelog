@@ -26,6 +26,7 @@ class OfficialListsFixture {
     val summaries = InMemoryListSummaryRepository(p.lists, users, p.movies, p.shows, official)
     val clock = MutableClock()
     val setOfficial = SetListOfficialHandler(lists, official, users, clock)
+    val setCategory = org.ratelog.customlist.official.category.SetOfficialCategoryHandler(lists, official, users)
     val saved = InMemorySavedListRepository(p.lists)
     val getOfficial = GetOfficialListsHandler(summaries, p.handler, saved)
     val listsPage = GetListsPageHandler(summaries, users, saved)

@@ -19,7 +19,7 @@ class SetListOfficialControllerTest {
         val list = f.list(f.admin, "AFI 100", isPublic = true)
         val flash = RedirectAttributesModelMap()
 
-        val view = controller.setOfficial(list.id!!.value, official = true, user = f.admin, redirectAttributes = flash)
+        val view = controller.setOfficial(list.id!!.value, official = true, category = null, user = f.admin, redirectAttributes = flash)
 
         assertEquals("redirect:/list/${list.id!!.value}", view)
         assertEquals("list.official.marked", flash.flashAttributes["success"])
@@ -32,7 +32,7 @@ class SetListOfficialControllerTest {
         val list = f.list(f.admin, "Drafts", isPublic = false)
         val flash = RedirectAttributesModelMap()
 
-        controller.setOfficial(list.id!!.value, official = true, user = f.admin, redirectAttributes = flash)
+        controller.setOfficial(list.id!!.value, official = true, category = null, user = f.admin, redirectAttributes = flash)
 
         assertEquals("list.official.marked.hidden", flash.flashAttributes["success"])
         assertTrue(f.official.isOfficial(list.id!!))
@@ -47,13 +47,13 @@ class SetListOfficialControllerTest {
         f.markOfficial(hidden)
 
         val flash = RedirectAttributesModelMap()
-        controller.setOfficial(shown.id!!.value, official = false, user = f.admin, redirectAttributes = flash)
+        controller.setOfficial(shown.id!!.value, official = false, category = null, user = f.admin, redirectAttributes = flash)
         assertEquals("list.official.unmarked", flash.flashAttributes["success"])
         assertFalse(f.official.isOfficial(shown.id!!))
         assertTrue(f.reload(shown)!!.isPublic)
 
         val flash2 = RedirectAttributesModelMap()
-        controller.setOfficial(hidden.id!!.value, official = false, user = f.admin, redirectAttributes = flash2)
+        controller.setOfficial(hidden.id!!.value, official = false, category = null, user = f.admin, redirectAttributes = flash2)
         assertEquals("list.official.unmarked.private", flash2.flashAttributes["success"])
         assertFalse(f.reload(hidden)!!.isPublic)
     }
@@ -63,7 +63,7 @@ class SetListOfficialControllerTest {
         val own = f.list(f.andre, "Mine", isPublic = false)
         val flash = RedirectAttributesModelMap()
 
-        val view = controller.setOfficial(own.id!!.value, official = true, user = f.andre, redirectAttributes = flash)
+        val view = controller.setOfficial(own.id!!.value, official = true, category = null, user = f.andre, redirectAttributes = flash)
 
         assertEquals("redirect:/list/${own.id!!.value}", view)
         assertEquals("list.official.error.forbidden", flash.flashAttributes["error"])
@@ -76,7 +76,7 @@ class SetListOfficialControllerTest {
     fun `a missing list flashes not found`() {
         val flash = RedirectAttributesModelMap()
 
-        controller.setOfficial(9_999, official = true, user = f.admin, redirectAttributes = flash)
+        controller.setOfficial(9_999, official = true, category = null, user = f.admin, redirectAttributes = flash)
 
         assertEquals("list.not.found", flash.flashAttributes["error"])
     }

@@ -355,9 +355,16 @@ module.exports = {
         const was = await badge();
         const token = await t.mark();
         // Since 2026-11-23 the toggle sits in the list's "⋯" List actions menu and asks first (confirm, accepted).
+        // Since 2026-12-06 "Make official" opens the category dialog (the suggested category picked), then saves in place.
         await t.pressSel('details[data-list-actions] > summary');
         await t.waitFor(() => document.querySelector('details[data-list-actions]')?.open);
-        await t.pressSel('details[data-list-actions] form.list-official-toggle [type=submit]');
+        if (was) {
+          await t.pressSel('details[data-list-actions] form.list-official-toggle [type=submit]');
+        } else {
+          await t.pressSel('details[data-list-actions] [data-official-category-open="mark"]');
+          await t.waitFor(() => document.querySelector('#officialCategoryModal')?.classList.contains('visible'));
+          await t.pressSel('#officialCategoryModal .official-category-form [type=submit]');
+        }
         await t.waitFor((w) => !!document.querySelector('.list-official-badge') !== w, was);
         await t.stillHere(token);
         return badge();

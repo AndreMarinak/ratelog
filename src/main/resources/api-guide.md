@@ -48,7 +48,7 @@ and never make one up. Do not print the token back or put it in a list, a review
 
 ## Job 2: read and fix a list
 
-- `GET /api/v1/lists` your lists: `[{id, name, isPublic, isOfficial, itemCount, url, numbered}]`.
+- `GET /api/v1/lists` your lists: `[{id, name, isPublic, isOfficial, itemCount, url, numbered, category}]`.
 - `GET /api/v1/lists/{id}` the list with `items` in order (each has its `position`, `seen`, `status`, `score`) and
   `progress: {seen, total}`.
 - `PATCH /api/v1/lists/{id}` with any of `{name, isPublic, numbered}`. `DELETE /api/v1/lists/{id}` answers `204`.
@@ -107,6 +107,9 @@ Official lists are curated by the site's admin and shown to everyone, each perso
 - `GET /api/v1/lists/{id}` reads one; `items` and `progress` are the user's own marks.
 - `PUT /api/v1/lists/{id}/saved` saves it, `DELETE` un-saves it (`{id, saved, changed}`). `GET /api/v1/lists/saved` lists them.
 - Only the owner changes a list: edits to someone else's official list answer `403 forbidden`.
+- Each official list has a `category` (its tab on the site): `best`, `genres`, `people`, `series` or `tv`, taken from the
+  name unless an admin picked one. Admin tokens move a list with `PATCH /api/v1/lists/{id}` `{"officialCategory": "series"}`
+  (`"auto"` = from the name again); only official lists have one (`400 not_official`).
 
 ## Job 6: recommendations
 

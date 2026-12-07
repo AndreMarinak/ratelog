@@ -87,8 +87,12 @@ class ListHeaderTemplatesTest {
     private fun order(isOwner: Boolean = true, reorder: Boolean = false, total: Int = 5) =
         ListOrderView.of(7, numbered = true, isOwner = isOwner, reorderRequested = reorder, sort = ListSort.LIST, total = total)
 
-    private fun official(official: Boolean = false, canToggle: Boolean = false) =
-        ListOfficialView(official = official, canToggle = canToggle, toggleHref = "/list/7/official")
+    private fun official(
+        official: Boolean = false,
+        canToggle: Boolean = false,
+        name: String = "Best Disney Movies",
+        stored: org.ratelog.customlist.official.OfficialCategory? = null,
+    ) = ListOfficialView(official = official, canToggle = canToggle, toggleHref = "/list/7/official", storedCategory = stored, listName = name)
 
     private fun head(
         isOwner: Boolean? = true,
@@ -178,19 +182,36 @@ class ListHeaderTemplatesTest {
     }
 
     @Test
-    fun `admins get Make official in the menu, on any list`() {
-        val menu = menu(head(isOwner = false, official = official(official = false, canToggle = true)))
+    fun `admins get Make official in the menu, on any list, which opens the category dialog`() {
+        val html = head(isOwner = false, official = official(official = false, canToggle = true, name = "Star Wars Movies in Order"))
+        val menu = menu(html)
 
-        assertTrue(menu.contains("""action="/list/7/official""""))
-        assertTrue(menu.contains("""name="official" value="true""""))
-        assertTrue(menu.contains("""<button type="submit" class="list-actions-item""""), "styled as a menu item")
+        assertTrue(menu.contains("""data-open-modal="officialCategoryModal""""))
+        assertTrue(menu.contains("""<button type="button" class="list-actions-item""""), "styled as a menu item")
         assertTrue(menu.contains(">Make official<"))
-        assertTrue(menu.contains("""data-inplace="#listRegion""""))
-        assertTrue(menu.contains("data-confirm="))
+        // Fork (categories, 2026-12-06): the dialog picks the category, then marks (it replaces the old confirm()).
+        val dialog = html.substring(html.indexOf("id=\"officialCategoryModal\""))
+        assertTrue(dialog.contains("""action="/list/7/official""""))
+        assertTrue(dialog.contains("""name="official" value="true""""))
+        assertTrue(dialog.contains("""data-inplace="#listRegion""""))
+        assertTrue(dialog.contains("Every account will see it"), "the old confirmation's text")
+        assertTrue(Regex("""value="series" checked""").containsMatchIn(dialog), "the name's category is picked")
+        assertTrue(dialog.contains(">Suggested<"))
+        assertEquals(5, Regex("""type="radio" name="category"""").findAll(dialog).count())
 
-        val owner = menu(head(official = official(official = true, canToggle = true)))
+        val visitor = head(isOwner = false, official = official(official = true, canToggle = false))
+        assertFalse(visitor.contains("officialCategoryModal"), "only admins get the dialog")
+
+        val ownerHtml = head(official = official(official = true, canToggle = true, stored = org.ratelog.customlist.official.OfficialCategory.TV))
+        val owner = menu(ownerHtml)
         assertTrue(owner.contains(">Remove official<"))
+        assertTrue(owner.contains(">Category…<"))
+        assertTrue(owner.indexOf(">Category…<") < owner.indexOf(">Remove official<"))
         assertTrue(owner.indexOf(">Remove official<") < owner.indexOf("deleteListModal"), "Delete stays last")
+        val categoryDialog = ownerHtml.substring(ownerHtml.indexOf("id=\"officialCategoryModal\""))
+        assertTrue(categoryDialog.contains("""action="/list/7/official/category""""))
+        assertFalse(categoryDialog.contains("""name="official""""))
+        assertTrue(Regex("""value="tv" checked""").containsMatchIn(categoryDialog), "the picked category")
     }
 
     @Test

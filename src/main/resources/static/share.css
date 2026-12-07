@@ -1,0 +1,187 @@
+/* Share links (fork, 2026-12-06): the Share button (official lists and /lists/official, signed in and out), the
+   logged-out bar (name + Log in), the logged-out list page (templates/list-shared.html) and the "Link copied" toast.
+   Markup in templates/fragments/share.html, behaviour in share.js. The poster grid itself is watchlist.css / home.css,
+   the rank list-progress.css, the title row list-header.css. */
+
+/* --- Share button: a pill like Save beside it; icon only on phones --- */
+.share-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 4px 14px 4px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+
+  svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    border-color: var(--accent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* --- /lists/official: the title and Share on one line --- */
+.official-page-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  h1 {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .share-button {
+    align-self: center;
+  }
+}
+
+/* --- Logged out: the bar on top (no nav: nothing else is open without signing in) --- */
+.share-public-bar {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+/* nav.css hides a signed-out header's logo on phones (the login page); here it names the site. */
+@media (max-width: 900px) {
+  .site-header.share-public-bar:not(.signed-in) {
+    margin-bottom: 18px;
+
+    .nav-brand {
+      display: flex;
+    }
+  }
+}
+
+.share-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 16px 6px 13px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease;
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  &:hover {
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
+    color: #fff;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+/* --- Logged-out list page --- */
+.shared-head {
+  margin-bottom: 20px;
+}
+
+.shared-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.shared-note {
+  margin: 10px 0 0;
+  color: var(--text-soft);
+  font-size: 0.98rem;
+
+  a {
+    margin-left: 4px;
+    color: var(--accent);
+    font-weight: 700;
+    text-underline-offset: 3px;
+  }
+}
+
+/* --- "Link copied" --- */
+.share-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 95;
+  max-width: calc(100vw - 32px);
+  padding: 10px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+
+  &.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* Copying failed: the link to copy by hand, selectable. */
+  &.is-manual {
+    border-radius: 14px;
+    pointer-events: auto;
+    user-select: all;
+    -webkit-user-select: all;
+  }
+}
+
+@media (max-width: 600px) {
+  .share-button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .share-button-label {
+    display: none;
+  }
+
+  .share-login {
+    min-height: 44px;
+  }
+
+  /* Above the phone tab bar when signed in. */
+  .share-toast {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .is-shared-page .share-toast {
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+}
