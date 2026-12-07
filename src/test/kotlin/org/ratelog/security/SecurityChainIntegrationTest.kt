@@ -100,7 +100,7 @@ class SecurityChainIntegrationTest {
 
     private fun login(user: User, password: String = "correct-horse", session: MockHttpSession = MockHttpSession(), rememberMe: Boolean = false): MvcResult =
         mvc.perform(
-            post("/login/process").session(session).header("X-Real-IP", ip)
+            post("/login/process").session(session).header("X-Forwarded-For", ip)
                 .param("username", user.username.value).param("password", password).param("_csrf", csrf(session))
                 .apply { if (rememberMe) param("remember-me", "on") }
         ).andReturn()

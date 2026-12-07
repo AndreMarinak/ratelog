@@ -92,12 +92,23 @@ class RateLimitFilterTest {
     }
 
     @Test
-    fun `API tokens are counted per token`() {
+    fun `API tokens count against their account, the same bucket as its browser sessions`() {
+        // Fork (2026-12-06): a second token (or the browser) doesn't bring a fresh bucket.
+        signIn(1)
         run(request("POST", "/api/v1/lists").apply { setAttribute(RateLimitFilter.API_TOKEN_ID_ATTRIBUTE, 1L) })
 
-        val (chain, _) = run(request("POST", "/api/v1/lists").apply { setAttribute(RateLimitFilter.API_TOKEN_ID_ATTRIBUTE, 2L) })
+        assertNull(run(request("POST", "/api/v1/lists").apply { setAttribute(RateLimitFilter.API_TOKEN_ID_ATTRIBUTE, 2L) }).first.request)
+        assertNull(run(request("POST", "/status")).first.request, "the browser session shares it")
+        signIn(2)
+        assertNotNull(run(request("POST", "/api/v1/lists").apply { setAttribute(RateLimitFilter.API_TOKEN_ID_ATTRIBUTE, 3L) }).first.request)
+    }
 
-        assertNotNull(chain.request)
+    @Test
+    fun `IPv6 visitors are counted per 64-bit network`() {
+        run(request("POST", "/login/x", ip = "2001:db8:1:2::1"))
+
+        assertNull(run(request("POST", "/login/x", ip = "2001:db8:1:2::2")).first.request)
+        assertNotNull(run(request("POST", "/login/x", ip = "2001:db8:1:3::1")).first.request)
     }
 
     @Test

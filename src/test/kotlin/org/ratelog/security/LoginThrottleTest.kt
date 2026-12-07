@@ -16,13 +16,14 @@ class LoginThrottleTest {
         repeat(times) { throttle.recordFailure(username, ip) }
 
     @Test
-    fun `a username locks after its limit of failures and not before`() {
+    fun `a username locks from the failing address after its limit, not before, and never from other addresses`() {
         fail(2)
-        assertFalse(throttle.isLocked("admin", "9.9.9.9"))
+        assertFalse(throttle.isLocked("admin", "1.1.1.1"))
 
         fail(1)
-        assertTrue(throttle.isLocked("admin", "9.9.9.9"), "locked from any IP")
-        assertFalse(throttle.isLocked("bob", "9.9.9.9"))
+        assertTrue(throttle.isLocked("admin", "1.1.1.1"))
+        assertFalse(throttle.isLocked("admin", "9.9.9.9"), "the right password from another address still gets in (2026-12-06)")
+        assertFalse(throttle.isLocked("bob", "1.1.1.1"))
     }
 
     @Test
@@ -31,27 +32,28 @@ class LoginThrottleTest {
         fail(1, username = " admin ")
         fail(1, username = "ADMIN")
 
-        assertTrue(throttle.isLocked("admin", null))
+        assertTrue(throttle.isLocked("admin", "1.1.1.1"))
     }
 
     @Test
     fun `the lock expires after the lock duration`() {
         fail(3)
         clock.advance(LoginThrottle.LOCK_DURATION.minusSeconds(1))
-        assertTrue(throttle.isLocked("admin", null))
+        assertTrue(throttle.isLocked("admin", "1.1.1.1"))
 
         clock.advance(Duration.ofSeconds(1))
-        assertFalse(throttle.isLocked("admin", null))
+        assertFalse(throttle.isLocked("admin", "1.1.1.1"))
     }
 
     @Test
     fun `attempts made while locked do not extend the lock`() {
-        fail(3)
+        val pairOnly = LoginThrottle(clock, maxFailuresPerUsername = 3, maxFailuresPerIp = 1000)
+        repeat(3) { pairOnly.recordFailure("admin", "1.1.1.1") }
         clock.advance(Duration.ofMinutes(10))
-        fail(50)
+        repeat(20) { pairOnly.recordFailure("admin", "1.1.1.1") }
 
         clock.advance(Duration.ofMinutes(5))
-        assertFalse(throttle.isLocked("admin", null), "still expires 15 minutes after it started")
+        assertFalse(pairOnly.isLocked("admin", "1.1.1.1"), "still expires 15 minutes after it started")
     }
 
     @Test
@@ -60,7 +62,7 @@ class LoginThrottleTest {
         clock.advance(LoginThrottle.WINDOW)
         fail(2)
 
-        assertFalse(throttle.isLocked("admin", null))
+        assertFalse(throttle.isLocked("admin", "1.1.1.1"))
     }
 
     @Test
@@ -76,7 +78,7 @@ class LoginThrottleTest {
         fail(2, ip = "6.6.6.6")
         throttle.recordSuccess("admin")
         fail(2, ip = "6.6.6.6")
-        assertFalse(throttle.isLocked("admin", null), "username count restarted after the success")
+        assertFalse(throttle.isLocked("admin", "6.6.6.6"), "username count restarted after the success")
 
         fail(1, username = "other", ip = "6.6.6.6")
         assertTrue(throttle.isLocked(null, "6.6.6.6"), "IP count kept all 5 failures")
@@ -86,7 +88,7 @@ class LoginThrottleTest {
     fun `unknown usernames are counted exactly like real ones`() {
         fail(3, username = "does-not-exist")
 
-        assertTrue(throttle.isLocked("does-not-exist", null))
+        assertTrue(throttle.isLocked("does-not-exist", "1.1.1.1"))
     }
 
     @Test
@@ -105,5 +107,65 @@ class LoginThrottleTest {
 
         assertTrue(small.trackedKeys() <= 51)
         assertTrue(small.isLocked("admin", null))
+    }
+
+    // --- Fork (2026-12-06): the username-wide ceiling, the slow-down and IPv6 networks ---
+
+    private val wide = LoginThrottle(clock, maxFailuresPerUsername = 3, maxFailuresPerIp = 5, maxFailuresPerUsernameEverywhere = 8, slowAfter = 2, maxDelay = Duration.ofSeconds(1))
+
+    @Test
+    fun `failures spread over many addresses reach the username's ceiling, which a known device skips`() {
+        repeat(7) { i -> wide.recordFailure("admin", "203.0.113.$i") }
+        assertFalse(wide.isLocked("admin", "198.51.100.1"))
+
+        wide.recordFailure("admin", "203.0.113.99")
+        assertTrue(wide.isLocked("admin", "198.51.100.1"), "every address, every browser without the cookie")
+        assertFalse(wide.isLocked("admin", "198.51.100.1") { true }, "a known device still gets to the password check")
+        assertFalse(wide.isLocked("bob", "198.51.100.1"))
+
+        wide.recordSuccess("admin")
+        assertTrue(wide.isLocked("admin", "198.51.100.1"), "a sign-in on a known device doesn't lift the ceiling for others")
+        clock.advance(LoginThrottle.LOCK_DURATION)
+        assertFalse(wide.isLocked("admin", "198.51.100.1"))
+    }
+
+    @Test
+    fun `failures from other addresses slow sign-ins down, doubling up to the cap`() {
+        assertEquals(Duration.ZERO, wide.delayFor("admin", "198.51.100.1"))
+        repeat(2) { i -> wide.recordFailure("admin", "203.0.113.$i") }
+        assertEquals(Duration.ofMillis(250), wide.delayFor("admin", "198.51.100.1"))
+        wide.recordFailure("admin", "203.0.113.2")
+        assertEquals(Duration.ofMillis(500), wide.delayFor("admin", "198.51.100.1"))
+        repeat(3) { i -> wide.recordFailure("admin", "203.0.113.${10 + i}") }
+        assertEquals(Duration.ofSeconds(1), wide.delayFor("admin", "198.51.100.1"), "capped")
+
+        assertEquals(Duration.ZERO, wide.delayFor("bob", "198.51.100.1"))
+        wide.recordSuccess("admin")
+        assertEquals(Duration.ZERO, wide.delayFor("admin", "198.51.100.1"), "a correct password resets it")
+    }
+
+    @Test
+    fun `an address's own failures don't slow it down`() {
+        repeat(2) { wide.recordFailure("admin", "203.0.113.1") }
+
+        assertEquals(Duration.ZERO, wide.delayFor("admin", "203.0.113.1"))
+        assertEquals(Duration.ofMillis(250), wide.delayFor("admin", "203.0.113.2"))
+    }
+
+    @Test
+    fun `IPv6 addresses of one 64-bit network count as one address`() {
+        listOf("1", "2", "3").forEach { wide.recordFailure("admin", "2001:db8:1:2::$it") }
+        assertTrue(wide.isLocked("admin", "2001:db8:1:2:ffff::1"), "the pair lock covers the network")
+        assertFalse(wide.isLocked("admin", "2001:db8:1:3::1"))
+
+        listOf("a", "b").forEach { wide.recordFailure(it, "2001:db8:1:2::$it") }
+        assertTrue(wide.isLocked("someone-new", "2001:db8:1:2::42"), "5 failures from the network lock it")
+    }
+
+    @Test
+    fun `lock logs show a masked username and a shortened address`() {
+        assertEquals("ad…(5)", LoginThrottle.maskUser("user:admin"))
+        assertEquals("203.0.113.x", LoginThrottle.maskIp("203.0.113.7"))
+        assertEquals("2001:db8:1::", LoginThrottle.maskIp("2001:db8:1:2::/64"))
     }
 }
