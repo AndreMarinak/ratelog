@@ -46,8 +46,18 @@ data class OfficialListsPageView(
     val total: Int,
     /** The Saved tab is open (user, 2026-12-07: the Saved row had no "More" like the category rows). */
     val savedActive: Boolean = false,
+    /** All view as one grid (`?view=grid`, user 2026-12-07): [cards] holds every list, saved first; no rows. */
+    val allGrid: Boolean = false,
+    val type: MediaType? = null,
 ) {
+    /** The All tab is open (rows or the grid): the Sections | Grid switch shows only here. */
     val isAll: Boolean get() = active == null && !savedActive
+
+    /** All as one row per category (the default). */
+    val showRows: Boolean get() = isAll && !allGrid
+
+    val sectionsHref: String get() = href(null, type)
+    val gridHref: String get() = href(null, type, grid = true)
 
     /** `data-active-tab`: all, saved or a category key. */
     val activeKey: String get() = if (savedActive) OfficialTab.SAVED_KEY else active?.key ?: "all"
@@ -57,9 +67,10 @@ data class OfficialListsPageView(
         const val PATH = OfficialListsRowView.SEE_ALL_HREF
 
         /** A tab's URL; [type] (Discover's Movies / TV "See all") is kept on every tab. */
-        fun href(category: OfficialCategory?, type: MediaType?): String {
+        fun href(category: OfficialCategory?, type: MediaType?, grid: Boolean = false): String {
             val params = listOfNotNull(
                 category?.let { "category=${it.key}" },
+                if (grid && category == null) "view=grid" else null,
                 type?.let { "type=${OfficialListsType.param(it)}" },
             )
             return if (params.isEmpty()) PATH else PATH + "?" + params.joinToString("&")
@@ -75,14 +86,16 @@ data class OfficialListsPageView(
             type: MediaType?,
             readOnly: Boolean = false,
             savedRequested: Boolean = false,
+            gridRequested: Boolean = false,
         ): OfficialListsPageView =
-            build(lists, requested, type, savedRequested && !readOnly).let { if (readOnly) it.readOnly() else it }
+            build(lists, requested, type, savedRequested && !readOnly, gridRequested).let { if (readOnly) it.readOnly() else it }
 
         private fun build(
             lists: List<OfficialListProgress>,
             requested: OfficialCategory?,
             type: MediaType?,
             savedRequested: Boolean,
+            gridRequested: Boolean = false,
         ): OfficialListsPageView {
             val byCategory = lists.groupBy { it.list.category ?: OfficialCategory.BEST }
             val saved = lists.filter { it.saved }
@@ -105,6 +118,7 @@ data class OfficialListsPageView(
                     cards = saved.map { it.toCard() },
                     total = lists.size,
                     savedActive = true,
+                    type = type,
                 )
             }
             if (active != null) {
@@ -115,6 +129,20 @@ data class OfficialListsPageView(
                     rows = emptyList(),
                     cards = byCategory[active].orEmpty().map { it.toCard() },
                     total = lists.size,
+                    type = type,
+                )
+            }
+            if (gridRequested) {
+                // One grid of every list, saved first (the handler's order), like a category tab.
+                return OfficialListsPageView(
+                    tabs = tabs,
+                    active = null,
+                    savedRow = null,
+                    rows = emptyList(),
+                    cards = lists.map { it.toCard() },
+                    total = lists.size,
+                    allGrid = true,
+                    type = type,
                 )
             }
             val rows = OfficialCategory.entries.mapNotNull { category ->
@@ -144,6 +172,7 @@ data class OfficialListsPageView(
                 rows = rows,
                 cards = emptyList(),
                 total = lists.size,
+                type = type,
             )
         }
 
