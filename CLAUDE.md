@@ -60,6 +60,8 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     polls; never `npm ci` in a worktree (one took 19 minutes): run the main checkout's `tools/uitest/run.js` with `--base`.
     **Every background run gets a time limit** (`timeout 900 node ...`, Maven too). On 2026-12-07 a suite run hung without
     exiting, so the agent waited idle for 30 minutes on a notification that never came.
+    **Each agent keeps its scripts in its own scratchpad subfolder** (`scratchpad/<agent-name>/`): the scratchpad is shared,
+    and on 2026-12-07 one audit agent overwrote another's `lib.js`.
 17. **Keep improving this file and the docs** (user, 2026-12-06: keep documentation correct and self-improve on how agents are
     used).
     - **After each agent report and each push batch:** ask whether anything wasted time or tokens, broke, or had to be redone.
