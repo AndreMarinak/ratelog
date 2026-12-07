@@ -55,7 +55,7 @@ class ApiListOrderTest {
     private val controller = ApiListController(
         customListRepository = f.lists,
         createListHandler = CreateListHandler(f.lists, ListLimitPolicy.fixed(ListLimitPolicy.USER_MAX)),
-        updateListHandler = UpdateListHandler(f.lists),
+        updateListHandler = UpdateListHandler(f.lists, f.official),
         deleteListHandler = DeleteListHandler(f.lists),
         removeFromListHandler = RemoveFromListHandler(f.lists),
         addListItemsService = AddListItemsService(

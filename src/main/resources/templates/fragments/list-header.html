@@ -58,6 +58,11 @@
                     <i data-lucide="pencil" aria-hidden="true"></i>
                     <span th:text="#{list.header.edit}">Edit list</span>
                 </button>
+                <!--/* Fork (2026-12-07): admins rename someone else's public official list (its owner can't). */-->
+                <button th:if="${isOwner != true and canToggle and official.official and list.isPublic}" type="button" class="list-actions-item" data-open-modal="renameListModal">
+                    <i data-lucide="pencil" aria-hidden="true"></i>
+                    <span th:text="#{list.official.rename}">Rename</span>
+                </button>
                 <th:block th:if="${canToggle}">
                     <th:block th:replace="~{fragments/official-lists :: adminItems(${official}, ${list.name}, 'list-actions-item')}"></th:block>
                 </th:block>

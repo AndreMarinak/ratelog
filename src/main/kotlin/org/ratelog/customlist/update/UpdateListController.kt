@@ -26,13 +26,14 @@ class UpdateListController(
         @RequestParam(name = NumberedField.MARKER, required = false) numberedMarker: String?,
         redirectAttributes: RedirectAttributes
     ): String {
-        val command = UpdateListCommand(CustomList.Id(id), user.id!!, name, isPublic)
+        val command = UpdateListCommand(CustomList.Id(id), user.id!!, name, isPublic, isAdmin = user.role.isAdminLike)
         return handler.handle(command).fold(
             { error ->
                 val message = when (error) {
                     is UpdateListError.ListNotFound -> "list.error.not.found"
                     is UpdateListError.NotOwner -> "list.error.not.owner"
                     is UpdateListError.InvalidListName -> "list.error.invalid.name"
+                    is UpdateListError.OfficialNameLocked -> "list.error.official.name.locked"
                 }
                 redirectAttributes.addFlashAttribute("error", message)
                 "redirect:/list/$id"

@@ -125,7 +125,8 @@ Official lists are curated by the site's admin and shown to everyone, each perso
 - `GET /api/v1/lists/official` every official list with your progress, the ones you saved first.
 - `GET /api/v1/lists/{id}` reads one; `items` and `progress` are the user's own marks.
 - `PUT /api/v1/lists/{id}/saved` saves it, `DELETE` un-saves it (`{id, saved, changed}`). `GET /api/v1/lists/saved` lists them.
-- Only the owner changes a list: edits to someone else's official list answer `403 forbidden`.
+- Only the owner changes a list: edits to someone else's official list answer `403 forbidden`. An official list's name is
+  locked: renaming it answers `403 official_name_locked` (only an admin can rename it).
 - Each official list has a `category` (its tab on the site): `best`, `genres`, `people`, `series` or `tv`, taken from the
   name unless an admin picked one. Admin tokens move a list with `PATCH /api/v1/lists/{id}` `{"officialCategory": "series"}`
   (`"auto"` = from the name again); only official lists have one (`400 not_official`).

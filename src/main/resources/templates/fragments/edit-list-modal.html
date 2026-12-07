@@ -11,9 +11,12 @@
         </div>
         <form th:action="@{'/list/' + ${list.id.value} + '/edit'}" method="post">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-            <div class="form-group">
+            <!--/* Fork (2026-12-07): an official list keeps its name unless an admin renames it (UpdateListHandler). */-->
+            <div class="form-group" th:with="nameLocked=${listOfficial != null and listOfficial.official and !listOfficial.canToggle}">
                 <label for="editListName" th:text="#{list.name.placeholder}">List name</label>
-                <input type="text" id="editListName" name="name" th:value="${list.name}" required maxlength="100" th:aria-label="#{list.name.placeholder}">
+                <input type="text" id="editListName" name="name" th:value="${list.name}" required maxlength="100" th:aria-label="#{list.name.placeholder}"
+                       th:readonly="${nameLocked}" th:aria-describedby="${nameLocked} ? 'editListNameLocked' : null">
+                <p th:if="${nameLocked}" id="editListNameLocked" class="help-text" th:text="#{list.official.name.locked}">This list is official, so only an admin can rename it.</p>
             </div>
             <div class="form-group">
                 <label class="flex gap">
@@ -22,6 +25,28 @@
                 </label>
             </div>
             <th:block th:replace="~{fragments/list-order :: numberedField(${listOrder == null or listOrder.numbered})}"></th:block>
+            <button type="submit" class="primary w-100" th:text="#{list.save}">Save</button>
+        </form>
+    </div>
+</div>
+
+<!--/* Fork (2026-12-07): an admin renames someone else's public official list (the name only; the owner can't). */-->
+<div th:fragment="renameListModal(list)" id="renameListModal" class="modal medium" data-modal="renameListModal">
+    <div class="modal-content">
+        <div class="flex separate">
+            <h2 th:text="#{list.official.rename}">Rename</h2>
+            <button type="button" data-close-modal th:aria-label="#{modal.close}">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <form th:action="@{'/list/' + ${list.id.value} + '/edit'}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <input type="hidden" name="isPublic" value="true" />
+            <div class="form-group">
+                <label for="renameListName" th:text="#{list.name.placeholder}">List name</label>
+                <input type="text" id="renameListName" name="name" th:value="${list.name}" required maxlength="100" aria-describedby="renameListHint">
+                <p id="renameListHint" class="help-text" th:text="#{list.official.rename.hint}">Admins only: the owner can't rename an official list.</p>
+            </div>
             <button type="submit" class="primary w-100" th:text="#{list.save}">Save</button>
         </form>
     </div>

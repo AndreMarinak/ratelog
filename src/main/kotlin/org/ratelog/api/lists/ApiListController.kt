@@ -219,20 +219,26 @@ class ApiListController(
         if (body.officialCategory != null && !isAdmin) throw forbidden(CATEGORY_ADMIN_ONLY)
         if (body.officialCategory != null && !officialAfter) throw badRequest("not_official", "Only official lists have an officialCategory")
         val editsList = body.name != null || body.isPublic != null
-        if ((editsList || body.numbered != null) && !isOwner) {
+        // Fork (2026-12-07): an admin may rename someone else's public official list (the name only).
+        val adminRename = isAdmin && official && list.isPublic && body.name != null &&
+            (body.isPublic ?: list.isPublic) == list.isPublic && body.numbered == null && body.isOfficial != false
+        if ((editsList || body.numbered != null) && !isOwner && !adminRename) {
             throw forbidden("Only the list's owner can change its name, visibility or numbering")
         }
-        if (body.name != null && ListName.parse(body.name).isLeft()) throw badRequest("invalid_name", "name must be 1-100 characters")
+        val newName = body.name?.let { ListName.parse(it).getOrNull() ?: throw badRequest("invalid_name", "name must be 1-100 characters") }
+        // Fork (2026-12-07): once a list is official only an admin renames it; un-marking it lifts the lock.
+        if (newName != null && newName.value != list.name.value && official && !isAdmin) throw officialNameLocked()
 
         // The mark and the visibility are independent (official lists can be private since 2026-11-23): neither
         // step changes the other, so the order doesn't matter.
         if (changesOfficial && body.isOfficial == false) setOfficial(listId, user, false)
         if (editsList) {
             updateListHandler.handle(
-                UpdateListCommand(listId, user.id!!, body.name ?: list.name.value, body.isPublic ?: list.isPublic)
+                UpdateListCommand(listId, user.id!!, body.name ?: list.name.value, body.isPublic ?: list.isPublic, isAdmin)
             ).onLeft { error ->
                 throw when (error) {
                     UpdateListError.InvalidListName -> badRequest("invalid_name", "name must be 1-100 characters")
+                    UpdateListError.OfficialNameLocked -> officialNameLocked()
                     UpdateListError.ListNotFound, UpdateListError.NotOwner -> notFound("List $id not found")
                 }
             }
@@ -392,6 +398,10 @@ class ApiListController(
     private fun isSharedOfficial(list: CustomList): Boolean = list.isPublic && officialLists.isOfficial(list.id!!)
 
     /** `officialCategory`: null when not sent; [CategoryChoice.value] null for "auto" (derived from the name). */
+    /** Fork (2026-12-07): `403 official_name_locked`, an official list's owner renaming it without an admin. */
+    private fun officialNameLocked() =
+        ApiException(HttpStatus.FORBIDDEN, "official_name_locked", "This list is official, so only an admin can rename it")
+
     private fun parseCategory(raw: String?): CategoryChoice {
         if (raw == null) return CategoryChoice(null)
         if (raw.trim().equals(AUTO_CATEGORY, ignoreCase = true)) return CategoryChoice(null)

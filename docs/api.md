@@ -158,7 +158,11 @@ Admin-curated lists that **every account** sees (Lists tab, Discover, `/lists/of
   (or hiding it again) is what makes it shareable (or not).
 - **Changing an official list** (name, visibility, items, delete) is still the owner's job: other tokens get `403 forbidden` on a
   public official list (not `404`, since everyone can read it) and `404` on a hidden one. An admin can un-mark someone else's list
-  (hidden ones too, answered with `{id, isOfficial}` only) but not rename it. Deleting an official list removes it from the official lists too.
+  (hidden ones too, answered with `{id, isOfficial}` only). Deleting an official list removes it from the official lists too.
+- **An official list's name is locked (2026-12-07):** its owner renaming it gets `403 official_name_locked` (sending the current
+  name back is fine, and visibility, numbering and items stay the owner's). Admin tokens may rename it, also someone else's
+  public official list (`{"name": ...}` only: visibility, numbering and un-marking in the same request are `403 forbidden`).
+  Un-marking lifts the lock.
 
 ```bash
 # Mark every list named in ids.txt official and public (admin token, your own lists). Lists show newest activity first.
@@ -533,7 +537,7 @@ curl -s -H "Authorization: Bearer $RATELOG_TOKEN" "$RATELOG_URL/api/v1/discover?
 Non-2xx responses are `{"error": "<code>", "message": "..."}`. Codes: `unauthorized` (401), `forbidden` (403: changing `isOfficial`
 without an admin token, or changing someone else's public official list), `not_found` (404, also for other users' lists, except public official ones, and tags),
 `invalid_json`, `invalid_parameter`, `invalid_type`, `invalid_name`, `invalid_color`, `list_limit`, `tag_limit`, `not_in_list` (400; `official_list_public` was removed 2026-11-23),
-`invalid_date` (400), `tag_exists`, `not_seen`, `not_released` (409), `too_many_items` (413), `body_too_large` (413: a request body over 1 MB, 2026-12-07), `rate_limited` (429),
+`official_name_locked` (403: renaming an official list without an admin token, 2026-12-07), `invalid_date` (400), `tag_exists`, `not_seen`, `not_released` (409), `too_many_items` (413), `body_too_large` (413: a request body over 1 MB, 2026-12-07), `rate_limited` (429),
 `tmdb_not_configured` (503), `tmdb_busy` (503), `tmdb_error` (502), `internal_error` (500).
 `invalid_json` and `invalid_parameter` name only the field (`Invalid value for items[1].title`, `Missing parameter q`).
 

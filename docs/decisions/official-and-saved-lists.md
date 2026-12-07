@@ -2,6 +2,12 @@
 
 ## Standing decisions
 
+- **An official list keeps its name unless an admin renames it** (user approved 2026-12-07, after a private review): every
+  account sees an official list's name (and its assistant reads it), so once a list is marked, its owner can't rename it
+  (web: the name field is read-only with "This list is official, so only an admin can rename it"; API:
+  `403 official_name_locked`). Visibility, numbering and items stay the owner's. Admins can rename it: their own lists as
+  usual, and someone else's public official list through "Rename" in the list's "⋯" menu (or `PATCH {"name"}`), which
+  changes the name only. Un-marking lifts the lock. One rule in `UpdateListHandler`, so the web form and the API agree.
 - **Official lists live in their own table** (`official_lists(list_id PK -> custom_lists ON DELETE CASCADE, created_at_epoch_ms)`, `V1120`)
   instead of a column on upstream's `custom_lists`, so upstream's entity, DAO and migrations stay untouched. Deleting a list deletes its mark.
 - **Official implies public.** Marking sets `is_public`, so every existing visibility check (list page, progress, profile) just works.

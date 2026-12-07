@@ -112,6 +112,9 @@ Problems found while building and running the fork: what happened, the cause, an
 - **No size cap on API request bodies** (review, 2026-12-07): very large JSON bodies were read in full before validation, so a
   burst of them could use a lot of memory. Bodies over 1 MB now get `413 body_too_large` (`ApiBodyLimitFilter`).
 
+- **An official list's owner could rename it after it was marked** (review, 2026-12-07): the name every account sees could be
+  changed without an admin. Now only admins rename official lists (`UpdateListHandler`; `403 official_name_locked`).
+
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
   (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".

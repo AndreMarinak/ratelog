@@ -30,6 +30,9 @@ The user approved five fixes on 2026-12-07 after a private review of the API tok
   full before the field's own rule refused it). The answer is `413 body_too_large` in the usual error JSON. The largest
   real body, 100 list items with titles, is a few kilobytes. Only the API reads JSON bodies; plain form posts keep
   Tomcat's 2 MB cap and the only upload, the Letterboxd import, its 2 MB multipart cap, so neither changed.
+- **An official list's name is locked to admins** (`UpdateListHandler`; details in
+  [official-and-saved-lists.md](official-and-saved-lists.md#standing-decisions)): its owner can't rename it after it is
+  marked, so the name everyone sees can't be changed behind the admin's back. `403 official_name_locked` in the API.
 
 ## Limits pass (2026-12-06)
 
