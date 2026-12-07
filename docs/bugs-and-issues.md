@@ -113,6 +113,12 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **The sign-in lock read usernames differently from the login form** (review, 2026-12-07): the form ignored leading and
+  trailing control characters that the lock kept, so the same account got separate counters per spelling; and failures
+  from other addresses could stop a signed-in owner from making an API token. Usernames now have one reading for every
+  counter, names with control or invisible characters are refused before the password check, and the token form checks
+  the owner's lock ([decision](decisions/security-and-limits.md#limits-pass-2026-12-06)).
+
 - **"← Official lists" turned back into "← Lists"** (review, 2026-12-07): after Mark what you've seen, Done, Edit order, an
   admin's Rename, any form that reloads the list, or a reload, because the link only read the `Referer`. The origin now
   rides in the list's URL (`?from=official&cat=...`), kept by the page's own links (`list-origin.js`) and redirects

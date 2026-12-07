@@ -28,19 +28,36 @@ class LoginThrottleFilter(
     private val pause: (Duration) -> Unit = { Thread.sleep(it.toMillis()) },
     private val knownDevice: (HttpServletRequest, String?) -> Boolean = { _, _ -> false },
     private val busyUrl: String = "/login?error=busy",
+    private val failureUrl: String = "/login?error=true",
 ) : OncePerRequestFilter() {
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean =
         request.method != "POST" || SessionRevalidationFilter.pathOf(request) != loginProcessingUrl
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-        val username = request.getParameter(USERNAME_PARAMETER)
+        val raw = request.getParameter(USERNAME_PARAMETER)
         val ip = clientIp.resolve(request)
-        val locked = { throttle.isLocked(username, ip) { knownDevice(request, username) } }
+        val locked = { throttle.isLocked(raw, ip) { knownDevice(request, raw) } }
         if (locked()) {
             response.sendRedirect(request.contextPath + lockedUrl)
             return
         }
+        // Fork (2026-12-07): no username has a control or invisible character, so such a name is refused before the
+        // password check and counted against the name it spells (LoginUsername.key), like any wrong password.
+        if (LoginUsername.hasHidden(raw)) {
+            throttle.recordFailure(raw, ip)
+            val next = LoginNext.safe(request.getParameter(LoginNext.PARAMETER))
+            val target = when {
+                throttle.isLocked(raw, ip) -> lockedUrl
+                next != null -> failureUrl + "&" + LoginNext.PARAMETER + "=" + URLEncoder.encode(next, StandardCharsets.UTF_8)
+                else -> failureUrl
+            }
+            response.sendRedirect(request.contextPath + target)
+            return
+        }
+        // Authentication, the success / failure handlers and the lock all read the same trimmed name.
+        val username = LoginUsername.trimmed(raw)
+        val normalized = if (username == null || username == raw) request else LoginUsername.withUsername(request, USERNAME_PARAMETER, username)
         // Fork (2026-12-06): one sign-in per username at a time, the delay (failures from other addresses) inside it, so
         // parallel requests wait their turn instead of each paying the delay at once.
         val ran = throttle.oneAtATime(username, GATE_WAIT) {
@@ -48,7 +65,7 @@ class LoginThrottleFilter(
                 response.sendRedirect(request.contextPath + lockedUrl)
             } else {
                 throttle.delayFor(username, ip).takeIf { !it.isZero }?.let(pause)
-                chain.doFilter(request, response)
+                chain.doFilter(normalized, response)
             }
         }
         if (ran == null) response.sendRedirect(request.contextPath + busyUrl)

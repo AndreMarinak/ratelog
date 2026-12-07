@@ -36,6 +36,28 @@ class LoginThrottleTest {
     }
 
     @Test
+    fun `control and invisible characters in the name share the account's counters`() {
+        // Fork (2026-12-07): the form login trims everything up to U+0020, so these could sign in as admin under fresh counters.
+        fail(1, username = "\u0001admin")
+        fail(1, username = "\u0000\u0002ADMIN\u001B")
+        fail(1, username = "ad\u200Bmin\uFEFF")
+
+        assertTrue(throttle.isLocked("admin", "1.1.1.1"))
+        assertTrue(throttle.isLocked("\u0005admin", "1.1.1.1"), "and every other spelling is locked with it")
+        assertTrue(throttle.isLocked("\u200Dadmin\u2060", "1.1.1.1"))
+    }
+
+    @Test
+    fun `the owner's check leaves out only the username-wide ceiling`() {
+        repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME_EVERYWHERE) { i -> throttle.recordFailure("carol", "10.0.${i / 200}.${i % 200}") }
+        assertTrue(throttle.isLocked("carol", "203.0.113.9"), "a new browser is locked out by the ceiling")
+        assertFalse(throttle.isLockedForOwner("carol", "203.0.113.9"), "the signed-in owner isn't (token form)")
+
+        fail(3, username = "carol", ip = "203.0.113.9")
+        assertTrue(throttle.isLockedForOwner("carol", "203.0.113.9"), "the owner's own address still locks after its limit")
+    }
+
+    @Test
     fun `the lock expires after the lock duration`() {
         fail(3)
         clock.advance(LoginThrottle.LOCK_DURATION.minusSeconds(1))
