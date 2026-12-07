@@ -51,9 +51,11 @@ issues). What changed and why:
   - A correct password clears that username's failure counts but never ends a running lock. Lock events are logged with
     a masked username (`ad…(5)`) and a shortened address (`203.0.113.x`), never a password.
 - **Client address** (`security/ClientIpResolver`, `RATELOG_CLIENT_IP_STRATEGY`). A header a client can send is no longer
-  trusted blindly. Default `forwarded-for`: the right-most `X-Forwarded-For` entry that isn't a private, loopback,
-  link-local or shared (100.64/10) address, i.e. the one the hosting proxy appended, else the socket address. `header` uses
-  `RATELOG_CLIENT_IP_HEADER` (`X-Real-IP`; only safe if the proxy always replaces it) and `socket` the TCP peer.
+  trusted blindly. **Default `header`** (`RATELOG_CLIENT_IP_HEADER`, `X-Real-IP`), checked live on 2026-12-07:
+  - Railway's edge replaces a client-sent `X-Real-IP` with the real address.
+  - Its `X-Forwarded-For` ends with the edge's own public address (`<client>, <edge>`). So `forwarded-for`, the
+    right-most entry that isn't private, loopback, link-local or shared (100.64/10), made every visitor look the same.
+  - `forwarded-for` stays an option for hosts whose proxy appends the client last, and `socket` uses the TCP peer.
   `TrustedForwardedHeaderFilter` keeps the socket address and the raw `X-Forwarded-For` for it, since Spring's
   forwarded-header handling replaces the remote address with the left-most (client-written) entry. Why a setting: Railway
   documents `X-Real-IP` but not whether it replaces a client-sent one, nor its `X-Forwarded-For` behaviour.

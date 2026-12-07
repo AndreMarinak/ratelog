@@ -30,7 +30,7 @@ Optional security settings (the defaults are right for Railway; see "Security ha
 | `RATELOG_RATE_LIMIT_ENABLED` | `true` | general "too many requests" limit per account (all its API tokens share it) / signed-out IP (`429` + `Retry-After`) |
 | `RATELOG_RATE_LIMIT_READS_PER_MINUTE`, `RATELOG_RATE_LIMIT_READ_BURST` | `600`, `100` | read requests (GET) per minute, plus a burst |
 | `RATELOG_RATE_LIMIT_WRITES_PER_MINUTE`, `RATELOG_RATE_LIMIT_WRITE_BURST` | `60`, `30` | writes (POST, PUT, PATCH, DELETE) per minute, plus a burst |
-| `RATELOG_CLIENT_IP_STRATEGY` | `forwarded-for` | how the client address for the sign-in lock and signed-out limits is found: `forwarded-for`, `header` or `socket` (see [Client address](#client-address)) |
+| `RATELOG_CLIENT_IP_STRATEGY` | `header` | how the client address for the sign-in lock and signed-out limits is found: `forwarded-for`, `header` or `socket` (see [Client address](#client-address)) |
 | `RATELOG_CLIENT_IP_HEADER` | `X-Real-IP` | the header the `header` strategy reads |
 | `RATELOG_TMDB_REQUESTS_PER_SECOND` | `40` | the whole app's TMDB budget (TMDB allows about 50 a second per IP) |
 | `RATELOG_TMDB_MAX_WAIT_SECONDS` | `5` | how long a page waits for a TMDB slot before the "TMDB is busy" page / `503 tmdb_busy` |
@@ -63,8 +63,11 @@ Check the Deploy Logs for `Started RatelogApplicationKt` or the first `Caused by
 The sign-in lock and the signed-out request limit count per client address. Railway documents an `X-Real-IP` header but not
 whether its edge replaces one a client sends, nor how it fills `X-Forwarded-For`, so the strategy is a setting
 (`RATELOG_CLIENT_IP_STRATEGY`, details in [decisions/security-and-limits.md](decisions/security-and-limits.md#limits-pass-2026-12-06)).
-The default, `forwarded-for`, takes the right-most `X-Forwarded-For` entry that isn't a private address: the one a proxy
-appends, which a client can't write.
+The default is `header` (`X-Real-IP`). Checked on Railway on 2026-12-07:
+- The edge replaces an `X-Real-IP` the client sends with the real address.
+- Its `X-Forwarded-For` is `<client>, <edge address>`, so `forwarded-for` would see Railway's edge for every visitor.
+
+Re-check after moving hosts.
 
 **Check it once** with an API token (Profile → key icon), from a device whose public address you know
 (`curl -s https://api.ipify.org`):
@@ -73,7 +76,9 @@ appends, which a client can't write.
 curl -s -H "Authorization: Bearer $RATELOG_TOKEN" -H "X-Real-IP: 192.0.2.1" -H "X-Forwarded-For: 192.0.2.2" "$RATELOG_URL/api/v1/me/connection"
 ```
 
-- `resolvedIp` is your real address and `xForwardedFor` ends with it (e.g. `"192.0.2.2, <you>"`): **keep the default**.
+- `resolvedIp` is your real address (not `192.0.2.1`): **keep the default** (`header`; Railway as of 2026-12-07).
+- `resolvedIp` is `192.0.2.1`: the proxy passes the header through. Use `forwarded-for` if `xForwardedFor` ends with your
+  address, else `socket`.
 - `resolvedIp` is `192.0.2.2`, or an address that is the same for every device (Railway's own): set
   `RATELOG_CLIENT_IP_STRATEGY=header` **only if** `xRealIp` shows your real address (not `192.0.2.1`), i.e. the edge replaced
   the header you sent.

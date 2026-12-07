@@ -95,6 +95,15 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Every visitor looked like the same address on Railway (2026-12-07, fixed the same night).**
+  - The new client-address default, `forwarded-for`, took the right-most `X-Forwarded-For` entry. On Railway that
+    entry is the edge's own public address, so the sign-in lock and the signed-out request limit counted all visitors
+    together.
+  - Found by checking `GET /api/v1/me/connection` on live right after release: the resolved address matched the last
+    `X-Forwarded-For` entry, not `X-Real-IP`.
+  - Fix: the default is now `header` (`X-Real-IP`), which Railway's edge always replaces with the real address (verified
+    with a spoofed value). The tests that vary the address through `X-Forwarded-For` pin that strategy.
+
 - **Searching for text with braces or a plus sign** (found 2026-12-06): `GET /api/v1/search?q={x}` answered `500`, and `C++`
   reached TMDB as `C  `. Cause: the query was put into the TMDB URL as part of the URI template. Fix: it is a URI variable
   now (`TmdbClient`), so any text is sent literally. Test: `TmdbClientYearTest`.

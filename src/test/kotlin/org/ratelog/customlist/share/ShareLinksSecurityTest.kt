@@ -52,7 +52,7 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc
  * else: private, hidden and ordinary lists, title pages, the API and every write still need a login.
  */
 @SpringJUnitWebConfig(ShareLinksSecurityTest.Config::class)
-@TestPropertySource(properties = ["ratelog.rate-limit.reads-per-minute=30", "ratelog.rate-limit.read-burst=0"])
+@TestPropertySource(properties = ["ratelog.rate-limit.reads-per-minute=30", "ratelog.rate-limit.read-burst=0", "ratelog.security.client-ip-strategy=forwarded-for"])
 class ShareLinksSecurityTest {
 
     @Configuration

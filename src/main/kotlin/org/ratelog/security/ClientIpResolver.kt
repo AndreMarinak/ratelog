@@ -107,7 +107,7 @@ class ClientIpResolver(
 class ClientIpConfig {
     @Bean
     fun clientIpResolver(
-        @Value("\${ratelog.security.client-ip-strategy:forwarded-for}") strategy: String,
+        @Value("\${ratelog.security.client-ip-strategy:header}") strategy: String,
         @Value("\${ratelog.security.client-ip-header:X-Real-IP}") header: String,
     ): ClientIpResolver = ClientIpResolver(ClientIpResolver.Strategy.parse(strategy), header)
 }

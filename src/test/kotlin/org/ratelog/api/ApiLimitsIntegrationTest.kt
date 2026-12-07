@@ -38,7 +38,7 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc
  * tokens is used, and `GET /api/v1/me/connection` shows the caller what address the app resolved and from what.
  */
 @SpringJUnitWebConfig(ApiLimitsIntegrationTest.Config::class)
-@TestPropertySource(properties = ["ratelog.rate-limit.writes-per-minute=2", "ratelog.rate-limit.write-burst=0"])
+@TestPropertySource(properties = ["ratelog.rate-limit.writes-per-minute=2", "ratelog.rate-limit.write-burst=0", "ratelog.security.client-ip-strategy=forwarded-for"])
 class ApiLimitsIntegrationTest {
 
     @Configuration

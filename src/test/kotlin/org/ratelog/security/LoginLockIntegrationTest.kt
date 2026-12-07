@@ -27,7 +27,9 @@ import org.springframework.web.context.WebApplicationContext
  * the lock is per username and address, client-sent address headers don't move it, a username-wide ceiling stops
  * guesses spread over many addresses, and a known-device cookie still lets the owner in.
  */
+// These tests vary the client address through X-Forwarded-For, so they pin that strategy (the app default is header).
 @SpringJUnitWebConfig(SecurityChainIntegrationTest.Config::class)
+@org.springframework.test.context.TestPropertySource(properties = ["ratelog.security.client-ip-strategy=forwarded-for"])
 class LoginLockIntegrationTest {
 
     @Autowired lateinit var context: WebApplicationContext
