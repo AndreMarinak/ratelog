@@ -10,6 +10,7 @@ import org.ratelog.tag.Tag
 import org.ratelog.tvshow.TvShow
 import org.ratelog.user.User
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import kotlin.jvm.optionals.getOrNull
 
@@ -22,17 +23,39 @@ class TvRatingRepositoryImpl(
     override fun findByTvShowIdAndUserId(tvShowId: TvShow.Id, userId: User.Id): TvRating? =
         tvRatingDAO.findFirstByTvShowIdAndUserId(tvShowId.value, userId.value).getOrNull()?.toDomain()
 
+    /**
+     * Fork (2026-12-06): under a per-show lock, writes only what changed since the rating was read ([TvRatingChanges]),
+     * then recomputes the show's score from the rows as they are. It used to delete every season row and re-insert the
+     * list read at the start of the request, so two quick saves could drop a season.
+     */
+    @Transactional
     override fun save(rating: TvRating) {
-        val savedEntity = tvRatingDAO.save(rating.toEntity())
+        val userId = rating.userId.value
+        val showId = rating.tvShowId.value
+        tvRatingDAO.lockShowRating(userId, showId)
+        val changes = TvRatingChanges.of(rating)
 
-        seasonRatingDAO.findByTvShowIdAndUserId(savedEntity.tvShowId, savedEntity.userId)
-            .forEach { seasonRatingDAO.deleteById(it.id!!) }
-
-        seasonRatingDAO.saveAll(rating.seasonRatings.map { it.toEntity() })
+        if (tvRatingDAO.findFirstByTvShowIdAndUserId(showId, userId).isEmpty) {
+            tvRatingDAO.save(rating.toEntity().copy(id = null))
+        } else if (changes.showScoreChanged) {
+            tvRatingDAO.updateShowScore(userId, showId, rating.showScore?.value, rating.showRatedAt?.toEpochMilli())
+        }
+        changes.deletedSeasons.forEach { seasonRatingDAO.deleteSeason(userId, showId, it.value) }
+        changes.savedSeasons.forEach { season ->
+            val e = season.toEntity()
+            val updated = seasonRatingDAO.updateSeason(
+                userId, showId, e.seasonNumber, e.directing, e.cinematography, e.acting, e.soundtrack, e.screenplay,
+                e.score, e.reviewTitle, e.reviewText,
+            )
+            if (updated == 0) seasonRatingDAO.save(e)
+        }
+        tvRatingDAO.recomputeScore(userId, showId)
     }
 
+    @Transactional
     override fun deleteById(tvRatingId: TvRating.Id) {
-        tvRatingId.value.let(tvRatingDAO::deleteById)
+        tvRatingDAO.findById(tvRatingId.value).getOrNull()?.let { tvRatingDAO.lockShowRating(it.userId, it.tvShowId) }
+        tvRatingDAO.deleteIfEmpty(tvRatingId.value)
     }
 
     override fun findRankedByUserIdWithFilters(
@@ -58,7 +81,7 @@ class TvRatingRepositoryImpl(
             score = score?.let(::Score),
             showScore = showScore?.let(::Score),
             showRatedAt = showRatedAtEpochMs?.let(Instant::ofEpochMilli),
-        )
+        ).let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
     }
 
     private fun RatedTvRow.toDomain(): TvRating {
@@ -72,7 +95,7 @@ class TvRatingRepositoryImpl(
             score = score?.let(::Score),
             showScore = showScore?.let(::Score),
             showRatedAt = showRatedAtEpochMs?.let(Instant::ofEpochMilli),
-        )
+        ).let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
     }
 
     private fun TvRating.toEntity(): TvRatingEntity {

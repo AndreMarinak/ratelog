@@ -87,7 +87,7 @@ class TvTileRateTest {
         assertEquals("8.0", body.scoreLabel)
         assertEquals("watched", body.status)
         assertTrue(body.seen)
-        assertFalse(body.seenLocked, "shows are never locked")
+        assertTrue(body.seenLocked, "a show rated as a whole is locked like a rated movie (2026-12-06)")
         assertFalse(body.seasons)
         assertEquals(1, body.seenDelta)
         assertEquals("Rated \"Breaking Bad\" 8/10 and marked it seen.", body.message)

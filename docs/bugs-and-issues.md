@@ -95,6 +95,14 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Two quick TV rating saves could drop a season** (found 2026-12-06): every TV save deleted all of the show's season rows and
+  re-inserted the list read at the start of the request, so overlapping saves undid each other (seasons 2-7 rated in
+  overlapping pairs kept only 1, 2, 5, 6; a season saved with a whole-show score was lost), all with a success message.
+  Fix: `TvRatingRepositoryImpl.save` takes a per-user, per-show transaction lock (`pg_advisory_xact_lock`, works before the
+  rating row exists) and writes only what changed since the rating was read (`TvRating.stored`, `TvRatingChanges`): the
+  seasons added, changed or deleted and the whole-show score; the show's score is then recomputed from the rows in SQL.
+  Removing an emptied rating row skips it if a season was saved meanwhile. Test: `TvRatingChangesTest`.
+
 - **"Mark as not seen" on a show rated as a whole moved it to Watching** (found 2026-12-06): the Seen toggle sent every
   seen, rated show back to Watching, and "rated" includes a whole-show score, so a show with one score and no rated seasons
   landed in Continue watching with the toast "you rated seasons of it". Fix: a show rated as a whole is like a rated movie
