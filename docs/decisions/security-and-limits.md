@@ -61,8 +61,9 @@ issues). What changed and why:
   how to check and switch.
 - **Request rate limit per account for API tokens too.** Every token of an account counts against the account's bucket,
   the one its browser sessions use (before, each token had its own, and an account may hold 20). No separate per-token
-  limit inside it: the account bucket already bounds what any number of tokens can do. Signed-out visitors count per
-  address (IPv6: per /64).
+  limit inside it: the account bucket already bounds what any number of tokens can do. Signed-out visitors, the public
+  share pages included (`/lists/official`, shareable `/list/{id}` and their previews), count per client address as
+  resolved above (IPv6: per /64), so rotating `X-Real-IP` or the left part of `X-Forwarded-For` gets no fresh bucket.
 - **Smaller fixes:** search text reaches TMDB literally (`{x}` used to give a `500`, `C++` lost its pluses); API errors
   answer fixed messages naming only the field (`Invalid value for items[1].title`, `Missing parameter q`), never framework
   text or class names; `watchedAt` before 1870 or with an out-of-range year is a `400 invalid_date` (was a `500` or
