@@ -132,6 +132,24 @@ Problems found while building and running the fork: what happened, the cause, an
   chooser (Chrome's phone emulation sent it to the ☰, so the suite passed). The ☰ is a `<button>` now
   ([posters-and-tiles.md](decisions/posters-and-tiles.md#the-poster-ladder-one-badge-spot-for-score-seen-saved-2026-12-07)).
 
+- **The sign-in lock read usernames differently from the login form** (review, 2026-12-07): the form ignored leading and
+  trailing control characters that the lock kept, so the same account got separate counters per spelling; and failures
+  from other addresses could stop a signed-in owner from making an API token. Usernames now have one reading for every
+  counter, names with control or invisible characters are refused before the password check, and the token form checks
+  the owner's lock ([decision](decisions/security-and-limits.md#limits-pass-2026-12-06)).
+
+- **"← Official lists" turned back into "← Lists"** (review, 2026-12-07): after Mark what you've seen, Done, Edit order, an
+  admin's Rename, any form that reloads the list, or a reload, because the link only read the `Referer`. The origin now
+  rides in the list's URL (`?from=official&cat=...`), kept by the page's own links (`list-origin.js`) and redirects
+  (`OfficialOriginRedirectInterceptor`)
+  ([decision](decisions/navigation-and-reloads.md#an-official-list-remembers-it-was-opened-from-official-lists-2026-12-07)).
+
+- **List pages showed original-language titles** (review, 2026-12-07): "千と千尋の神隠し" instead of "Spirited Away" on list
+  pages, official list pages, secret links and the Edit order toast, because they read the original title while title
+  pages and tiles read the stored translation. They now use the viewer's metadata language, else English, else the
+  original (signed out: the owner's), from stored data only, and a small backfill stores missing translations for list
+  titles ([decision](decisions/official-and-saved-lists.md#lists-name-titles-in-your-language-share-views-too-2026-12-07)).
+
 - **The list toolbar was wider than an iPhone** (audit, 2026-12-07): the phone label "Surprise" next to the dice pushed the
   toolbar past 375-430 px, so the Seen tab and Mark seen were cut off on every list (hidden by `overflow-x: clip`, which is why
   the suite didn't catch it). Phones show the dice alone again (`surprise.css`).
@@ -160,7 +178,8 @@ Problems found while building and running the fork: what happened, the cause, an
 
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
-  (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".
+  (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists". *(The Referer alone was lost
+  after a reload or mode switch; fixed the same day, see above.)*
 
 - **Two Stats buttons on the laptop profile** (user, 2026-12-07): the header's Stats icon and the profile's own Stats button showed
   at the same time from 901px. The profile one is now phones-only (`follow.css`); on phones the header icons are hidden.

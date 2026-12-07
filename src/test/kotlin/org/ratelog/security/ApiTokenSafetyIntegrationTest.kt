@@ -95,6 +95,7 @@ class ApiTokenSafetyIntegrationTest {
     @Autowired lateinit var users: InMemoryUserRepository
     @Autowired lateinit var tokens: InMemoryApiTokenRepository
     @Autowired lateinit var passwordEncoder: PasswordEncoder
+    @Autowired lateinit var throttle: LoginThrottle
     private lateinit var mvc: MockMvc
 
     @BeforeEach
@@ -147,6 +148,21 @@ class ApiTokenSafetyIntegrationTest {
         assertEquals(401, apiStatus(old), "the old token stops working")
         assertEquals(200, apiStatus(otherUsersToken), "other accounts keep theirs")
         assertEquals(200, apiStatus(tokenFor(user)), "a new token works")
+    }
+
+    @Test
+    fun `a rename to a name with control or invisible characters is refused`() {
+        // Fork (2026-12-07): the sign-in lock reads names without them, so no account may hold one.
+        val user = anAccount()
+        val session = signedIn(user)
+        listOf("\u0001${user.username.value}", "${user.username.value}\u200B", "new\uFEFFname").forEach { name ->
+            val result = mvc.perform(
+                post("/edit-profile").session(session).param("_csrf", csrf(session))
+                    .param("username", name).param("email", user.email.value).param("currentPassword", "correct-horse")
+            ).andReturn()
+            assertEquals("edit.error.invalid.username.format", flash(result, "error"), name)
+        }
+        assertEquals(user.username, users.findById(user.id!!)!!.username)
     }
 
     @Test
@@ -256,5 +272,25 @@ class ApiTokenSafetyIntegrationTest {
                 .param("username", user.username.value).param("password", "correct-horse").param("_csrf", csrf(fresh))
         ).andReturn()
         assertEquals(SecurityConfig.LOCKED_URL, signIn.response.redirectedUrl, "the sign-in form is locked for that address too")
+    }
+
+    @Test
+    fun `outsiders' failures from elsewhere don't stop the signed-in owner from making a token`() {
+        // Fork (2026-12-07): the token form checks the owner's lock (per account and address), not the username-wide ceiling.
+        val user = anAccount()
+        val session = signedIn(user)
+        repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME_EVERYWHERE) { i -> throttle.recordFailure("\u0001" + user.username.value, "192.0.2.${i % 250}") }
+
+        val fresh = MockHttpSession()
+        val newBrowser = mvc.perform(
+            post("/login/process").session(fresh).header("X-Real-IP", "203.0.113.250")
+                .param("username", user.username.value).param("password", "correct-horse").param("_csrf", csrf(fresh))
+        ).andReturn()
+        assertEquals(SecurityConfig.LOCKED_URL, newBrowser.response.redirectedUrl, "the ceiling still stops sign-ins from new browsers")
+
+        val made = createToken(session, "correct-horse")
+        val raw = flash(made, "newToken") as String
+        assertEquals(200, apiStatus(raw), "the owner still makes a working token")
+        assertEquals("api.token.error.password", flash(createToken(session, "a-wrong-one"), "error"), "and a wrong password is still refused")
     }
 }

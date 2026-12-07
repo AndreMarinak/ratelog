@@ -28,7 +28,8 @@ class ListOrderInterceptorTest {
     private val f = ListOrderFixture()
     private val owner = UserFactory.aUser(id = 1)
     private val other = UserFactory.aUser(id = 2)
-    private val detailHandler = GetListDetailHandler(f.lists, f.p.movies, f.p.shows)
+    private val detailHandler = GetListDetailHandler(f.lists, f.p.movies, f.p.shows,
+        org.ratelog.customlist.titles.ListTitleNames(org.ratelog.test.InMemoryMovieDescriptionRepository(), org.ratelog.test.InMemoryTvDescriptionRepository()))
     private var viewer: User? = owner
     private val interceptor = ListOrderInterceptor(f.options, f.p.progressRepository) { viewer }
 

@@ -22,7 +22,8 @@ class MoveListItemControllerTest {
         setDefaultEncoding("UTF-8")
         setFallbackToSystemLocale(false)
     }
-    private val controller = MoveListItemController(f.move, f.lists, f.p.movies, f.p.shows, messages)
+    private val controller = MoveListItemController(f.move, f.lists, f.p.movies, f.p.shows, messages,
+        org.ratelog.customlist.titles.ListTitleNames(org.ratelog.test.InMemoryMovieDescriptionRepository(), org.ratelog.test.InMemoryTvDescriptionRepository()))
     private val owner = UserFactory.aUser(id = 1)
     private val other = UserFactory.aUser(id = 2)
 

@@ -57,6 +57,13 @@ class LoginThrottle(
     }
 
     /**
+     * For a password check by the signed-in owner (the API token form, fork 2026-12-07): only the per-(account,
+     * address) and per-address locks. The username-wide ceiling is left out, as for a known device, so outsiders'
+     * failures elsewhere can't stop the owner; the delay, the one-at-a-time gate and failure counting still apply.
+     */
+    fun isLockedForOwner(username: String?, ip: String?): Boolean = isLocked(username, ip) { true }
+
+    /**
      * Runs [block] while holding [username]'s gate, waiting at most [wait] for an earlier sign-in of the same username to
      * finish; null (and [block] not run) when the wait runs out.
      */
@@ -151,8 +158,9 @@ class LoginThrottle(
 
     private fun ipOf(ip: String?): String? = ip?.trim()?.takeIf { it.isNotEmpty() }?.let(ClientIpResolver::groupKey)?.take(MAX_KEY_LENGTH)
 
+    /** Fork (2026-12-07): every spelling that could reach one account shares its key ([LoginUsername.key]). */
     private fun usernameKey(username: String?): String? =
-        username?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.take(MAX_KEY_LENGTH)?.let { USER_PREFIX + it }
+        LoginUsername.key(username)?.take(MAX_KEY_LENGTH)?.let { USER_PREFIX + it }
 
     private fun logLock(key: String, limit: Int) {
         val minutes = lockDuration.toMinutes()

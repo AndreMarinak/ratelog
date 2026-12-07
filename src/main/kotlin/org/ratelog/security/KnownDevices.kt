@@ -44,7 +44,9 @@ class KnownDevices(
 
     /** True when the request carries a valid, unexpired known-device cookie of the account named [username]. */
     fun isKnown(request: HttpServletRequest, username: String?): Boolean {
-        val name = username?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        // Fork (2026-12-07): the login form's reading of the name (LoginUsername); hidden characters never match.
+        if (LoginUsername.hasHidden(username)) return false
+        val name = LoginUsername.trimmed(username)?.takeIf { it.isNotEmpty() } ?: return false
         val now = clock.instant().epochSecond
         return request.cookies.orEmpty().filter { it.name.startsWith(COOKIE_PREFIX) }.take(MAX_COOKIES).any { cookie ->
             val parts = cookie.value.split('.')

@@ -20,4 +20,10 @@ interface TvDescriptionRepository {
     fun findAllByTmdbId(tmdbId: TmdbId): List<TvDescription>
     fun existsAnyByTmdbId(tmdbId: TmdbId): Boolean
     fun saveAll(descriptions: List<TvDescription>)
+
+    /** Fork (2026-12-07): as `MovieDescriptionRepository.findTitles`: names in [lang], else English, for many shows. */
+    fun findTitles(tmdbIds: Collection<TmdbId>, lang: Lang): Map<TmdbId, Title> =
+        tmdbIds.distinct().mapNotNull { id ->
+            (findByTmdbIdAndLang(id, lang) ?: findByTmdbIdAndLang(id, Lang.en))?.let { id to it.name }
+        }.toMap()
 }

@@ -1,6 +1,9 @@
 package org.ratelog.customlist.share
 
+import org.ratelog.Lang
+import org.ratelog.MediaType
 import org.ratelog.customlist.CustomList
+import org.ratelog.customlist.titles.ListTitleNames
 import org.springframework.data.jdbc.repository.query.Query
 import org.springframework.data.relational.core.mapping.Column
 import org.springframework.data.repository.Repository
@@ -11,9 +14,14 @@ data class SharedListHeader(
     val facts: ListShareFacts,
     val name: String,
     val numbered: Boolean,
+    /** The owner's metadata language: the titles' names for a signed-out visitor (fork, 2026-12-07). */
+    val ownerLang: Lang = Lang.en,
 )
 
-/** One title: what is stored locally when it was added (title, year, poster path), in list order. */
+/**
+ * One title: what is stored locally when it was added (year, poster path, and its name in the language asked for, else
+ * English, else the original title), in list order.
+ */
 data class SharedListItem(
     val mediaType: String,
     val tmdbId: Int,
@@ -28,8 +36,8 @@ interface SharedListRepository {
 
     fun header(listId: CustomList.Id): SharedListHeader?
 
-    /** The titles in list order (position, then id: the order ranks are counted in). */
-    fun items(listId: CustomList.Id): List<SharedListItem>
+    /** The titles in list order (position, then id: the order ranks are counted in), named in [lang]. */
+    fun items(listId: CustomList.Id, lang: Lang): List<SharedListItem>
 }
 
 data class SharedListHeaderRow(
@@ -38,6 +46,7 @@ data class SharedListHeaderRow(
     @Column("is_public") val isPublic: Boolean,
     @Column("is_official") val isOfficial: Boolean,
     val numbered: Boolean,
+    @Column("owner_lang") val ownerLang: String?,
 )
 
 data class SharedListItemRow(
@@ -57,7 +66,8 @@ interface SharedListDAO : Repository<SharedListMarker, Long> {
         """
         SELECT cl.id AS id, cl.name AS name, cl.is_public AS is_public,
                EXISTS (SELECT 1 FROM official_lists o WHERE o.list_id = cl.id) AS is_official,
-               COALESCE((SELECT opt.numbered FROM custom_list_options opt WHERE opt.list_id = cl.id), true) AS numbered
+               COALESCE((SELECT opt.numbered FROM custom_list_options opt WHERE opt.list_id = cl.id), true) AS numbered,
+               (SELECT u.metadata_lang FROM users u WHERE u.id = cl.user_id) AS owner_lang
         FROM custom_lists cl
         WHERE cl.id = :listId
         """
@@ -84,15 +94,29 @@ interface SharedListDAO : Repository<SharedListMarker, Long> {
 @SpringRepository
 class SharedListRepositoryImpl(
     private val dao: SharedListDAO,
+    private val titleNames: ListTitleNames,
 ) : SharedListRepository {
 
     override fun facts(listId: CustomList.Id): ListShareFacts? = header(listId)?.facts
 
     override fun header(listId: CustomList.Id): SharedListHeader? = dao.findHeader(listId.value)?.let {
-        SharedListHeader(ListShareFacts(CustomList.Id(it.id), it.isPublic, it.isOfficial), it.name, it.numbered)
+        SharedListHeader(
+            ListShareFacts(CustomList.Id(it.id), it.isPublic, it.isOfficial), it.name, it.numbered,
+            it.ownerLang?.let(Lang::parse) ?: Lang.en,
+        )
     }
 
-    override fun items(listId: CustomList.Id): List<SharedListItem> = dao.findItems(listId.value).map {
-        SharedListItem(it.mediaType, it.tmdbId ?: 0, it.title ?: "Unknown", it.year, it.posterPath)
+    override fun items(listId: CustomList.Id, lang: Lang): List<SharedListItem> {
+        val rows = dao.findItems(listId.value)
+        val names = titleNames.lookup(
+            rows.filter { it.mediaType == MediaType.movie.name }.mapNotNull { it.tmdbId },
+            rows.filter { it.mediaType == MediaType.tvshow.name }.mapNotNull { it.tmdbId },
+            lang,
+        )
+        return rows.map {
+            val type = if (it.mediaType == MediaType.movie.name) MediaType.movie else MediaType.tvshow
+            val title = it.tmdbId?.let { id -> names.of(type, id, it.title) } ?: it.title
+            SharedListItem(it.mediaType, it.tmdbId ?: 0, title ?: "Unknown", it.year, it.posterPath)
+        }
     }
 }

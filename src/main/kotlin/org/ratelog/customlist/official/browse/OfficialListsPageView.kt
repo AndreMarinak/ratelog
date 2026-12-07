@@ -3,6 +3,7 @@ package org.ratelog.customlist.official.browse
 import org.ratelog.MediaType
 import org.ratelog.customlist.browse.ListCardView
 import org.ratelog.customlist.official.OfficialCategory
+import org.ratelog.customlist.official.web.OfficialListOrigin
 import org.ratelog.customlist.official.web.OfficialListsRowView
 import org.ratelog.customlist.official.web.OfficialListsType
 import org.ratelog.customlist.official.web.toOfficialCard
@@ -76,7 +77,7 @@ data class OfficialListsPageView(
             readOnly: Boolean = false,
             savedRequested: Boolean = false,
         ): OfficialListsPageView =
-            build(lists, requested, type, savedRequested && !readOnly).let { if (readOnly) it.readOnly() else it }
+            build(lists, requested, type, savedRequested && !readOnly).let { if (readOnly) it.readOnly() else it.withOrigin(type) }
 
         private fun build(
             lists: List<OfficialListProgress>,
@@ -160,6 +161,20 @@ data class OfficialListsPageView(
                 savedRow = null,
                 rows = rows.map { row -> row.copy(cards = row.cards.map { it.plain() }) },
                 cards = cards.map { it.plain() },
+            )
+        }
+
+        /**
+         * Signed in (fork, 2026-12-07): every card's link says it was opened from this page and tab
+         * (`/list/7?from=official&cat=series`), so the list's "← Official lists" survives reloads and mode switches.
+         */
+        private fun OfficialListsPageView.withOrigin(type: MediaType?): OfficialListsPageView {
+            val query = OfficialListOrigin(category = active, saved = savedActive, type = type).query
+            fun ListCardView.marked() = copy(openQuery = query)
+            return copy(
+                savedRow = savedRow?.let { row -> row.copy(cards = row.cards.map { it.marked() }) },
+                rows = rows.map { row -> row.copy(cards = row.cards.map { it.marked() }) },
+                cards = cards.map { it.marked() },
             )
         }
 

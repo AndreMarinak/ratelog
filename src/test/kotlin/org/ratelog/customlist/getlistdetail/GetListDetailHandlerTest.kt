@@ -5,7 +5,15 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.ratelog.ListName
 import org.ratelog.customlist.CustomList
+import org.ratelog.Lang
+import org.ratelog.Overview
+import org.ratelog.Title
+import org.ratelog.customlist.titles.ListTitleNames
+import org.ratelog.movie.MovieDescription
 import org.ratelog.test.InMemoryCustomListRepository
+import org.ratelog.test.InMemoryMovieDescriptionRepository
+import org.ratelog.test.InMemoryTvDescriptionRepository
+import org.ratelog.tvshow.TvDescription
 import org.ratelog.test.InMemoryMovieRepository
 import org.ratelog.test.InMemoryTvShowRepository
 import org.ratelog.user.User
@@ -16,13 +24,15 @@ class GetListDetailHandlerTest {
     private lateinit var movieRepository: InMemoryMovieRepository
     private lateinit var tvShowRepository: InMemoryTvShowRepository
     private lateinit var handler: GetListDetailHandler
+    private val movieDescriptions = InMemoryMovieDescriptionRepository()
+    private val tvDescriptions = InMemoryTvDescriptionRepository()
 
     @BeforeEach
     fun setUp() {
         customListRepository = InMemoryCustomListRepository()
         movieRepository = InMemoryMovieRepository()
         tvShowRepository = InMemoryTvShowRepository()
-        handler = GetListDetailHandler(customListRepository, movieRepository, tvShowRepository)
+        handler = GetListDetailHandler(customListRepository, movieRepository, tvShowRepository, ListTitleNames(movieDescriptions, tvDescriptions))
     }
 
     @Test
@@ -121,5 +131,32 @@ class GetListDetailHandlerTest {
         assertEquals(listOf(true, true, false, false), items.map { it.isFollowed }, "only the viewer's follows")
         assertEquals(1995, items[0].year)
         assertEquals(listOf(false, false, false, false), handler.handle(GetListDetailQuery(list.id!!, null)).getOrNull()!!.items.map { it.isFollowed })
+    }
+
+    @Test
+    fun `titles show in the viewer's metadata language, else English, else the original title`() {
+        // Fork (2026-12-07): list pages showed the original title ("千と千尋の神隠し"), unlike title pages and tiles.
+        val spirited = movieRepository.save(org.ratelog.test.MovieFactory.aMovie(tmdbId = 129, originalTitle = "千と千尋の神隠し"))
+        val amelie = movieRepository.save(org.ratelog.test.MovieFactory.aMovie(tmdbId = 194, originalTitle = "Le Fabuleux Destin d'Amélie Poulain"))
+        val untranslated = movieRepository.save(org.ratelog.test.MovieFactory.aMovie(tmdbId = 555, originalTitle = "Original Only"))
+        val money = tvShowRepository.save(org.ratelog.test.TvShowFactory.aTvShow(tmdbId = 71446, originalName = "La casa de papel"))
+        movieDescriptions.saveAll(listOf(
+            MovieDescription(null, spirited.tmdbId, Lang.en, Title("Spirited Away"), null),
+            MovieDescription(null, spirited.tmdbId, Lang.de, Title("Chihiros Reise ins Zauberland"), Overview("x")),
+            MovieDescription(null, amelie.tmdbId, Lang.en, Title("Amélie"), null),
+        ))
+        tvDescriptions.saveAll(listOf(TvDescription(null, money.tmdbId, Lang.en, Title("Money Heist"), null)))
+        val list = customListRepository.save(CustomList(id = null, userId = User.Id(1), name = ListName("World"), isPublic = true, createdAtEpochMs = 0L))
+        listOf(spirited.id!!.value to org.ratelog.MediaType.movie, amelie.id!!.value to org.ratelog.MediaType.movie,
+            untranslated.id!!.value to org.ratelog.MediaType.movie, money.id!!.value to org.ratelog.MediaType.tvshow).forEachIndexed { i, (id, type) ->
+            customListRepository.addItem(org.ratelog.customlist.CustomListItem(null, list.id!!, id, type, i + 1, 0L))
+        }
+
+        val english = handler.handle(GetListDetailQuery(list.id!!, User.Id(2), Lang.en)).getOrNull()!!.items
+        val german = handler.handle(GetListDetailQuery(list.id!!, User.Id(2), Lang.de)).getOrNull()!!.items
+
+        assertEquals(listOf("Spirited Away", "Amélie", "Original Only", "Money Heist"), english.map { it.title })
+        assertEquals(listOf("Chihiros Reise ins Zauberland", "Amélie", "Original Only", "Money Heist"), german.map { it.title },
+            "the viewer's language first, English when it has none")
     }
 }

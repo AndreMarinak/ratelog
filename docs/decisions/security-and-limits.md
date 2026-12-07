@@ -37,7 +37,9 @@ The user approved five fixes on 2026-12-07 after a private review of the API tok
   alone (an unlocked laptop, a copied remember-me cookie) can no longer make a lasting key. A wrong or missing password
   makes no token ("Wrong password. No token was created."). Wrong passwords count as failed sign-ins in
   `security/LoginThrottle` (the same username and address), and while a sign-in lock applies the form answers "Too many
-  wrong passwords. Wait 15 minutes" even for the right one. The login form's other protections apply too: checks for one
+  wrong passwords. Wait 15 minutes" even for the right one. *(Since 2026-12-07 the lock checked there is the owner's: the
+  per-(account, address) and per-address locks, not the username-wide ceiling, see "One reading of a username" below.)*
+  The login form's other protections apply too: checks for one
   username run one at a time (`LoginThrottle.oneAtATime`, the lock re-checked inside, so parallel requests from one session
   get no more guesses than the lock allows), the delay for failures from other addresses runs before the password is
   compared, and a check that waits more than 6 s gets "Another password check for this account is running". The password
@@ -94,6 +96,18 @@ issues). What changed and why:
     the username-wide ceiling; the per-address locks and the delay still apply.
   - A correct password clears that username's failure counts but never ends a running lock. Lock events are logged with
     a masked username (`ad…(5)`) and a shortened address (`203.0.113.x`), never a password.
+  - **One reading of a username** (2026-12-07, after a private review; `security/LoginUsername`). The form login trims
+    every character up to U+0020 from the typed name, while the lock trimmed only whitespace, so one account could be
+    tried under spellings with control characters, each with counters of its own. Now every counter, the one-at-a-time
+    gate and the known-device check key on one form: control, format (zero-width, joiners, direction marks, BOM) and
+    other invisible characters dropped, whitespace trimmed, lowercased. A typed name holding such a character is refused
+    before the password check (counted as a failed sign-in under that key, "/login?error=true"); usernames are
+    `[a-zA-Z0-9_-]{3,50}` on signup, account creation and rename (`Username.parse`), so no account can hold one, and
+    authentication reads the same trimmed name the lock does.
+  - **The API token form checks the owner's lock** (`LoginThrottle.isLockedForOwner`, 2026-12-07): the per-(account,
+    address) and per-address locks only, as for a known device. The username-wide ceiling, which anyone can fill from
+    other addresses, no longer stops a signed-in owner from making a token; wrong passwords there still count, and the
+    delay and the one-at-a-time gate still apply.
 - **Client address** (`security/ClientIpResolver`, `RATELOG_CLIENT_IP_STRATEGY`). A header a client can send is no longer
   trusted blindly. **Default `header`** (`RATELOG_CLIENT_IP_HEADER`, `X-Real-IP`), checked live on 2026-12-07:
   - Railway's edge replaces a client-sent `X-Real-IP` with the real address.

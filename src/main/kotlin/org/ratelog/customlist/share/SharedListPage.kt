@@ -1,5 +1,6 @@
 package org.ratelog.customlist.share
 
+import org.ratelog.Lang
 import org.ratelog.customlist.CustomList
 import org.ratelog.customlist.share.link.ShareLinkTarget
 import org.ratelog.user.login.LoginNext
@@ -53,7 +54,7 @@ class SharedListPage(
     fun render(listId: CustomList.Id, model: Model): String {
         val header = lists.header(listId)
         if (header == null || !ListSharePolicy.isShareable(header.facts)) return "redirect:/login"
-        val items = lists.items(listId)
+        val items = lists.items(listId, header.ownerLang)
         val movies = items.count { it.mediaType == "movie" }
         val view = view(header, items, self = "/list/${listId.value}", ownerName = null, signedIn = false)
         model.addAttribute("sharedList", view)
@@ -65,11 +66,12 @@ class SharedListPage(
      * A list opened through its owner's secret link `/s/{token}` (private share links, 2026-12-07): the same read-only
      * page, plus "A list by {owner}" (user: "I like 'A list by andre', and can include the list name and order and
      * details of the list. Not rating or seen marks."). Signed in (someone other than the owner), the app's header and
-     * title links. Stored data only, like the official page. False when the list is gone.
+     * title links. Stored data only, like the official page. False when the list is gone. Titles are named in the
+     * signed-in viewer's metadata language ([viewerLang]), else in the owner's (2026-12-07).
      */
-    fun renderLink(target: ShareLinkTarget, signedIn: Boolean, model: Model): Boolean {
+    fun renderLink(target: ShareLinkTarget, signedIn: Boolean, model: Model, viewerLang: Lang? = null): Boolean {
         val header = lists.header(target.listId) ?: return false
-        val items = lists.items(target.listId)
+        val items = lists.items(target.listId, viewerLang?.takeIf { signedIn } ?: header.ownerLang)
         val movies = items.count { it.mediaType == "movie" }
         val token = target.token
         model.addAttribute("sharedList", view(header, items, self = SharePaths.link(token), ownerName = target.ownerName, signedIn = signedIn))

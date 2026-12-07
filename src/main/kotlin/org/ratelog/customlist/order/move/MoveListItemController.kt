@@ -5,6 +5,7 @@ import org.ratelog.annotations.CurrentUser
 import org.ratelog.customlist.CustomList
 import org.ratelog.customlist.CustomListItem
 import org.ratelog.customlist.CustomListRepository
+import org.ratelog.customlist.titles.ListTitleNames
 import org.ratelog.movie.Movie
 import org.ratelog.movie.MovieRepository
 import org.ratelog.tvshow.TvShow
@@ -44,6 +45,7 @@ class MoveListItemController(
     private val movieRepository: MovieRepository,
     private val tvShowRepository: TvShowRepository,
     private val messages: MessageSource,
+    private val titleNames: ListTitleNames,
 ) {
     @PostMapping("/list/{id}/item/{itemId}/move")
     fun move(
@@ -101,12 +103,12 @@ class MoveListItemController(
                     MoveListItemError.ItemNotFound -> Outcome.Failed(HttpStatus.NOT_FOUND, "list.order.error.item")
                 }
             },
-            { moved -> Outcome.Moved(moved, movedMessage(moved)) },
+            { moved -> Outcome.Moved(moved, movedMessage(moved, user)) },
         )
     }
 
-    private fun movedMessage(moved: ListItemMoved): String {
-        val title = customListRepository.findItemById(moved.itemId)?.let { titleOf(it) }
+    private fun movedMessage(moved: ListItemMoved, user: User): String {
+        val title = customListRepository.findItemById(moved.itemId)?.let { titleOf(it, user) }
         return when {
             title == null -> message("list.order.moved.untitled", moved.to)
             moved.from == moved.to -> message("list.order.unchanged", title, moved.to)
@@ -114,10 +116,12 @@ class MoveListItemController(
         }
     }
 
-    /** The title as the list page shows it (the original title, like GetListDetailHandler). */
-    private fun titleOf(item: CustomListItem): String? = when (item.mediaType) {
-        MediaType.movie -> movieRepository.findById(Movie.Id(item.mediaId))?.originalTitle?.value
-        MediaType.tvshow -> tvShowRepository.findById(TvShow.Id(item.mediaId))?.originalName?.value
+    /** The title as the list page shows it (in the viewer's metadata language, like GetListDetailHandler). */
+    private fun titleOf(item: CustomListItem, user: User): String? = when (item.mediaType) {
+        MediaType.movie -> movieRepository.findById(Movie.Id(item.mediaId))
+            ?.let { titleNames.of(MediaType.movie, it.tmdbId.value, it.originalTitle.value, user.metadataLang) }
+        MediaType.tvshow -> tvShowRepository.findById(TvShow.Id(item.mediaId))
+            ?.let { titleNames.of(MediaType.tvshow, it.tmdbId.value, it.originalName.value, user.metadataLang) }
     }
 
     private fun message(key: String, vararg args: Any): String =

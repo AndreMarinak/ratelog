@@ -164,6 +164,9 @@ class ManagerRoleTest {
 
         assertEquals("security.password.too.short", attempt("friend", "friend@example.com", "short"))
         assertEquals("admin.error.invalid.username", attempt("x", "friend@example.com", "long-password"))
+        // Fork (2026-12-07): no control or invisible characters in a new name (the sign-in lock relies on it).
+        assertEquals("admin.error.invalid.username", attempt("\u0001friend", "friend@example.com", "long-password"))
+        assertEquals("admin.error.invalid.username", attempt("fri\u200Bend", "friend@example.com", "long-password"))
         assertEquals("admin.error.invalid.email", attempt("friend", "not-an-email", "long-password"))
         assertEquals("admin.error.username.exists", attempt("plain", "other@example.com", "long-password"))
         assertNull(users.findByUsername(Username("friend")))

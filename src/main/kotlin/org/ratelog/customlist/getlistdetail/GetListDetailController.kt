@@ -23,7 +23,7 @@ class GetListDetailController(
         // Fork (share links, 2026-12-06): signed out = the lean read-only page of a shareable list (SecurityConfig only
         // lets those through), built from stored data only.
         if (user == null) return sharedListPage.render(CustomList.Id(id), model)
-        val query = GetListDetailQuery(CustomList.Id(id), user.id)
+        val query = GetListDetailQuery(CustomList.Id(id), user.id, user.metadataLang)
         return handler.handle(query).fold(
             { error ->
                 val message = when (error) {

@@ -1,5 +1,6 @@
 package org.ratelog.security
 
+import org.ratelog.SecurityConfig
 import jakarta.servlet.Filter
 import jakarta.servlet.http.Cookie
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -114,6 +115,49 @@ class LoginLockIntegrationTest {
         users.updateCredentials(user.id!!, user.username, user.email, passwordEncoder.encode("a-new-password"))
         assertEquals("/login?error=locked", login(user.username.value, "a-new-password", "203.0.6.$net", cookies = listOf(device)).redirectedUrl,
             "a password change retires every device cookie")
+    }
+
+    @Test
+    fun `a control character or zero-width space in the name no longer gets around a locked pair`() {
+        // Fork (2026-12-07): the form login trims everything up to U+0020, so "\u0001name" signed in as name with fresh counters.
+        val user = aUser()
+        val name = user.username.value
+        val address = "203.0.7.$net"
+        repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME) { login(name, "wrong-$it", address) }
+
+        assertEquals(SecurityConfig.LOCKED_URL, login(name, "correct-horse", address).redirectedUrl)
+        assertEquals(SecurityConfig.LOCKED_URL, login("\u0001$name", "correct-horse", address).redirectedUrl, "control-character prefix")
+        assertEquals(SecurityConfig.LOCKED_URL, login("\u0001\u0002$name\u001F", "correct-horse", address).redirectedUrl)
+        assertEquals(SecurityConfig.LOCKED_URL, login("\u200B$name", "correct-horse", address).redirectedUrl, "zero-width prefix")
+        assertEquals(SecurityConfig.LOCKED_URL, login(name.uppercase() + "\uFEFF", "correct-horse", address).redirectedUrl)
+
+        val elsewhere = "203.0.8.$net"
+        assertEquals("/login?error=true", login("\u0001$name", "correct-horse", elsewhere).redirectedUrl,
+            "a name with hidden characters never signs in, even with the right password")
+        assertEquals("/login?error=true", login("$name\u200B", "correct-horse", elsewhere).redirectedUrl)
+        assertEquals("/", login(name, "correct-horse", elsewhere).redirectedUrl, "the plain name still does")
+    }
+
+    @Test
+    fun `guesses under ever-new hidden prefixes count as one name and lock at the pair limit`() {
+        val user = aUser()
+        val address = "203.0.9.$net"
+        val answers = (1..LoginThrottle.MAX_FAILURES_PER_USERNAME + 2).map { k ->
+            val prefix = if (k % 2 == 0) "\u0001".repeat(k) else "\u200C".repeat(k)
+            login(prefix + user.username.value, "guess-$k", address).redirectedUrl
+        }
+        assertTrue(answers.take(LoginThrottle.MAX_FAILURES_PER_USERNAME - 1).all { it == "/login?error=true" }, answers.toString())
+        assertTrue(answers.drop(LoginThrottle.MAX_FAILURES_PER_USERNAME - 1).all { it == SecurityConfig.LOCKED_URL }, answers.toString())
+    }
+
+    @Test
+    fun `the username-wide ceiling holds whatever hidden characters fill it or try to pass it`() {
+        val user = aUser()
+        val name = user.username.value
+        repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME_EVERYWHERE) { i -> throttle.recordFailure("\u200B$name", "192.0.2.${i % 250}") }
+
+        assertEquals(SecurityConfig.LOCKED_URL, login(name, "correct-horse", "203.0.10.$net").redirectedUrl, "a new browser")
+        assertEquals(SecurityConfig.LOCKED_URL, login("\u0002$name", "correct-horse", "203.0.10.$net").redirectedUrl)
     }
 
     private fun deviceCookie(response: MockHttpServletResponse, user: User): Cookie {

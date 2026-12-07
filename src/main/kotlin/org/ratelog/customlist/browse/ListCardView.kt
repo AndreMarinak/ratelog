@@ -22,7 +22,15 @@ data class ListCardView(
     val saved: Boolean? = null,
     /** Its place in its section before saved lists moved up: where saved-lists.js puts it back when it is un-saved. */
     val baseOrder: Int = 0,
+    /**
+     * Added to the card's link only (fork, 2026-12-07): the Official lists page's cards say where the list was opened
+     * from (`from=official&cat=series`, `OfficialListOrigin`), so its back link survives reloads. Null elsewhere.
+     */
+    val openQuery: String? = null,
 ) {
+    /** Where the card goes: [href] plus [openQuery]. [href] stays the list's own path (the Save toggle posts under it). */
+    val openHref: String get() = if (openQuery == null) href else "$href?$openQuery"
+
     /** POST target of the Save toggle (SetListSavedController). */
     val saveHref: String get() = "$href/saved"
 

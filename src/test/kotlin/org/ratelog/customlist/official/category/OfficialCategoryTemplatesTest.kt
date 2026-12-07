@@ -105,6 +105,18 @@ class OfficialCategoryTemplatesTest {
     }
 
     @Test
+    fun `signed in, cards say they were opened from this tab, the Save toggle and logged-out cards are unchanged`() {
+        // Fork (2026-12-07): the list's "← Official lists" back link reads the origin from its own URL, so it survives reloads.
+        val tab = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, OfficialCategory.SERIES, null)))
+        assertTrue(Regex("""class="list-tile" href="/list/\d+\?from=official&amp;cat=series"""").containsMatchIn(tab), tab)
+        assertFalse(Regex("""/saved\?from""").containsMatchIn(tab), "the Save toggle still posts to /list/{id}/saved")
+        val all = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, null, org.ratelog.MediaType.tvshow)))
+        assertTrue(Regex("""class="list-tile" href="/list/\d+\?from=official&amp;ctype=tv"""").containsMatchIn(all))
+        val loggedOut = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, null, null, readOnly = true)))
+        assertFalse(loggedOut.contains("from=official"), "share views keep plain list links")
+    }
+
+    @Test
     fun `the Lists tab row has a line to the series lists`() {
         val row = OfficialListsRowView.of(lists.take(2), id = "official-lists")!!.copy(total = 4, seriesLink = OfficialSeriesLink("/lists/official?category=series", 19))
         val html = render("fragments/official-lists", "listsSection", mapOf("row" to row))

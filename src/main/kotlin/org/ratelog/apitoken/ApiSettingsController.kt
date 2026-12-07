@@ -87,10 +87,12 @@ class ApiSettingsController(
         // Fork (2026-12-07): the account password is asked for, under the sign-in throttle (security/LoginThrottle), with
         // the login form's protections: one check at a time per username (the lock is re-checked inside, so parallel
         // requests can't slip past it), and the delay for failures from other addresses before the password is compared.
+        // Fork (2026-12-07): the lock checked here is the owner's (per account and address, and per address): the
+        // username-wide ceiling, which anyone can fill from elsewhere, doesn't stop the signed-in owner (as a known device).
         val username = user.username.value
         val ip = clientIp.resolve(request)
         val outcome = loginThrottle.oneAtATime(username, LoginThrottleFilter.GATE_WAIT) {
-            if (loginThrottle.isLocked(username, ip)) return@oneAtATime Either.Left("api.token.error.locked")
+            if (loginThrottle.isLockedForOwner(username, ip)) return@oneAtATime Either.Left("api.token.error.locked")
             loginThrottle.delayFor(username, ip).takeIf { !it.isZero }?.let(pause)
             createHandler.handle(CreateApiTokenCommand(user.id!!, name, password.orEmpty())).mapLeft { error ->
                 if (error == CreateApiTokenError.WrongPassword && !password.isNullOrEmpty()) loginThrottle.recordFailure(username, ip)
@@ -98,7 +100,7 @@ class ApiSettingsController(
                     CreateApiTokenError.InvalidName -> "api.token.error.name"
                     CreateApiTokenError.TokenLimitExceeded -> "api.token.error.limit"
                     CreateApiTokenError.WrongPassword ->
-                        if (loginThrottle.isLocked(username, ip)) "api.token.error.locked" else "api.token.error.password"
+                        if (loginThrottle.isLockedForOwner(username, ip)) "api.token.error.locked" else "api.token.error.password"
                 }
             }
         } ?: Either.Left("api.token.error.busy")

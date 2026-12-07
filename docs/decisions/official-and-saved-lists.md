@@ -32,6 +32,8 @@
 - **Official cards show no owner**: the badge takes the owner / visibility slot, so the list reads as the site's (Letterboxd shows
   its official lists the same way), with the viewer's "9/25 seen". For the same reason the list page's back link reads "← Lists"
   on an official list instead of "← admin's profile" (`OfficialListBackLinkInterceptor`, set after the list advices ran).
+  Opened from `/lists/official` it reads "← Official lists" and goes back to the same tab, kept in the list's URL across
+  reloads and modes since 2026-12-07 ([navigation-and-reloads.md](navigation-and-reloads.md#an-official-list-remembers-it-was-opened-from-official-lists-2026-12-07)).
 - **Order: most recently active first** (created, or a title added), the rule every other list section uses. Empty official lists
   are shown, unlike empty public lists, because an admin picked them. *(Except on Discover since 2026-11-23: an empty list has
   neither a movie nor a show, so it is in neither mode's row; see "Discover's Official lists follow Movies / TV".)*
@@ -256,3 +258,29 @@ order and details of the list. Not rating or seen marks." Code: `customlist/shar
   Storing only a hash would mean the owner could never re-share the link without making a new one.
 - **API:** `shareLink` on `GET /api/v1/lists/{id}` (owner only), `POST /api/v1/lists/{id}/share-link` (always a new link:
   create or rotate) and `DELETE` (turn off). See [api.md](../api.md#share-links).
+
+## Lists name titles in your language, share views too (2026-12-07)
+
+A review on 2026-12-07 found list pages showing original-language titles ("千と千尋の神隠し" for Spirited Away, "El laberinto
+del fauno") while title pages, tiles, Ratings and the Watchlist show the English ones. The list page and the share views read
+the original title; everything else reads the stored translation. Code: `customlist/titles/` (`ListTitleNames`,
+`ListTitleTranslationsBackfill`, `MissingTranslationsRepository`), `GetListDetailHandler`, `SharedListRepository`,
+`SharedListPage`, `MoveListItemController`; bulk lookups `findTitles` on `MovieDescriptionRepository` /
+`TvDescriptionRepository`. No migration.
+
+- **One rule for every list view: the title in the viewer's metadata language, else English, else the original title**
+  (the Watchlist's and the API's rule). It covers the list page and its tiles (signed in, official or not), Sort by title,
+  the Edit order toast, the logged-out official list page (`/list/{id}`), secret links (`/s/{token}`) and the image they
+  are drawn from. The title page shows no original-title line, so lists don't either.
+- **Signed-out views use the list owner's metadata language** (a visitor has none; the owner is the one who shared it). A
+  signed-in visitor of a secret link gets their own. The preview image's text is the list's name and count, so it is
+  unchanged; official list cards show covers only.
+- **Stored data only, two queries per list** (one per type: the asked language's row, else English, `DISTINCT ON`), no
+  TMDB call, so the logged-out pages still cost no API quota (`AnonymousShareViewNoApiCallsTest`). The API already named
+  list items this way, so its fields are unchanged.
+- **Translations are stored when a title is first stored** (title page, `MediaImporter.ensure` on every add from tiles,
+  the API, suggestions and quick add). A title whose lookup failed then has none, and the daily sync only revisits active
+  titles, so **a backfill** (`ListTitleTranslationsBackfill`, ten minutes after start, then daily) fetches the translations
+  of list titles that have none: at most 100 per type per run, re-checked before saving, at the background TMDB pace, and
+  it stops at once without a TMDB key. Once every list title has its translations a run is two queries and no TMDB call.
+
