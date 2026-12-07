@@ -53,16 +53,20 @@ class SetListOfficialHandlerTest {
     }
 
     @Test
-    fun `admins can mark any list, not only their own`() {
+    fun `admins can mark someone else's public list, not a private one`() {
+        // Fork (2026-12-06): only a list the admin can read (public, or its own) can be marked.
         val plainAdmin = f.users.save(UserFactory.aUser(username = "mod", role = Role.ADMIN))
-        val andresList = f.list(f.andre, "Andre's picks", isPublic = false)
+        val andresPublic = f.list(f.andre, "Andre's picks", isPublic = true)
+        val andresPrivate = f.list(f.andre, "Andre's drafts", isPublic = false)
 
-        val change = set(andresList, plainAdmin, official = true)
+        assertTrue(set(andresPublic, plainAdmin, official = true).isRight())
+        assertTrue(f.official.isOfficial(andresPublic.id!!))
+        assertEquals(f.andre.id, f.reload(andresPublic)!!.userId, "the owner doesn't change")
 
-        assertTrue(change.isRight())
-        assertTrue(f.official.isOfficial(andresList.id!!))
-        assertFalse(f.reload(andresList)!!.isPublic, "an admin marking someone's private list doesn't publish it")
-        assertEquals(f.andre.id, f.reload(andresList)!!.userId, "the owner doesn't change")
+        assertEquals(SetListOfficialError.ListNotFound, set(andresPrivate, plainAdmin, official = true).leftOrNull())
+        assertFalse(f.official.isOfficial(andresPrivate.id!!), "nothing changes")
+        f.official.mark(andresPrivate.id!!, 1L)
+        assertTrue(set(andresPrivate, plainAdmin, official = false).isRight(), "un-marking still reaches a hidden official list")
     }
 
     @Test

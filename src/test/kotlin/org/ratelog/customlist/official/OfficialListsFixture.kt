@@ -40,8 +40,13 @@ class OfficialListsFixture {
         return p.lists.findById(list.id!!)!!
     }
 
-    fun markOfficial(list: CustomList, by: User = admin) =
-        setOfficial.handle(SetListOfficial(list.id!!, by.id!!, official = true)).getOrNull()!!
+    /**
+     * Marks [list] official. Since 2026-12-06 an admin can't mark someone else's private list; such a hidden official
+     * list still happens (marked while public, then made private by its owner), so the fixture marks it directly.
+     */
+    fun markOfficial(list: CustomList, by: User = admin): org.ratelog.customlist.official.mark.ListOfficialChange =
+        if (list.isPublic || list.userId == by.id) setOfficial.handle(SetListOfficial(list.id!!, by.id!!, official = true)).getOrNull()!!
+        else org.ratelog.customlist.official.mark.ListOfficialChange(list.id!!, true, official.mark(list.id!!, clock.millis()), list.isPublic)
 
     fun reload(list: CustomList): CustomList? = p.lists.findById(list.id!!)
 }

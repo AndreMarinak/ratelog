@@ -172,7 +172,6 @@ class ApiListController(
      * `name` / `isPublic`: the owner only. `isOfficial`: admin tokens only, on any list; sending its current value is
      * a no-op for anyone (so a GET response can be sent back). Everything is checked before anything changes.
      */
-    @PatchMapping("/{id}")
     fun update(@CurrentUser user: User, @PathVariable id: Long, @RequestBody body: UpdateListRequest): ListDetailDto {
         val list = customListRepository.findById(CustomList.Id(id)) ?: throw notFound("List $id not found")
         val listId = list.id!!
@@ -180,8 +179,8 @@ class ApiListController(
         val isAdmin = user.role.isAdminLike
         val official = officialLists.isOfficial(listId)
         val changesOfficial = body.isOfficial != null && body.isOfficial != official
-        // An admin can mark any list and un-mark any official one, hidden (private) ones included.
-        val adminReach = isAdmin && (body.isOfficial == true || (official && body.isOfficial == false))
+        // An admin can mark a list it can read (public, or its own) and un-mark any official one, hidden ones included.
+        val adminReach = isAdmin && ((body.isOfficial == true && list.isPublic) || (official && body.isOfficial == false))
 
         // Others' lists stay hidden (404) unless they are public official lists, or an admin is marking / un-marking.
         if (!isOwner && !(official && list.isPublic) && !adminReach) throw notFound("List $id not found")
@@ -208,6 +207,17 @@ class ApiListController(
         if (changesOfficial && body.isOfficial == true) setOfficial(listId, user, true)
         body.numbered?.let { setNumbered(listId, user, it) }
         return detail(customListRepository.findById(listId)!!, user)
+    }
+
+    /**
+     * Fork (2026-12-06): the HTTP answer to [update]. The list comes back only to a caller who can read it (its owner, or
+     * anyone when it is public); an admin un-marking someone else's hidden list gets just `{id, isOfficial}`.
+     */
+    @PatchMapping("/{id}")
+    fun patch(@CurrentUser user: User, @PathVariable id: Long, @RequestBody body: UpdateListRequest): Any {
+        val updated = update(user, id, body)
+        val ownerId = customListRepository.findById(CustomList.Id(id))?.userId
+        return if (updated.isPublic || ownerId == user.id) updated else mapOf("id" to updated.id, "isOfficial" to updated.isOfficial)
     }
 
     @DeleteMapping("/{id}")
