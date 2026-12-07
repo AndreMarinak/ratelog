@@ -69,6 +69,7 @@ class ApiListControllerProgressTest {
         setListNumberedHandler = SetListNumberedHandler(f.lists, listOptions),
         moveListItemHandler = MoveListItemHandler(f.lists, listOrder),
         setListOrderHandler = SetListOrderHandler(f.lists, listOrder),
+        shareLinks = org.ratelog.customlist.share.link.ShareLinkHandler(f.lists, org.ratelog.test.InMemoryListShareLinkRepository()),
     )
     private val user = UserFactory.aUser(id = 1)
     private val userId = user.id!!
@@ -108,8 +109,9 @@ class ApiListControllerProgressTest {
 
         val json = jacksonObjectMapper().readTree(jacksonObjectMapper().writeValueAsString(controller.list(user, list.id!!.value)))
 
-        assertEquals(setOf("id", "name", "isPublic", "isOfficial", "url", "items", "progress", "numbered", "category"), json.fieldNames().asSequence().toSet())
+        assertEquals(setOf("id", "name", "isPublic", "isOfficial", "url", "items", "progress", "numbered", "category", "shareLink"), json.fieldNames().asSequence().toSet())
         assertFalse(json["isOfficial"].asBoolean())
+        assertTrue(json["shareLink"].isNull, "link sharing is off")
         assertEquals(1, json["progress"]["seen"].asInt())
         assertEquals(1, json["progress"]["total"].asInt())
         val item = json["items"][0]
@@ -152,5 +154,47 @@ class ApiListControllerProgressTest {
         val e = assertThrows<ApiException> { controller.list(user, list.id!!.value) }
         assertEquals(HttpStatus.NOT_FOUND, e.status)
         assertFalse(f.progressRepository.markQueries.get() > 0, "progress isn't read for lists you can't see")
+    }
+
+    // --- Private share links (2026-12-07): owner only ---
+
+    private fun withRequest(block: () -> Unit) {
+        val request = org.springframework.mock.web.MockHttpServletRequest().apply { scheme = "https"; serverName = "ratelog.example"; serverPort = 443 }
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(org.springframework.web.context.request.ServletRequestAttributes(request))
+        try { block() } finally { org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes() }
+    }
+
+    @Test
+    fun `the owner makes, reads, renews and turns off a share link`() = withRequest {
+        val list = f.list(userId, isPublic = false)
+        assertEquals(null, controller.list(user, list.id!!.value).shareLink)
+
+        val first = controller.newShareLink(user, list.id.value).shareLink
+        assertTrue(Regex("""^https://ratelog\.example/s/[A-Za-z0-9_-]{22}$""").matches(first), first)
+        assertEquals(first, controller.list(user, list.id.value).shareLink, "GET shows the link")
+
+        val second = controller.newShareLink(user, list.id.value).shareLink
+        assertTrue(second != first, "POST always makes a fresh link")
+        assertEquals(second, controller.list(user, list.id.value).shareLink)
+
+        assertEquals(HttpStatus.NO_CONTENT, controller.turnOffShareLink(user, list.id.value).statusCode)
+        assertEquals(null, controller.list(user, list.id.value).shareLink)
+        assertEquals(HttpStatus.NO_CONTENT, controller.turnOffShareLink(user, list.id.value).statusCode, "turning off twice is fine")
+    }
+
+    @Test
+    fun `nobody else can see or manage a list's share link`() = withRequest {
+        val list = f.list(userId, isPublic = false)
+        controller.newShareLink(user, list.id!!.value)
+
+        listOf<() -> Unit>(
+            { controller.newShareLink(other, list.id.value) },
+            { controller.turnOffShareLink(other, list.id.value) },
+            { controller.list(other, list.id.value) },
+        ).forEach { call ->
+            val error = org.junit.jupiter.api.assertThrows<org.ratelog.api.ApiException> { call() }
+            assertEquals(HttpStatus.NOT_FOUND, error.status)
+        }
+        assertTrue(controller.list(user, list.id.value).shareLink != null, "still on")
     }
 }

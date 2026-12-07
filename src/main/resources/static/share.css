@@ -1,5 +1,7 @@
 /* Share links (fork, 2026-12-06): the Share button (official lists and /lists/official, signed in and out), the
    logged-out bar (name + Log in), the logged-out list page (templates/list-shared.html) and the "Link copied" toast.
+   Private share links (2026-12-07): the owner's Share form, the "Link sharing: On" menu items, "A list by ..." and the
+   turned-off link page (templates/share-link-gone.html).
    Markup in templates/fragments/share.html, behaviour in share.js. The poster grid itself is watchlist.css / home.css,
    the rank list-progress.css, the title row list-header.css. */
 
@@ -125,6 +127,106 @@
     color: var(--accent);
     font-weight: 700;
     text-underline-offset: 3px;
+  }
+}
+
+/* --- Private share links (2026-12-07) --- */
+/* The owner's Share button sits in a form (it turns link sharing on); the form takes no room of its own. */
+.share-create-form {
+  display: contents;
+}
+
+.share-button[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* "A list by andre" in the meta line of a list opened through its secret link. */
+.shared-owner {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The "⋯" menu: "Link sharing: On" (not a button), then New link / Turn off, set apart from the items above. */
+.share-link-items {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin-top: 5px;
+  padding-top: 5px;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 6px;
+    right: 6px;
+    height: 1px;
+    background: var(--border-strong);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.share-link-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px 6px 10px;
+  color: var(--text);
+
+  svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--accent);
+  }
+}
+
+.share-link-status-text {
+  display: grid;
+  gap: 2px;
+  line-height: 1.25;
+
+  strong {
+    font-weight: 700;
+  }
+
+  small {
+    color: var(--text-soft);
+    font-size: 0.85rem;
+    white-space: normal;
+  }
+}
+
+/* A turned-off or unknown link (templates/share-link-gone.html). */
+.share-gone {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: 520px;
+  margin: 12vh auto 0;
+  padding: 0 8px;
+  text-align: center;
+
+  > svg {
+    width: 40px;
+    height: 40px;
+    color: var(--text-soft);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    line-height: 1.25;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-soft);
   }
 }
 

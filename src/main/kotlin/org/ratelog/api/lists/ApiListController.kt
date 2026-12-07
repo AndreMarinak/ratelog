@@ -53,6 +53,8 @@ import org.ratelog.customlist.removeitem.RemoveFromListHandler
 import org.ratelog.customlist.update.UpdateListCommand
 import org.ratelog.customlist.update.UpdateListError
 import org.ratelog.customlist.update.UpdateListHandler
+import org.ratelog.customlist.share.link.ShareLinkHandler
+import org.ratelog.customlist.share.link.ShareLinkUrl
 import org.ratelog.user.User
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -113,7 +115,15 @@ data class ListDetailDto(
     val numbered: Boolean = true,
     /** Fork: see [ListSummaryDto.category]. */
     val category: String? = null,
+    /**
+     * Fork (private share links, 2026-12-07): the list's secret link (absolute `https://.../s/{token}`) while its owner
+     * has link sharing on, else null. Owner only: always null for anyone else.
+     */
+    val shareLink: String? = null,
 )
+
+/** Fork (private share links, 2026-12-07): `POST /api/v1/lists/{id}/share-link`. */
+data class ShareLinkDto(val shareLink: String)
 
 data class CreateListResponse(val list: ListDetailDto, val items: AddItemsResult?)
 
@@ -135,6 +145,7 @@ class ApiListController(
     private val setListNumberedHandler: SetListNumberedHandler,
     private val moveListItemHandler: MoveListItemHandler,
     private val setListOrderHandler: SetListOrderHandler,
+    private val shareLinks: ShareLinkHandler,
 ) {
     /** Your own lists. Everyone's official lists are at `GET /api/v1/lists/official`. */
     @GetMapping
@@ -249,6 +260,26 @@ class ApiListController(
     fun delete(@CurrentUser user: User, @PathVariable id: Long): ResponseEntity<Unit> {
         val list = ownedList(user, id)
         deleteListHandler.handle(DeleteListCommand(list.id!!, user.id!!)).onLeft { throw notFound("List $id not found") }
+        return ResponseEntity.noContent().build()
+    }
+
+    /**
+     * Fork (private share links, 2026-12-07): a new secret link to the list, for people without an account (read-only,
+     * `GET /s/{token}`). Always a fresh one: an existing link stops working at once. Owner only. Read the current link
+     * without changing it from `shareLink` on `GET /api/v1/lists/{id}`.
+     */
+    @PostMapping("/{id}/share-link")
+    fun newShareLink(@CurrentUser user: User, @PathVariable id: Long): ShareLinkDto {
+        val list = ownedList(user, id)
+        val token = shareLinks.renew(list.id!!, user.id!!).fold({ throw notFound("List $id not found") }, { it.token!! })
+        return ShareLinkDto(ShareLinkUrl.of(token))
+    }
+
+    /** Fork (private share links, 2026-12-07): turns link sharing off; the link stops working at once. Owner only. */
+    @DeleteMapping("/{id}/share-link")
+    fun turnOffShareLink(@CurrentUser user: User, @PathVariable id: Long): ResponseEntity<Unit> {
+        val list = ownedList(user, id)
+        shareLinks.turnOff(list.id!!, user.id!!).onLeft { throw notFound("List $id not found") }
         return ResponseEntity.noContent().build()
     }
 
@@ -432,6 +463,7 @@ class ApiListController(
             progress = ListProgressDto(seen = items.count { it.seen }, total = items.size),
             numbered = listOptions.isNumbered(list.id),
             category = if (isOfficial) categoryOf(list) else null,
+            shareLink = shareLinks.tokenFor(list, user.id!!)?.let(ShareLinkUrl::of),
         )
     }
 

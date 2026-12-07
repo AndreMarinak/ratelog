@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--/* Fork (private share links, 2026-12-07): /s/{token} for a link that was turned off, replaced by a new one, or never
+       existed. Status 404 (ShareLinkPageController); the same words for every case, so it says nothing about whether a
+       list exists. Logged out: the public bar (name + Log in); signed in: the app's header. */-->
+<head th:replace="~{fragments/head :: head(#{share.link.gone.title})}"></head>
+<body th:class="${signedIn == true} ? null : 'is-shared-page'">
+<link rel="stylesheet" href="/share.css">
+<div th:replace="~{fragments/loader}"></div>
+<div class="page">
+    <th:block th:if="${signedIn == true}">
+        <header class="site-header" th:replace="~{fragments/nav :: nav(active='lists')}"></header>
+    </th:block>
+    <th:block th:unless="${signedIn == true}">
+        <header th:replace="~{fragments/share :: publicBar('/login')}"></header>
+    </th:block>
+    <section class="share-gone">
+        <i data-lucide="link-2-off" aria-hidden="true"></i>
+        <h1 th:text="#{share.link.gone}">This link was turned off or doesn't exist</h1>
+        <p th:text="#{share.link.gone.hint}">Ask the person who sent it for a new link.</p>
+        <a th:if="${signedIn == true}" class="share-login" href="/lists" th:text="#{share.link.gone.lists}">Go to your lists</a>
+    </section>
+</div>
+</body>
+</html>

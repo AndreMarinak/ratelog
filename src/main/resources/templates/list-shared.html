@@ -3,9 +3,12 @@
 <!--/* Fork (share links, 2026-12-06): a shareable list (official and public, ListSharePolicy) for someone who isn't
        signed in. Read-only and lean: the list's name, size and posters with rank, title and year, from stored data only
        (SharedListPage: no TMDB or MDBList calls, posters straight from the image CDN, lazily as you scroll). Every title
-       goes to the login page, which comes back here after signing in. `sharedList` is a SharedListView. */-->
+       goes to the login page, which comes back here after signing in. `sharedList` is a SharedListView.
+       Private share links (2026-12-07): the same page opens a list through its owner's secret link /s/{token}, with
+       "A list by {owner}" (never ratings, seen marks or anything else about them); a signed-in visitor (not the owner)
+       gets the app's own header, and the titles open their pages. */-->
 <head th:replace="~{fragments/head :: head(${sharedList.name})}"></head>
-<body class="is-shared-page">
+<body th:class="${sharedList.signedIn} ? null : 'is-shared-page'">
 <link rel="stylesheet" href="/home.css">
 <link rel="stylesheet" href="/watchlist.css">
 <link rel="stylesheet" href="/list-progress.css">
@@ -14,7 +17,12 @@
 <link rel="stylesheet" href="/share.css">
 <div th:replace="~{fragments/loader}"></div>
 <div class="page">
-    <header th:replace="~{fragments/share :: publicBar(${sharedList.loginHref})}"></header>
+    <th:block th:if="${sharedList.signedIn}">
+        <header class="site-header" th:replace="~{fragments/nav :: nav(active='lists')}"></header>
+    </th:block>
+    <th:block th:unless="${sharedList.signedIn}">
+        <header th:replace="~{fragments/share :: publicBar(${sharedList.loginHref})}"></header>
+    </th:block>
 
     <header class="list-head shared-head">
         <div class="list-head-row">
@@ -26,9 +34,10 @@
                 <i data-lucide="badge-check" aria-hidden="true"></i>
                 <span th:text="#{lists.official.badge}">Official</span>
             </span>
+            <span th:if="${sharedList.ownerName != null}" class="shared-owner" th:text="#{share.link.by(${sharedList.ownerName})}">A list by andre</span>
             <span class="shared-count" th:text="${sharedList.countText}">30 movies</span>
         </div>
-        <p class="shared-note">
+        <p th:unless="${sharedList.signedIn}" class="shared-note">
             <span th:text="#{share.login.note}">Log in to see what you've watched, rate titles and save this list.</span>
             <a th:href="${sharedList.loginHref}" th:text="#{share.login}">Log in</a>
         </p>
@@ -38,7 +47,7 @@
 
     <div class="list-grid shared-grid" th:unless="${#lists.isEmpty(sharedList.items)}">
         <div th:each="item : ${sharedList.items}" class="list-item">
-            <a th:href="${sharedList.loginHref}" class="list-card" th:title="#{share.item.title(${item.title})}">
+            <a th:href="${item.href}" class="list-card" th:title="${sharedList.signedIn} ? ${item.title} : #{share.item.title(${item.title})}">
                 <div class="poster-frame">
                     <span class="type-tag" th:if="${item.isMovie}" th:title="#{search.type.movie}"><i data-lucide="film" aria-hidden="true"></i></span>
                     <span class="type-tag" th:unless="${item.isMovie}" th:title="#{search.type.tv}"><i data-lucide="tv" aria-hidden="true"></i></span>

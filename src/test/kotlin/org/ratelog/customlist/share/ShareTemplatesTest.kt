@@ -117,9 +117,9 @@ class ShareTemplatesTest {
     private fun sharedList(numbered: Boolean = true) = SharedListView(
         id = 7, name = "Star Wars Movies in Order", countText = "3 titles", isOfficial = true,
         items = listOf(
-            SharedListItemView(if (numbered) 1 else null, "Star Wars", 1977, "https://image.tmdb.org/t/p/w342/a.jpg", "https://image.tmdb.org/t/p/w500/a.jpg", true),
-            SharedListItemView(if (numbered) 2 else null, "The Mandalorian", 2019, null, null, false),
-            SharedListItemView(if (numbered) 3 else null, "Untitled", null, "https://image.tmdb.org/t/p/w342/c.jpg", "https://image.tmdb.org/t/p/w500/c.jpg", true),
+            SharedListItemView(if (numbered) 1 else null, "Star Wars", 1977, "https://image.tmdb.org/t/p/w342/a.jpg", "https://image.tmdb.org/t/p/w500/a.jpg", true, "/login?next=%2Flist%2F7"),
+            SharedListItemView(if (numbered) 2 else null, "The Mandalorian", 2019, null, null, false, "/login?next=%2Flist%2F7"),
+            SharedListItemView(if (numbered) 3 else null, "Untitled", null, "https://image.tmdb.org/t/p/w342/c.jpg", "https://image.tmdb.org/t/p/w500/c.jpg", true, "/login?next=%2Flist%2F7"),
         ),
         loginHref = "/login?next=%2Flist%2F7",
     )
@@ -208,5 +208,59 @@ class ShareTemplatesTest {
     fun `the list page's title row gets Share on a shareable list only`() {
         assertTrue(header(share).contains("""class="share-button" data-share"""))
         assertFalse(header(null).contains("share-button"))
+    }
+
+    // --- Private share links (2026-12-07) ---
+
+    private fun owner(url: String?, showButton: Boolean = true) =
+        OwnerShareView(listId = 9, url = url, showButton = showButton, title = "Comfort <movies>", description = "3 movies · Ratelog")
+
+    @Test
+    fun `the owner's Share button turns link sharing on first, then shares the link`() {
+        val off = render("fragments/share-link", "ownerButton", mapOf("owner" to owner(null)))
+        assertTrue(off.contains("""<form class="share-create-form" method="post" action="/list/9/share-link">"""), off)
+        assertTrue(off.contains("""name="_csrf" value="tok123""""))
+        assertTrue(off.contains("""data-share-create="true""""))
+        assertFalse(off.contains("data-share-url"))
+        assertTrue(off.contains("Link ready. Tap Share again to send it."))
+        assertTrue(off.contains("Comfort &lt;movies&gt;"), "escaped")
+
+        val on = render("fragments/share-link", "ownerButton", mapOf("owner" to owner("https://ratelog.example/s/abcdefghijklmnopqrstuv")))
+        assertFalse(on.contains("data-share-create"))
+        assertTrue(on.contains("""data-share-url="https://ratelog.example/s/abcdefghijklmnopqrstuv""""))
+
+        assertFalse(render("fragments/share-link", "ownerButton", mapOf("owner" to owner(null, showButton = false))).contains("share-button"), "official lists keep their own button")
+        assertFalse(render("fragments/share-link", "ownerButton", mapOf("owner" to null)).contains("share-button"))
+    }
+
+    @Test
+    fun `the menu's link items - Link sharing On, New link, Turn off - in place, hidden while off`() {
+        val on = render("fragments/share-link", "linkItems", mapOf("owner" to owner("https://ratelog.example/s/abcdefghijklmnopqrstuv")))
+        assertTrue(on.contains("Link sharing: On"))
+        assertFalse(on.contains("""hidden="hidden""""))
+        assertTrue(on.contains("""action="/list/9/share-link/new" data-inplace="#listRegion" data-share-renew"""), on)
+        assertTrue(on.contains("""action="/list/9/share-link/off" data-inplace="#listRegion""""))
+        assertTrue(on.contains(">New link<") && on.contains(">Turn off<"))
+
+        val off = render("fragments/share-link", "linkItems", mapOf("owner" to owner(null)))
+        assertTrue(off.contains("""data-share-link-items hidden="hidden"""") || off.contains("data-share-link-items hidden"), off)
+        assertFalse(render("fragments/share-link", "linkItems", mapOf("owner" to null)).contains("share-link-items"))
+    }
+
+    @Test
+    fun `a list opened through its secret link says who made it`() {
+        val view = sharedList().copy(ownerName = "andre", loginHref = "/login?next=%2Fs%2Fabc")
+        val html = page("list-shared", mapOf("sharedList" to view, "shareMeta" to share))
+        assertTrue(html.contains("""<span class="shared-owner">A list by andre</span>"""), html)
+        assertTrue(html.contains("is-shared-page"))
+        assertFalse(page("list-shared", mapOf("sharedList" to sharedList(), "shareMeta" to share)).contains("A list by"), "official lists name no owner")
+    }
+
+    @Test
+    fun `a turned-off link's page says so and nothing else`() {
+        val html = page("share-link-gone", mapOf("signedIn" to false))
+        assertTrue(html.contains("This link was turned off or doesn"))
+        assertTrue(html.contains("Ask the person who sent it for a new link."))
+        assertTrue(html.contains("share-public-bar") && html.contains("""href="/login""""))
     }
 }

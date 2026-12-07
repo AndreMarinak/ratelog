@@ -72,6 +72,7 @@ class ApiOfficialListsTest {
         setListNumberedHandler = SetListNumberedHandler(f.lists, listOptions),
         moveListItemHandler = MoveListItemHandler(f.lists, listOrder),
         setListOrderHandler = SetListOrderHandler(f.lists, listOrder),
+        shareLinks = org.ratelog.customlist.share.link.ShareLinkHandler(f.lists, org.ratelog.test.InMemoryListShareLinkRepository()),
     )
     private val officialController = ApiOfficialListController(f.getOfficial)
     private val admin = f.admin

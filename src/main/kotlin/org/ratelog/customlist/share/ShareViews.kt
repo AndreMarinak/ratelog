@@ -1,6 +1,7 @@
 package org.ratelog.customlist.share
 
 import org.ratelog.customlist.CustomList
+import org.ratelog.customlist.share.link.ShareLinkUrl
 import org.springframework.context.MessageSource
 import org.springframework.context.i18n.LocaleContextHolder
 import org.springframework.stereotype.Component
@@ -54,6 +55,9 @@ class ShareMetaFactory(
         else -> message("share.count.titles", movies + shows)
     }
 
+    /** "30 movies · Ratelog": a share card's description. */
+    fun description(movies: Int, shows: Int): String = message("share.description", countText(movies, shows), message("app.name"))
+
     fun forList(listId: CustomList.Id, name: String, movies: Int, shows: Int, version: String): ShareMeta {
         val count = countText(movies, shows)
         return ShareMeta(
@@ -65,6 +69,25 @@ class ShareMetaFactory(
             siteName = message("app.name"),
         )
     }
+
+    /**
+     * A list opened through its owner's secret link (private share links, 2026-12-07): the same card as an official
+     * list's, at the link's own URLs (`/s/{token}`, `/s/{token}/preview.png`), so a preview never names `/list/{id}`.
+     */
+    fun forLink(token: String, name: String, movies: Int, shows: Int, version: String): ShareMeta {
+        val count = countText(movies, shows)
+        return ShareMeta(
+            title = name,
+            description = message("share.description", count, message("app.name")),
+            url = absolute(SharePaths.link(token)),
+            imageUrl = absolute(SharePaths.linkPreview(token, version)),
+            imageAlt = message("share.image.alt", name),
+            siteName = message("app.name"),
+        )
+    }
+
+    /** The absolute URL of a secret link, for the owner's Share button and the API's `shareLink`. */
+    fun linkUrl(token: String): String = ShareLinkUrl.of(token)
 
     fun forOfficialPage(lists: Int, version: String): ShareMeta = ShareMeta(
         title = message("share.official.title"),
@@ -82,4 +105,8 @@ object SharePaths {
 
     fun listPreview(listId: CustomList.Id, version: String) = "/list/${listId.value}/preview.png?v=$version"
     fun officialPreview(version: String) = "$OFFICIAL_PREVIEW?v=$version"
+
+    /** A list's secret share link (private share links, 2026-12-07). */
+    fun link(token: String) = "/s/$token"
+    fun linkPreview(token: String, version: String) = "/s/$token/preview.png?v=$version"
 }

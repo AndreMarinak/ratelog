@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!--/*
+  Fork: private share links (user, 2026-12-07): the owner of a list shares a secret, read-only /s/{token} link to it.
+  `owner` is an OwnerShareView (ListShareInterceptor sets `ownerShare` on the owner's /list/{id}). Styles in share.css,
+  behaviour in share.js (the same Share button as official lists).
+
+  Owner's Share:  <th:block th:replace="~{fragments/share-link :: ownerButton(${ownerShare})}"></th:block>
+                  The same button; while link sharing is off, the first tap makes the link (share.js posts the
+                  form) and then shares or copies it. Without JS the form posts and the page reloads.
+  Link controls:  <th:block th:replace="~{fragments/share-link :: linkItems(${ownerShare})}"></th:block> (in the "⋯" menu)
+                  "Link sharing: On" with New link / Turn off (in-place forms); hidden while off, shown by share.js
+                  when the Share button turns sharing on.
+*/-->
+
+<!--/* The owner's Share button (private share links, 2026-12-07): like `button`, inside a form that turns link sharing on. */-->
+<th:block th:fragment="ownerButton(owner)">
+<th:block th:if="${owner != null and owner.showButton}">
+    <link rel="stylesheet" href="/share.css">
+    <script src="/share.js" defer></script>
+    <form class="share-create-form" method="post" th:action="${owner.createHref}">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="share-button" data-share
+                th:attr="data-share-create=${owner.linkOn} ? null : 'true',data-share-title=${owner.title},data-share-text=${owner.description},data-share-url=${owner.url},data-share-copied=#{share.copied},data-share-failed=#{share.copy.failed},data-share-ready=#{share.link.ready}"
+                th:title="#{share.link.button.title(${owner.title})}" th:aria-label="#{share.link.button.title(${owner.title})}">
+            <i data-lucide="share" aria-hidden="true"></i>
+            <span class="share-button-label" th:text="#{share.button}">Share</span>
+        </button>
+    </form>
+</th:block>
+</th:block>
+
+<!--/* "Link sharing: On" with New link / Turn off, for the list's "⋯" menu. Both kill the old link at once. */-->
+<th:block th:fragment="linkItems(owner)">
+<div th:if="${owner != null}" class="share-link-items" data-share-link-items th:hidden="${!owner.linkOn}">
+    <div class="share-link-status">
+        <i data-lucide="link" aria-hidden="true"></i>
+        <span class="share-link-status-text">
+            <strong th:text="#{share.link.status.on}">Link sharing: On</strong>
+            <small th:text="#{share.link.status.hint}">Anyone with the link can see this list.</small>
+        </span>
+    </div>
+    <form class="list-actions-form" method="post" th:action="${owner.renewHref}" data-inplace="#listRegion" data-share-renew
+          th:attr="data-share-renewed=#{share.link.renewed},data-share-renewed-copied=#{share.link.renewed.copied}">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="list-actions-item">
+            <i data-lucide="refresh-cw" aria-hidden="true"></i>
+            <span th:text="#{share.link.renew}">New link</span>
+        </button>
+    </form>
+    <form class="list-actions-form" method="post" th:action="${owner.offHref}" data-inplace="#listRegion">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="list-actions-item">
+            <i data-lucide="link-2-off" aria-hidden="true"></i>
+            <span th:text="#{share.link.off}">Turn off</span>
+        </button>
+    </form>
+</div>
+</th:block>
+
+</body>
+</html>
