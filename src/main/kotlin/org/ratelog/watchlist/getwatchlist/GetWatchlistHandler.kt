@@ -3,13 +3,16 @@ package org.ratelog.watchlist.getwatchlist
 import org.ratelog.Genre
 import org.ratelog.Lang
 import org.ratelog.MediaType
+import org.ratelog.TmdbId
 import org.ratelog.movie.Movie
 import org.ratelog.movie.MovieDescriptionRepository
 import org.ratelog.movie.MovieRepository
+import org.ratelog.movie.rating.Rating
 import org.ratelog.movie.rating.RatingRepository
 import org.ratelog.tvshow.TvDescriptionRepository
 import org.ratelog.tvshow.TvShow
 import org.ratelog.tvshow.TvShowRepository
+import org.ratelog.tvshow.rating.TvRating
 import org.ratelog.tvshow.rating.TvRatingRepository
 import org.ratelog.user.User
 import org.ratelog.watchlist.MediaStatus
@@ -111,14 +114,16 @@ class GetWatchlistHandler(
         val entries = mediaStatusRepository.findWatchlist(query.userId, query.mediaType)
         val listed = entries.map { it.mediaType to it.mediaId }.toSet()
         val legacySeen = legacySeenRepository.find(query.userId, query.mediaType)
-        val items = when (query.status) {
-            WatchStatus.WANT_TO_WATCH -> entries.mapNotNull { entry ->
-                val progress = mediaStatusRepository.find(query.userId, entry.mediaType, entry.mediaId)
-                toItem(
-                    MediaStatus(entry.userId, entry.mediaType, entry.mediaId, progress?.status ?: WatchStatus.WANT_TO_WATCH, entry.addedAtEpochMs),
-                    query.lang,
-                    onWatchlist = true,
-                )
+        // The tab's titles with their statuses, then the items built from one batch load (fork, 2026-12-07: a query per
+        // kind of data and media type, not about nine per title).
+        val shown: List<Pair<MediaStatus, Boolean>> = when (query.status) {
+            WatchStatus.WANT_TO_WATCH -> {
+                val progress = mediaStatusRepository.findByUser(query.userId, null, query.mediaType)
+                    .associateBy { it.mediaType to it.mediaId }
+                entries.map { entry ->
+                    val status = progress[entry.mediaType to entry.mediaId]?.status ?: WatchStatus.WANT_TO_WATCH
+                    MediaStatus(entry.userId, entry.mediaType, entry.mediaId, status, entry.addedAtEpochMs) to true
+                }
             }
 
             null -> {
@@ -128,16 +133,18 @@ class GetWatchlistHandler(
                     .map { MediaStatus(it.userId, it.mediaType, it.mediaId, WatchStatus.WANT_TO_WATCH, it.addedAtEpochMs) }
                 (withStatus + onlyListed)
                     .sortedByDescending { it.updatedAtEpochMs }
-                    .mapNotNull { toItem(it, query.lang, onWatchlist = (it.mediaType to it.mediaId) in listed) }
+                    .map { it to ((it.mediaType to it.mediaId) in listed) }
             }
 
             WatchStatus.WATCHED -> (mediaStatusRepository.findByUser(query.userId, query.status, query.mediaType) + legacySeen)
                 .sortedByDescending { it.updatedAtEpochMs }
-                .mapNotNull { toItem(it, query.lang, onWatchlist = (it.mediaType to it.mediaId) in listed) }
+                .map { it to ((it.mediaType to it.mediaId) in listed) }
 
             else -> mediaStatusRepository.findByUser(query.userId, query.status, query.mediaType)
-                .mapNotNull { toItem(it, query.lang, onWatchlist = (it.mediaType to it.mediaId) in listed) }
+                .map { it to ((it.mediaType to it.mediaId) in listed) }
         }
+        val titles = loadTitles(query.userId, shown.map { it.first }, query.lang)
+        val items = shown.mapNotNull { (status, onWatchlist) -> toItem(status, titles, onWatchlist) }
         val stored = mediaStatusRepository.countByStatus(query.userId, query.mediaType)
         val counts = stored +
             (WatchStatus.WATCHED to (stored[WatchStatus.WATCHED] ?: 0) + legacySeen.size) +
@@ -175,16 +182,56 @@ class GetWatchlistHandler(
         return items.map { it.copy(runtimeMinutes = lengths[it.mediaType]?.get(it.tmdbId)?.minutes) } to queued
     }
 
-    private fun toItem(status: MediaStatus, lang: Lang, onWatchlist: Boolean): WatchlistItem? = when (status.mediaType) {
-        MediaType.movie -> movieRepository.findById(Movie.Id(status.mediaId))?.let { movie ->
-            val rating = ratingRepository.findByMovieIdAndUserId(movie.id!!, status.userId)
-            val description = movieDescriptionRepository.findByTmdbIdAndLang(movie.tmdbId, lang)
-                ?: movieDescriptionRepository.findByTmdbIdAndLang(movie.tmdbId, Lang.en)
+    /** What the tab's items need, read for all of them at once. */
+    private class Titles(
+        val movies: Map<Long, Movie>,
+        val movieRatings: Map<Movie.Id, Rating>,
+        /** The title in the viewer's metadata language, else English, by TMDB id. */
+        val movieTitles: Map<TmdbId, String>,
+        val shows: Map<Long, TvShow>,
+        val showRatings: Map<TvShow.Id, TvRating>,
+        val showNames: Map<TmdbId, String>,
+    )
+
+    /**
+     * The titles, the user's ratings and the descriptions (metadata language and English together) of [statuses]: at most
+     * three repository calls per media type, none for a type that isn't shown.
+     */
+    private fun loadTitles(userId: User.Id, statuses: List<MediaStatus>, lang: Lang): Titles {
+        val langs = listOf(lang, Lang.en).distinct()
+        fun <T> pick(descriptions: List<T>, tmdbId: (T) -> TmdbId, langOf: (T) -> Lang, text: (T) -> String): Map<TmdbId, String> =
+            descriptions.groupBy(tmdbId).mapValues { (_, ofTitle) ->
+                text(ofTitle.firstOrNull { langOf(it) == lang } ?: ofTitle.first { langOf(it) == Lang.en })
+            }
+
+        val movieIds = statuses.filter { it.mediaType == MediaType.movie }.map { Movie.Id(it.mediaId) }.distinct()
+        val movies = if (movieIds.isEmpty()) emptyMap() else movieRepository.findByIds(movieIds).associateBy { it.id!!.value }
+        val showIds = statuses.filter { it.mediaType == MediaType.tvshow }.map { TvShow.Id(it.mediaId) }.distinct()
+        val shows = if (showIds.isEmpty()) emptyMap() else tvShowRepository.findByIds(showIds).associateBy { it.id!!.value }
+        return Titles(
+            movies = movies,
+            movieRatings = if (movies.isEmpty()) emptyMap() else ratingRepository.findByMovieIdsAndUserId(movies.values.map { it.id!! }, userId),
+            movieTitles = if (movies.isEmpty()) emptyMap() else pick(
+                movieDescriptionRepository.findByTmdbIdsAndLangs(movies.values.map { it.tmdbId }, langs),
+                { it.tmdbId }, { it.lang }, { it.title.value },
+            ),
+            shows = shows,
+            showRatings = if (shows.isEmpty()) emptyMap() else tvRatingRepository.findByTvShowIdsAndUserId(shows.values.map { it.id!! }, userId),
+            showNames = if (shows.isEmpty()) emptyMap() else pick(
+                tvDescriptionRepository.findByTmdbIdsAndLangs(shows.values.map { it.tmdbId }, langs),
+                { it.tmdbId }, { it.lang }, { it.name.value },
+            ),
+        )
+    }
+
+    private fun toItem(status: MediaStatus, titles: Titles, onWatchlist: Boolean): WatchlistItem? = when (status.mediaType) {
+        MediaType.movie -> titles.movies[status.mediaId]?.let { movie ->
+            val rating = titles.movieRatings[movie.id!!]
             WatchlistItem(
                 mediaType = MediaType.movie,
                 mediaId = status.mediaId,
                 tmdbId = movie.tmdbId.value,
-                title = description?.title?.value ?: movie.originalTitle.value,
+                title = titles.movieTitles[movie.tmdbId] ?: movie.originalTitle.value,
                 year = movie.releaseYear,
                 posterPath = movie.posterPath?.value,
                 status = status.status,
@@ -199,16 +246,14 @@ class GetWatchlistHandler(
             )
         }
 
-        MediaType.tvshow -> tvShowRepository.findById(TvShow.Id(status.mediaId))?.let { show ->
-            val rating = tvRatingRepository.findByTvShowIdAndUserId(show.id!!, status.userId)
+        MediaType.tvshow -> titles.shows[status.mediaId]?.let { show ->
+            val rating = titles.showRatings[show.id!!]
             val rated = rating?.isRated == true
-            val description = tvDescriptionRepository.findByTmdbIdAndLang(show.tmdbId, lang)
-                ?: tvDescriptionRepository.findByTmdbIdAndLang(show.tmdbId, Lang.en)
             WatchlistItem(
                 mediaType = MediaType.tvshow,
                 mediaId = status.mediaId,
                 tmdbId = show.tmdbId.value,
-                title = description?.name?.value ?: show.originalName.value,
+                title = titles.showNames[show.tmdbId] ?: show.originalName.value,
                 year = show.firstAirYear,
                 posterPath = show.posterPath?.value,
                 status = status.status,

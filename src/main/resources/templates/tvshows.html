@@ -75,7 +75,8 @@
                      th:with="actions=${rankingActions != null} ? ${rankingActions[s.tmdbId]} : null">
                 <a th:href="@{'/tv/' + ${s.tmdbId}}" class="card flex separate">
                     <div class="flex gap-lg">
-                        <img th:src="@{'https://image.tmdb.org/t/p/w185' + ${s.posterPath}}" th:srcset="|https://image.tmdb.org/t/p/w185${s.posterPath} 1x, https://image.tmdb.org/t/p/w342${s.posterPath} 2x|" th:alt="'Poster of ' + ${s.name}">
+                        <img th:src="@{'https://image.tmdb.org/t/p/w185' + ${s.posterPath}}" th:srcset="|https://image.tmdb.org/t/p/w185${s.posterPath} 1x, https://image.tmdb.org/t/p/w342${s.posterPath} 2x|" th:alt="'Poster of ' + ${s.name}"
+                             th:loading="${iterStat.index < 6} ? 'eager' : 'lazy'" decoding="async" width="185" height="278">
                         <div>
                             <h4>
                                 <span class="rank" th:text="${s.rank}">#1</span>

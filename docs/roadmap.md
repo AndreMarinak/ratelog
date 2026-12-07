@@ -231,6 +231,10 @@ usage meter `V1155` (`api_usage_daily`). Next free: `V1156`.
 
 ## Fixes and housekeeping done
 
+- [x] **Speed pass** (approved 2026-12-07, after a private speed review): Watchlist batch queries (a fixed handful instead of
+  about nine per title), gzip and year-long caching of static files through content-hashed URLs, lazy posters on lists and
+  rankings, and separate per-account TMDB slots for lazy rows. Decisions in [platform-and-deploy](decisions/platform-and-deploy.md)
+  and [security-and-limits](decisions/security-and-limits.md).
 - [x] **Usage meter** (user, 2026-12-07): Admin > Usage shows TMDB and MDBList calls per UTC day (`usage/`, migration `V1155`). Decision in
   [api-and-external-data](decisions/api-and-external-data.md).
 - [x] **API token safety pass** (approved 2026-12-07, after a private review): a new password (own change or admin reset)

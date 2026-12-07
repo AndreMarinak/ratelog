@@ -23,6 +23,14 @@ class TvRatingRepositoryImpl(
     override fun findByTvShowIdAndUserId(tvShowId: TvShow.Id, userId: User.Id): TvRating? =
         tvRatingDAO.findFirstByTvShowIdAndUserId(tvShowId.value, userId.value).getOrNull()?.toDomain()
 
+    override fun findByTvShowIdsAndUserId(tvShowIds: Collection<TvShow.Id>, userId: User.Id): Map<TvShow.Id, TvRating> =
+        tvShowIds.map { it.value }.distinct().chunked(IN_CHUNK).flatMap { ids ->
+            val ratings = tvRatingDAO.findByUserIdAndTvShowIds(userId.value, ids)
+            if (ratings.isEmpty()) return@flatMap emptyList()
+            val seasons = seasonRatingDAO.findByUserIdAndTvShowIds(userId.value, ratings.map { it.tvShowId }).groupBy { it.tvShowId }
+            ratings.map { TvShow.Id(it.tvShowId) to it.toDomain(seasons[it.tvShowId].orEmpty()) }
+        }.toMap()
+
     /**
      * Fork (2026-12-06): under a per-show lock, writes only what changed since the rating was read ([TvRatingChanges]),
      * then recomputes the show's score from the rows as they are. It used to delete every season row and re-insert the
@@ -70,8 +78,10 @@ class TvRatingRepositoryImpl(
         tvRatingDAO.findRankedRows(userId.value, genreId, name, limit, ratingCategory, tagId?.value, offset.coerceAtLeast(0))
             .map { Rank(it.rank.toInt()) to it.toDomain() }
 
-    private fun TvRatingEntity.toDomain(): TvRating {
-        val seasonRatings = seasonRatingDAO.findByTvShowIdAndUserId(tvShowId, userId).map { it.toDomain() }
+    private fun TvRatingEntity.toDomain(): TvRating = toDomain(seasonRatingDAO.findByTvShowIdAndUserId(tvShowId, userId))
+
+    private fun TvRatingEntity.toDomain(seasons: List<SeasonRatingEntity>): TvRating {
+        val seasonRatings = seasons.map { it.toDomain() }
         return TvRating(
             id = id?.let { TvRating.Id(it) },
             tvShowId = tvShowId.let(TvShow::Id),
@@ -151,3 +161,6 @@ class TvRatingRepositoryImpl(
         return if (title == null && text == null) null else Review(title, text)
     }
 }
+
+/** Ids per `IN (...)` query: far below PostgreSQL's bind-parameter limit. */
+private const val IN_CHUNK = 1000

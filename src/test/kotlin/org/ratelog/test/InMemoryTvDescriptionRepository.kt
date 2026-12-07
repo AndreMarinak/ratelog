@@ -13,6 +13,12 @@ class InMemoryTvDescriptionRepository : TvDescriptionRepository {
     override fun findByTmdbIdAndLang(tmdbId: TmdbId, lang: Lang): TvDescription? =
         store.values.find { it.tmdbId == tmdbId && it.lang == lang }
 
+    override fun findByTmdbIdsAndLangs(tmdbIds: Collection<TmdbId>, langs: Collection<Lang>): List<TvDescription> {
+        val ids = tmdbIds.toSet()
+        val wanted = langs.toSet()
+        return store.values.filter { it.tmdbId in ids && it.lang in wanted }.sortedBy { it.id?.value ?: 0L }
+    }
+
     override fun findAllByTmdbId(tmdbId: TmdbId): List<TvDescription> =
         store.values.filter { it.tmdbId == tmdbId }
 

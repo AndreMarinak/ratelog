@@ -31,6 +31,12 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # Fork (2026-12-07, speed pass): gzip text responses (pages were 450-780 KB raw, about 35 KB gzipped). Pages stay
+  # no-store; static files are cached through content-hashed URLs (assets/StaticResources).
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,image/svg+xml,application/manifest+json,text/plain
+    min-response-size: 1024
   # Behind Railway's TLS proxy: honor X-Forwarded-* so the app knows it is on https.
   # Fork: security/ProxyHeadersConfig trusts only the headers Railway's edge sets and makes redirects relative.
   forward-headers-strategy: framework
@@ -75,9 +81,14 @@ ratelog:
     # Fork (2026-12-06): one TMDB budget for the whole app (tmdb/TmdbRateLimiter): requests a second, how long a page
     # waits for a permit before the "TMDB is busy" page / 503, and how many TMDB-using requests one account may have
     # running at once. Search result pages are cached for search-cache-minutes.
+    # Fork (2026-12-07, speed pass): pages and searches (per-account-in-flight) and a page's lazily loaded rows
+    # (per-account-lazy-in-flight) have separate slots, so slow rows can't leave the page itself "busy"; each account gets
+    # at most per-account-requests-per-second of the app's requests-per-second.
     requests-per-second: ${RATELOG_TMDB_REQUESTS_PER_SECOND:40}
     max-wait-seconds: ${RATELOG_TMDB_MAX_WAIT_SECONDS:5}
-    per-account-in-flight: ${RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT:3}
+    per-account-in-flight: ${RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT:4}
+    per-account-lazy-in-flight: ${RATELOG_TMDB_PER_ACCOUNT_LAZY_IN_FLIGHT:4}
+    per-account-requests-per-second: ${RATELOG_TMDB_PER_ACCOUNT_REQUESTS_PER_SECOND:20}
     search-cache-minutes: 10
   # Fork (2026-12-07): the MDBList free tier allows 1,000 requests a day; only the "86 of 1,000" bar on Admin > Usage uses this.
   mdblist:

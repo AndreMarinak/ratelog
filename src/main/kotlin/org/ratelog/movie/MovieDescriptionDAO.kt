@@ -34,6 +34,9 @@ interface MovieDescriptionDAO : CrudRepository<MovieDescriptionEntity, Long> {
     )
     fun findByTmdbIdAndLang(tmdbId: Int, lang: String): MovieDescriptionEntity?
 
+    @Query("SELECT * FROM movie_descriptions WHERE tmdb_id IN (:tmdbIds) AND lang IN (:langs) ORDER BY id")
+    fun findByTmdbIdsAndLangs(tmdbIds: Collection<Int>, langs: Collection<String>): List<MovieDescriptionEntity>
+
     @Query(
         """
         SELECT * FROM movie_descriptions

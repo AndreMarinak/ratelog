@@ -18,6 +18,11 @@ class RatingRepositoryImpl(
     override fun findByMovieIdAndUserId(movieId: Movie.Id, userId: User.Id): Rating? =
         ratingDAO.findFirstByMovieIdAndUserId(movieId.value, userId.value)?.toDomain()
 
+    override fun findByMovieIdsAndUserId(movieIds: Collection<Movie.Id>, userId: User.Id): Map<Movie.Id, Rating> =
+        movieIds.map { it.value }.distinct().chunked(IN_CHUNK)
+            .flatMap { ratingDAO.findByUserIdAndMovieIds(userId.value, it) }
+            .associate { Movie.Id(it.movieId) to it.toDomain() }
+
     /** A new rating is an upsert (fork, 2026-12-06): two overlapping first saves end as one rating, the later score. */
     override fun save(rating: Rating) {
         val e = rating.toEntity()
@@ -93,3 +98,6 @@ class RatingRepositoryImpl(
         return if (title == null && text == null) null else Review(title, text)
     }
 }
+
+/** Ids per `IN (...)` query: far below PostgreSQL's bind-parameter limit. */
+private const val IN_CHUNK = 1000

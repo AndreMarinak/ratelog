@@ -78,6 +78,8 @@ data class Rating(
 @Repository
 interface RatingRepository {
     fun findByMovieIdAndUserId(movieId: Movie.Id, userId: User.Id): Rating?
+    /** Fork (2026-12-07, Watchlist speed): the user's ratings of [movieIds] in one query, by movie. */
+    fun findByMovieIdsAndUserId(movieIds: Collection<Movie.Id>, userId: User.Id): Map<Movie.Id, Rating>
     /** `offset`: ranked titles to skip (fork, ranking scroll: the Ratings tab loads a page at a time). */
     fun findRankedByUserIdWithFilters(userId: User.Id, genreId: String?, limit: Int, name: String?, ratingCategory: String?, tagId: Tag.Id? = null, offset: Int = 0): List<Pair<Rank, Rating>>
 

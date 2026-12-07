@@ -329,8 +329,10 @@
 
     let parked = null; // the title page's own sheet, set aside while a tile's sheet is open
 
+    // Pages link their files by content-hashed URL (/confirm-<md5>.js, fork 2026-12-07): match either form, never load twice.
+    const unhashed = (path) => (path || '').replace(/-[0-9a-f]{32}(\.[a-z0-9]+)$/, '$1');
     function loadOnce(tag, attr, url) {
-        if (document.querySelector(`${tag}[${attr}="${url}"]`)) return Promise.resolve();
+        if ([...document.querySelectorAll(`${tag}[${attr}]`)].some((el) => unhashed(el.getAttribute(attr)) === url)) return Promise.resolve();
         return new Promise((resolve) => {
             const el = document.createElement(tag);
             el.onload = resolve;
