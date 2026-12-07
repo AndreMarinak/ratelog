@@ -121,7 +121,7 @@ class GetListSuggestionsHandler(
         val cached = poolFor(query.listId, query.lang, titles).fold({ return it.left() }, { it })
         val inList = titles.map { it.key }.toSet()
         val visible = cached.entries.filter { it.key !in inList && it.key !in query.skip }
-        val batch = visible.take(query.limit.coerceIn(1, MAX_LIMIT))
+        val batch = visible.take(query.limit.coerceIn(1, MAX_PAGE))
 
         val marks = batch.groupBy { it.title.type }.flatMap { (type, entries) ->
             library.findMarks(query.userId, type, entries.map { it.title.tmdbId }).map { (tmdbId, mark) -> TitleKey(type, tmdbId) to mark }
@@ -204,9 +204,17 @@ class GetListSuggestionsHandler(
     }
 
     companion object {
-        /** Tiles per batch: more than fit on a desktop row (about 8), so the row scrolls. */
+        /** Tiles per batch: more than fit on a desktop row (about 8), so the row scrolls; also one "Load more" of the grid. */
         const val BATCH_SIZE = 20
+
+        /** The API's `limit` ceiling. */
         const val MAX_LIMIT = 50
+
+        /**
+         * The most one request returns: the open grid asks for every batch it had shown (10 x [BATCH_SIZE]) when you come
+         * back to it, in one request. Costs no TMDB call (the pool is cached), only a bigger marks query.
+         */
+        const val MAX_PAGE = 200
 
         /** Titles, their order and the newest additions: everything the seeds and the exclusions depend on. */
         fun signature(titles: List<ListTitle>): String {

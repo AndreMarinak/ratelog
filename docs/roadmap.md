@@ -95,7 +95,8 @@ adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`).
   list pages get a lazy "Suggested for this list" row under the list: poster tiles from the TMDB recommendations of up to 10 of
   the list's titles (scored by how many recommend each and how high, weighted by TMDB popularity and rating), a franchise's
   missing entries first, the list's own movie / show mix, titles already in it left out. "+ Add" saves in place (the tile turns
-  "Added", the list grows with the new rank, toast), "More suggestions" gives a new batch, "Not interested" hides one for the
+  "Added", the list grows with the new rank, toast), "More suggestions" gives a new batch *(since 2026-12-07: "More" opens
+  them as Discover's grid in place, `?suggest=all`, with "Load more" at the bottom)*, "Not interested" hides one for the
   session. Not on other people's lists, empty lists, Edit order or tick-off. API: `GET /api/v1/lists/{id}/suggestions`
   ([docs/api.md](api.md#list-suggestions)). No migration.
 - [x] **26. Community People and clear Follow buttons** (requested 2026-11-23): Community lists every other account (A-Z, initial,

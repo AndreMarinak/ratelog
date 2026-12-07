@@ -102,6 +102,7 @@ class ListSuggestTemplatesTest {
         assertTrue(html.contains("""aria-busy="true""""))
         assertEquals(8, Regex("""class="discover-skeleton"""").findAll(html).count())
         assertTrue(html.contains("""href="/list-suggest.css""""))
+        assertTrue(html.contains("""href="/browse.css""""), "the open grid is Discover's")
         assertTrue(html.contains("""src="/list-suggest.js""""))
         // list-suggest.js replaces the section: styles inside it would go with it.
         assertTrue(html.indexOf("""href="/list-suggest.css"""") < html.indexOf("<section"), "styles sit outside the swapped section")
@@ -193,10 +194,11 @@ class ListSuggestTemplatesTest {
         assertTrue(upcoming.contains(">Upcoming<"), upcoming)
         assertTrue(Regex("""data-suggest-dismiss\s+title="Not interested" aria-label="Not interested in &quot;Toy Story 3&quot;"""").containsMatchIn(html), html)
 
-        // More suggestions, scroll arrows; no "Start over" yet.
-        assertTrue(html.contains("data-suggest-more"))
-        assertTrue(html.contains(""">More suggestions<"""))
-        assertTrue(html.contains("""aria-label="More suggestions""""))
+        // Discover's row "More" (a link that opens the grid, no circular arrow), scroll arrows; no "Start over" yet.
+        assertTrue(Regex("""<a class="home-row-more" href="/list/7\?suggest=all" data-suggest-more\s+aria-label="More suggestions">"""").containsMatchIn(html), html)
+        assertTrue(html.contains("""<span>More</span>"""))
+        assertTrue(html.contains("""data-lucide="arrow-right""""))
+        assertFalse(html.contains("refresh-cw"))
         assertTrue(html.contains("data-row-next"))
         assertFalse(html.contains("data-suggest-restart"))
         assertTrue(html.contains("""data-label-added="Added""""))
@@ -223,5 +225,69 @@ class ListSuggestTemplatesTest {
         assertEquals("Based on 10 of the 25 titles in this list", views.basis(10, 25, Locale.ENGLISH))
         assertEquals("Based on the title in this list", views.basis(1, 1, Locale.ENGLISH))
         assertEquals("Based on the 4 titles in this list", views.basis(4, 4, Locale.ENGLISH))
+    }
+
+    // --- Grid ("More" opened it; "Load more" appends) ---
+
+    private fun grid(view: ListSuggestView?) = render("grid", mapOf("listSuggest" to view))
+
+    @Test
+    fun `the grid is Discover's grid with the suggestion actions, and Load more while the pool has more`() {
+        val html = grid(views.row(suggestions(batch, remaining = 12)))
+
+        assertTrue(html.contains("data-suggest-grid"), html)
+        assertTrue(html.contains("data-list-suggest"))
+        assertTrue(html.contains(">Suggested for this list<"))
+        assertTrue(html.contains(">Based on the 3 titles in this list<"))
+        assertTrue(html.contains("""<ul class="browse-grid list-suggest-grid" data-suggest-tiles"""))
+        assertEquals(4, Regex("""<li class="browse-tile list-suggest-tile""").findAll(html).count())
+        assertEquals(4, Regex("""class="browse-tile-link"""").findAll(html).count())
+        assertTrue(html.contains("""data-key="movie:10193""""))
+        assertTrue(html.contains("""data-suggest-key="m10193""""))
+        assertTrue(html.contains("""href="/tv/60059""""))
+        assertTrue(html.contains("""sizes="(max-width: 600px) 31vw, 200px" alt="Ratatouille""""))
+        assertTrue(html.contains("""class="poster-fallback" aria-hidden="true">B<"""))
+        assertTrue(html.contains("is-series"))
+        // Discover's tile meta: year and the TMDB star; your score on the poster.
+        assertTrue(html.contains("""class="browse-tmdb" title="TMDB score""""))
+        assertTrue(html.contains(">7.5<"))
+        assertTrue(html.contains("""class="browse-user-score""""))
+        assertTrue(html.contains(">8.5<"))
+        val upcoming = html.substringAfter("""data-key="movie:1084244"""").substringBefore("list-suggest-add")
+        assertTrue(upcoming.contains(">Upcoming<"), upcoming)
+        // The same quick actions, "Not interested" and "+ Add" as the row.
+        assertTrue(html.contains("""action="/seen/toggle""""))
+        assertEquals(4, Regex("""data-suggest-dismiss""").findAll(html).count())
+        assertEquals(4, Regex("""<form class="list-suggest-add" method="post" action="/list/7/suggestions/add" data-suggest-add>""").findAll(html).count())
+        assertTrue(html.contains("""name="_csrf" value="tok123""""))
+        assertTrue(html.contains("""name="back" value="/list/7""""))
+        // Discover's "Load more"; no row controls.
+        assertTrue(Regex("""<button type="button" class="browse-load-more" data-suggest-load-more>\s*<span>Load more</span>""").containsMatchIn(html), html)
+        assertTrue(html.contains("""data-loading="Loading...""""))
+        assertFalse(html.contains("data-suggest-more "), "no row More in the grid")
+        assertFalse(html.contains("data-row-next"))
+        assertFalse(html.contains("data-suggest-track"))
+        assertFalse(html.contains("data-suggest-restart"))
+        assertFalse(html.contains("??"), "every message key resolves")
+    }
+
+    @Test
+    fun `the grid's last batch ends with That's all and Start over; a grid that fit in one batch just ends`() {
+        val last = grid(views.row(suggestions(batch.take(2), remaining = 0, skipped = true)))
+        assertFalse(last.contains("data-suggest-load-more"))
+        assertTrue(last.contains("That&#39;s all the suggestions for now."), last)
+        assertEquals(1, Regex("data-suggest-restart").findAll(last).count())
+        assertEquals(2, Regex("""<li class="browse-tile""").findAll(last).count())
+
+        val whole = grid(views.row(suggestions(batch, remaining = 0, skipped = false)))
+        assertFalse(whole.contains("data-suggest-load-more"))
+        assertFalse(whole.contains("data-suggest-restart"), "nothing was skipped: Start over would show the same")
+
+        val end = grid(views.row(suggestions(emptyList(), skipped = true)))
+        assertTrue(end.contains("That&#39;s all the suggestions for now."))
+        assertTrue(end.contains("data-suggest-restart"))
+        assertFalse(end.contains("data-suggest-tiles"))
+
+        assertFalse(grid(null).contains("<section"))
     }
 }

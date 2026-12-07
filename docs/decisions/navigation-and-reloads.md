@@ -90,7 +90,8 @@ Plain form posts still redirect back with a flash message, so both paths share o
 | List "Edit order" / "Done" | — | **page load** that **replaces the entry** (`location.replace`, 2026-11-23): a mode with its own URL, like tick-off |
 | List "Mark what you've seen" (tick-off) / "Done" | page load | **page load** that **replaces the entry** (2026-11-23) |
 | List page "Suggested for this list": + Add | — | in place (`list-suggest.js`, JSON answer): the tile turns "Added", the list region refreshes with the new title at the end and its rank, the poster flashes, toast; no JS = form post back to the list |
-| List page "Suggested for this list": More suggestions, Start over, Not interested | — | in place: the row is fetched again (or the tile fades out); the list itself isn't touched |
+| List page "Suggested for this list": More suggestions, Start over, Not interested | — | in place: the row is fetched again (or the tile fades out); the list itself isn't touched *(since 2026-12-07 "More" opens the grid, below)* |
+| List page "Suggested for this list": More (opens the grid), Load more | — | in place (2026-12-07, like Discover's grid): More swaps the row for the grid and **replaces** the URL with `?suggest=all` (one Back still leaves the list; a reload or Back from a title reopens the grid with the batches it had and the scroll position); Load more appends the next batch; the list isn't touched |
 | Lists tab "Load more" | reload | appends in place |
 | Save / Saved on an official list (list page, official cards, saved cards under My lists) | — | in place (`saved-lists.js`, JSON answer, 2026-11-24): every toggle of the list flips, the card moves to the front of its Official section (or back to its place), My lists refreshes, toast; no JS = form post back to the page |
 | Profile follow / unfollow user | reload | in place |

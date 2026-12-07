@@ -19,7 +19,7 @@ data class ListSuggestView(
     /** "Based on the 10 titles in this list" / "Based on 10 of the 25 titles in this list". */
     val basis: String,
     val tiles: List<SuggestTileView>,
-    /** "More suggestions": the pool has titles this batch didn't show. */
+    /** The row's "More" (opens the grid) and the grid's "Load more": the pool has titles this batch didn't show. */
     val hasMore: Boolean,
     /** Nothing new is left, but the row skipped titles: "Start over" shows the first batch again. */
     val canRestart: Boolean,
@@ -29,6 +29,8 @@ data class ListSuggestView(
     val addAction: String,
     /** Sent as `back`: a plain form post returns to the list. */
     val back: String,
+    /** The row's "More": the list page with the suggestions open as a grid (`?suggest=all`). */
+    val moreHref: String,
 )
 
 data class SuggestTileView(
@@ -43,6 +45,8 @@ data class SuggestTileView(
     val title: String,
     /** Year, or "TBA". */
     val meta: String,
+    /** TMDB's average, one decimal (the grid's star, as on Discover); null before anyone voted. */
+    val tmdbScore: String?,
     val posterUrl: String?,
     val posterUrl2x: String?,
     val initial: String,
@@ -73,6 +77,7 @@ class ListSuggestViews(
             exhausted = suggestions.exhausted,
             addAction = "/list/$listId/suggestions/add",
             back = "/list/$listId",
+            moreHref = "/list/$listId?$GRID_PARAM=$GRID_VALUE",
         )
     }
 
@@ -91,6 +96,7 @@ class ListSuggestViews(
             href = if (t.type == MediaType.movie) "/movie/${t.tmdbId}" else "/tv/${t.tmdbId}",
             title = t.title,
             meta = t.year?.toString() ?: message("recs.year.tba", locale),
+            tmdbScore = t.voteAverage?.takeIf { t.voteCount > 0 && it > 0 }?.let { String.format(Locale.ROOT, "%.1f", it) },
             posterUrl = t.posterPath?.let { "https://image.tmdb.org/t/p/w342$it" },
             posterUrl2x = t.posterPath?.let { "https://image.tmdb.org/t/p/w500$it" },
             initial = t.title.trim().take(1).uppercase().ifEmpty { "?" },
@@ -102,4 +108,10 @@ class ListSuggestViews(
 
     private fun message(key: String, locale: Locale, vararg args: Any): String =
         messages.getMessage(key, if (args.isEmpty()) null else arrayOf(*args), key, locale) ?: key
+
+    companion object {
+        /** `?suggest=all` on the list page: the suggestions are open as a grid (list-suggest.js reads it on load). */
+        const val GRID_PARAM = "suggest"
+        const val GRID_VALUE = "all"
+    }
 }
