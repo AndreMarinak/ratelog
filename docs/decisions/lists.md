@@ -161,3 +161,38 @@ Actions sat left, centre and right with no grouping.
 - Code: `fragments/list-header.html` (new), `list-header.css`, `list-header.js`; the Sort menu became its own fragment
   (`list-order :: sort`), the official badge and switch two (`official-lists :: listHeader` / `toggle`), and the progress line
   `list-progress :: line` (`list-tick.js` finds the bar by `data-list-progress-bar`).
+
+## Surprise me (2026-12-06)
+
+User, 2026-12-06: *"I like the random thing, can be in the watchlist or within a list too. If I do it within a list should
+match the filter of if I'm clicking on all, seen, unseen."* A **Surprise me** button (Lucide `shuffle`) picks one title at
+random from what the page shows right now and shows it in a small sheet.
+
+- **Where the button sits.** List pages: in the toolbar row after Sort, before "Mark what you've seen" (inside `#listRegion`,
+  so every in-place tab switch re-renders it with the tab's `show=`); at 420px and below it is the icon alone (named by its
+  `aria-label`), so Sort + Surprise me + Mark seen stay on one row at 360px. Not in tick-off or reorder mode (the toolbar is
+  for marking / ordering there). Watchlist: on the title row, right of "Watchlist", with its label; it sits above the
+  in-place tabs (`#watchlistView`), so at click time it copies `status` and `type` from the page URL, which the tabs replace
+  (`data-surprise-follow="status type"`).
+- **The whole filtered set, counted on the server.** `GET /list/{id}/surprise?show=` and `GET /watchlist/surprise?status=&type=`
+  read the same parameters the pages read, so the draw is exactly the tab's titles, not the posters loaded on screen. A list
+  uses list progress's own rules (`GetListProgressHandler`): your lists and public ones (official lists included; a private
+  list of someone else answers 404 and is never hinted at), Seen = the viewer's own rated or Watched. The Watchlist uses the
+  page's rule: To watch is every title on the watchlist (rewatches too), the other tabs are the status, per Movies / TV.
+  Only the ids are read; the one picked is then loaded.
+- **The sheet** is the app's `.modal` (a bottom sheet on phones, a centred 440px card on laptops): poster, Movie / TV, title,
+  year, runtime (a movie) or seasons (a show), "Picked from 12 titles", then **Pick again** and **Open**. ✕, Esc and a tap
+  outside close it (`modal.js`). Data is what is stored (title row, description in the viewer's language, `title_extras`);
+  no TMDB call, so a movie whose page was never opened has no runtime on the sheet.
+- **Pick again never repeats the title just shown** while there is another (the card's link sends `exclude=movie:12`); with
+  one title the button is left out and the card says "The only title here". An empty tab shows "Nothing to pick from" with a
+  line for the case (everything seen, nothing seen yet, empty tab).
+- **Open is a plain link**, so one Back returns to the list or watchlist with its URL, and so its tab, intact (the URL was
+  replaced by the tab switch, see "One Back leaves the page"). The sheet closes on `pagehide`, so a page restored by Back never
+  shows a stale sheet.
+- **No-JS:** the button and Pick again are plain links; without the `X-Requested-With: fetch` header the endpoint redirects
+  straight to the picked title page (or back to the tab with "Nothing to pick from"). With JS, `surprise.js` fetches the
+  card (`fragments/surprise :: card`) into the sheet; a `429` shows the rate-limit message in the sheet.
+- Code: `org.ratelog.surprise` (`SurprisePicker`, `SurpriseTitleLoader`, `fromlist/`, `fromwatchlist/`),
+  `fragments/surprise.html`, `surprise.css`, `surprise.js`; one include line in `list-progress :: summary`, the title row and
+  the assets line in `watchlist.html`, the assets line in `list-detail.html`.

@@ -130,6 +130,7 @@ Plain form posts still redirect back with a flash message, so both paths share o
 | Search Year box | — | **page load** like the Any / Movies / TV select (a new result set). Replaced by the next row (2026-11-24) |
 | Search Year menu (options, Type a year) and Any / Movies / TV select | page load | in place, **URL replaced** (`view-swap.js` swaps `#searchView`, 2026-11-24, user asked for Discover's Year menu on search): a decade keeps the menu open on its years, like Discover; the select and "Type a year" are GET forms that `view-swap.js` now applies too |
 | Title page back link ("← Discover", "› Toy Story 3") | — | **navigation**: `history.back()` when that page is the previous entry, else a page load of its URL with the scroll put back (`back-nav.js`) |
+| Surprise me (list toolbar, Watchlist title row) and its Pick again | — | **a sheet, no history entry** (`surprise.js`, 2026-12-06): the pick is fetched into the sheet; Open is navigation (pushes), so one Back returns to the tab; no JS = a link that redirects to a random title page |
 
 ### Where actions land (audit 2026-11-24)
 

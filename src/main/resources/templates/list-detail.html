@@ -73,5 +73,8 @@
     <script src="/list-tick.js" defer></script>
     <script src="/list-order.js" defer></script>
     <script src="/list-header.js" defer></script>
+    <th:block th:if="${list != null}">
+        <th:block th:replace="~{fragments/surprise :: assets}"></th:block>
+    </th:block>
 </body>
 </html>

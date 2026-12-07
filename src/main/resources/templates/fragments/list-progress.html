@@ -56,6 +56,11 @@
         <div class="list-progress-tools">
             <th:block th:replace="~{fragments/list-order :: sort(${order})}"></th:block>
 
+            <!--/* Fork: Surprise me picks from this tab (re-rendered with every tab switch); not in tick-off mode. */-->
+            <th:block th:unless="${progress.tick}">
+                <th:block th:replace="~{fragments/surprise :: button(${progress.surpriseHref}, null)}"></th:block>
+            </th:block>
+
             <a th:unless="${progress.tick}" class="btn secondary list-tick-start" th:href="${progress.tickHref}"
                th:title="#{list.tick.start}">
                 <i data-lucide="list-checks" aria-hidden="true"></i>

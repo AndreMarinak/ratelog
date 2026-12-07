@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!--/*
+  Fork: "Surprise me" (user, 2026-12-06): one title at random from what the page shows right now. Styles in
+  surprise.css, behaviour in surprise.js. The button is a plain link to the pick endpoint, so without JS it opens the
+  picked title page; with JS it opens the sheet (#surpriseModal) and loads the card into it.
+
+    <th:block th:replace="~{fragments/surprise :: button(${href}, ${follow})}"></th:block>
+    <th:block th:replace="~{fragments/surprise :: assets}"></th:block>      once per page, outside any swapped region
+
+  `follow`: page URL parameters the request copies at click time (the Watchlist's button sits above the in-place tabs,
+  which replace the page URL), or null when the button is re-rendered with its view (the list toolbar).
+*/-->
+<th:block th:fragment="button(href, follow)">
+<a class="btn secondary surprise-button" th:href="${href}" data-surprise th:data-surprise-follow="${follow}"
+   aria-haspopup="dialog" th:title="#{surprise.button.title}" th:aria-label="#{surprise.button}">
+    <i data-lucide="shuffle" aria-hidden="true"></i>
+    <span class="surprise-button-label" th:text="#{surprise.button}">Surprise me</span>
+</a>
+</th:block>
+
+<!--/* The sheet (bottom sheet on phones, centred card on laptops: the app's .modal) and its assets. ✕, Esc and a tap
+       outside close it (modal.js). */-->
+<th:block th:fragment="assets">
+<link rel="stylesheet" href="/surprise.css">
+<div id="surpriseModal" class="modal medium surprise-modal" data-modal="surpriseModal"
+     th:data-error="#{surprise.error}" th:data-loading="#{surprise.loading}">
+    <div role="dialog" aria-modal="true" aria-labelledby="surpriseHeading">
+        <div class="flex separate top surprise-head">
+            <h2 id="surpriseHeading">
+                <i data-lucide="shuffle" aria-hidden="true"></i>
+                <span th:text="#{surprise.heading}">Surprise me</span>
+            </h2>
+            <button type="button" data-close-modal th:aria-label="#{modal.close}">
+                <i data-lucide="x" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="surprise-body" data-surprise-body aria-live="polite"></div>
+    </div>
+</div>
+<script src="/surprise.js" defer></script>
+</th:block>
+
+<!--/* The card, answered by GET /list/{id}/surprise and /watchlist/surprise to surprise.js (model: SurpriseCard). */-->
+<div th:fragment="card" class="surprise-card" th:with="t=${surprise.title}">
+    <th:block th:if="${t != null}">
+        <a class="surprise-pick" th:href="${t.href}" th:data-surprise-key="${t.key.token}">
+            <div class="poster-frame surprise-poster">
+                <img th:if="${t.posterPath != null}" th:src="'https://image.tmdb.org/t/p/w342' + ${t.posterPath}"
+                     th:srcset="|https://image.tmdb.org/t/p/w342${t.posterPath} 1x, https://image.tmdb.org/t/p/w500${t.posterPath} 2x|"
+                     th:alt="'Poster of ' + ${t.title}">
+                <div th:unless="${t.posterPath != null}" class="poster-fallback" th:text="${#strings.toUpperCase(#strings.substring(t.title, 0, 1))}">?</div>
+            </div>
+            <div class="surprise-info">
+                <span class="surprise-type">
+                    <i th:data-lucide="${t.isMovie} ? 'film' : 'tv'" aria-hidden="true"></i>
+                    <span th:text="${t.isMovie} ? #{search.type.movie} : #{search.type.tv}">Movie</span>
+                </span>
+                <h3 class="surprise-title" th:text="${t.title}">Title</h3>
+                <p class="surprise-meta">
+                    <span th:if="${t.year != null}" th:text="${t.year}">2009</span>
+                    <span th:if="${t.runtimeMinutes != null}" th:text="#{title.info.runtime(${t.runtimeMinutes})}">126 min</span>
+                    <span th:if="${t.seasons != null}" th:text="#{title.info.seasons(${t.seasons})}">3 seasons</span>
+                </p>
+                <p class="surprise-from" th:text="#{surprise.from(${surprise.count})}">Picked from 23 titles</p>
+            </div>
+        </a>
+        <div class="surprise-actions">
+            <a th:if="${surprise.canPickAgain}" class="btn secondary surprise-again" th:href="${surprise.againHref}" data-surprise-again>
+                <i data-lucide="shuffle" aria-hidden="true"></i>
+                <span th:text="#{surprise.again}">Pick again</span>
+            </a>
+            <a class="btn primary surprise-open" th:href="${t.href}">
+                <span th:text="#{surprise.open}">Open</span>
+                <i data-lucide="arrow-right" aria-hidden="true"></i>
+            </a>
+        </div>
+    </th:block>
+    <div th:if="${t == null}" class="surprise-empty" data-surprise-empty>
+        <i data-lucide="dices" aria-hidden="true"></i>
+        <p class="surprise-empty-title" th:text="#{surprise.empty}">Nothing to pick from</p>
+        <p class="surprise-empty-hint" th:text="#{${surprise.emptyKey}}">Switch tabs to pick from another set.</p>
+    </div>
+</div>
+</body>
+</html>

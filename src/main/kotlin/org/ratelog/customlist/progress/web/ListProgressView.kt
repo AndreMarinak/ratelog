@@ -45,6 +45,9 @@ data class ListProgressView(
 
     /** Whether the item is in the current filter. Unknown items show only under All. */
     fun shows(itemId: Long): Boolean = entries[itemId]?.visible ?: (filter == ListFilter.ALL)
+
+    /** Fork (2026-12-06): Surprise me picks from this tab (PickFromListController). */
+    val surpriseHref: String get() = "/list/$listId/surprise" + (filterParam?.let { "?show=$it" } ?: "")
 }
 
 data class ListFilterTab(

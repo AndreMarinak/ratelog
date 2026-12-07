@@ -169,6 +169,13 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
   ([docs/api.md](api.md#rewatches)). Details in
   [decisions/watchlist-and-seen.md](decisions/watchlist-and-seen.md#rewatch-log-watched-again-2026-11-24) and
   [decisions/stats.md](decisions/stats.md#rewatches-in-stats-2026-11-24).
+- [x] **38. Surprise me** (requested 2026-12-06: "I like the random thing, can be in the watchlist or within a list too. If I do
+  it within a list should match the filter of if I'm clicking on all, seen, unseen."): a shuffle button on every list page
+  (toolbar) and the Watchlist (title row) picks one title at random from the current tab (All / Not seen / Seen; the
+  watchlist's status tab and Movies / TV), drawn on the server from the whole filtered set. A sheet shows the poster, title,
+  year and runtime or seasons, with Pick again (never the same title twice in a row) and Open (one Back returns to the tab).
+  Endpoints `GET /list/{id}/surprise`, `GET /watchlist/surprise` (web only, no API). No migration. Details in
+  [decisions/lists.md](decisions/lists.md#surprise-me-2026-12-06).
 
 ## Fixes and housekeeping done
 
