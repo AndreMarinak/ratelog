@@ -180,10 +180,14 @@ random from what the page shows right now and shows it in a small sheet.
   list of someone else answers 404 and is never hinted at), Seen = the viewer's own rated or Watched. The Watchlist uses the
   page's rule: To watch is every title on the watchlist (rewatches too), the other tabs are the status, per Movies / TV.
   Only the ids are read; the one picked is then loaded.
-- **The sheet** is the app's `.modal` (a bottom sheet on phones, a centred 440px card on laptops): poster, Movie / TV, title,
+- **The sheet** is the app's `.modal` (a bottom sheet on phones, a centred 440px card on laptops; solid `--surface-strong`,
+  since posters behind showed through the translucent modal surface): poster, Movie / TV, title,
   year, runtime (a movie) or seasons (a show), "Picked from 12 titles", then **Pick again** and **Open**. ✕, Esc and a tap
-  outside close it (`modal.js`). Data is what is stored (title row, description in the viewer's language, `title_extras`);
+  outside close it (`modal.js`; the backdrop also has its own click listener, since iOS Safari sends no click for a tap on
+  an element that doesn't listen for one, see bugs-and-issues). Data is what is stored (title row, description in the viewer's language, `title_extras`);
   no TMDB call, so a movie whose page was never opened has no runtime on the sheet.
+  Keyboard users land on Pick again after each pick and back on the button on close; a tap focuses the sheet itself, so
+  Safari draws no focus ring on a button nobody pressed.
 - **Pick again never repeats the title just shown** while there is another (the card's link sends `exclude=movie:12`); with
   one title the button is left out and the card says "The only title here". An empty tab shows "Nothing to pick from" with a
   line for the case (everything seen, nothing seen yet, empty tab).

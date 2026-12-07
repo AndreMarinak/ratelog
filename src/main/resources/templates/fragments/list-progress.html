@@ -58,7 +58,7 @@
 
             <!--/* Fork: Surprise me picks from this tab (re-rendered with every tab switch); not in tick-off mode. */-->
             <th:block th:unless="${progress.tick}">
-                <th:block th:replace="~{fragments/surprise :: button(${progress.surpriseHref}, null)}"></th:block>
+                <th:block th:replace="~{fragments/surprise :: trigger(${progress.surpriseHref}, null)}"></th:block>
             </th:block>
 
             <a th:unless="${progress.tick}" class="btn secondary list-tick-start" th:href="${progress.tickHref}"

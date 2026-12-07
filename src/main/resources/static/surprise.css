@@ -42,6 +42,15 @@ a.btn.surprise-button {
 }
 
 /* ===== The sheet ===== */
+/* Solid, not the translucent --surface: the poster and the title sit on it, and posters behind showed through. */
+.modal.surprise-modal > div:first-child {
+  background: var(--surface-strong);
+}
+
+.surprise-modal [role="dialog"]:focus {
+  outline: none;
+}
+
 @media (min-width: 601px) {
   /* A little wider than .modal.medium's 400px card; phones keep the full-width bottom sheet. */
   .modal.surprise-modal > div:first-child {

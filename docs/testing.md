@@ -22,6 +22,9 @@ TMDB_API_KEY=... POSTGRES_DB=ratelog_mytest PORT=8125 java -jar target/ratelog-1
   (pass it only through the environment; never print it).
 - A fresh database gets the default `admin` / `admin` login, which is what the suite uses.
 - When done: stop the app and `docker exec ratelog-postgres dropdb -U postgres ratelog_mytest`.
+- On this laptop `java` on the PATH is a launcher: `Start-Process java` returns the launcher's PID and the app is its child
+  (2026-12-06: stopping that PID left the app running and holding the jar). Start `C:\Program Files\Java\jdk-21\bin\java.exe`
+  directly, so the PID you stop is the app's.
 
 ## Run the suite
 

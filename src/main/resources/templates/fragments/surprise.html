@@ -6,13 +6,13 @@
   surprise.css, behaviour in surprise.js. The button is a plain link to the pick endpoint, so without JS it opens the
   picked title page; with JS it opens the sheet (#surpriseModal) and loads the card into it.
 
-    <th:block th:replace="~{fragments/surprise :: button(${href}, ${follow})}"></th:block>
+    <th:block th:replace="~{fragments/surprise :: trigger(${href}, ${follow})}"></th:block>
     <th:block th:replace="~{fragments/surprise :: assets}"></th:block>      once per page, outside any swapped region
 
   `follow`: page URL parameters the request copies at click time (the Watchlist's button sits above the in-place tabs,
   which replace the page URL), or null when the button is re-rendered with its view (the list toolbar).
 */-->
-<th:block th:fragment="button(href, follow)">
+<th:block th:fragment="trigger(href, follow)">
 <a class="btn secondary surprise-button" th:href="${href}" data-surprise th:data-surprise-follow="${follow}"
    aria-haspopup="dialog" th:title="#{surprise.button.title}" th:aria-label="#{surprise.button}">
     <i data-lucide="shuffle" aria-hidden="true"></i>
@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="/surprise.css">
 <div id="surpriseModal" class="modal medium surprise-modal" data-modal="surpriseModal"
      th:data-error="#{surprise.error}" th:data-loading="#{surprise.loading}">
-    <div role="dialog" aria-modal="true" aria-labelledby="surpriseHeading">
+    <div role="dialog" aria-modal="true" aria-labelledby="surpriseHeading" tabindex="-1">
         <div class="flex separate centered surprise-head">
             <h2 id="surpriseHeading">
                 <i data-lucide="shuffle" aria-hidden="true"></i>

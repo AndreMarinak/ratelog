@@ -16,6 +16,10 @@
   let opener = null;
 
   const modal = () => document.getElementById(MODAL_ID);
+  // Whether the last interaction was the keyboard (for where focus goes after a pick).
+  let keyboard = false;
+  document.addEventListener('keydown', () => { keyboard = true; }, true);
+  document.addEventListener('pointerdown', () => { keyboard = false; }, true);
   const body = () => document.querySelector('[data-surprise-body]');
 
   function requestUrl(link) {
@@ -76,8 +80,10 @@
       if (!card) throw new Error('unexpected answer');
       target.replaceChildren(document.importNode(card, true));
       if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
-      const focus = target.querySelector('[data-surprise-again]') || target.querySelector('.surprise-open') ||
-        modal().querySelector('[data-close-modal]');
+      // Keyboard users land on Pick again (or Open); a tap or click focuses the sheet itself, so no focus ring
+      // flashes on a button nobody pressed (Safari draws one on scripted focus).
+      const button = keyboard && (target.querySelector('[data-surprise-again]') || target.querySelector('.surprise-open'));
+      const focus = button || modal().querySelector('[role="dialog"]');
       if (focus) focus.focus({ preventScroll: true });
     } catch (err) {
       if (err && err.name === 'AbortError') return;
@@ -121,12 +127,18 @@
   document.addEventListener('DOMContentLoaded', () => {
     const el = modal();
     if (!el) return;
+    // A tap outside the sheet closes it. modal.js listens on document, but iOS Safari only turns a tap into a click on an
+    // element that listens for clicks itself (checked in WebKit: the backdrop got touchend and no click), so the backdrop
+    // gets its own listener. modal.js closes it first on browsers that do send the click.
+    el.addEventListener('click', (event) => {
+      if (event.target === el && el.classList.contains('visible') && window.Modals) window.Modals.close(MODAL_ID);
+    });
     el.addEventListener('modal:close', () => {
       seq++;
       if (inFlight) { inFlight.abort(); inFlight = null; }
-      // Back on the button (it may have been re-rendered by an in-place tab switch: then the list's own button).
+      // Keyboard: back on the button (it may have been re-rendered by an in-place tab switch: then the list's own button).
       const back = opener && opener.isConnected ? opener : document.querySelector('[data-surprise]');
-      if (back && document.visibilityState === 'visible') back.focus({ preventScroll: true });
+      if (back && keyboard && document.visibilityState === 'visible') back.focus({ preventScroll: true });
       opener = null;
     });
   });

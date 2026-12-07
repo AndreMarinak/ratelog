@@ -57,7 +57,11 @@ module.exports = {
     async function close(how) {
       if (how === 'esc') await page.keyboard.press('Escape');
       else if (how === 'x') await t.pressSel('#surpriseModal [data-close-modal]');
-      else await page.mouse.click(5, 5); // the backdrop above the sheet / around the card
+      else {
+        // The dimmed backdrop: left of the laptop card, above the phone sheet (the phone header stays above modals).
+        const y = Math.round((await page.evaluate(() => innerHeight)) * 0.3);
+        if (t.mobile) await page.touchscreen.tap(10, y); else await page.mouse.click(10, y);
+      }
       await t.waitFor(() => !document.querySelector('#surpriseModal.visible'));
     }
 

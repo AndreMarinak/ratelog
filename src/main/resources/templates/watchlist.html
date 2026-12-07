@@ -12,7 +12,7 @@
            following the page URL the in-place tabs replace. */-->
     <div class="surprise-title-row">
         <h1 th:text="#{watchlist.title}">Watchlist</h1>
-        <th:block th:replace="~{fragments/surprise :: button(${'/watchlist/surprise' + #strings.substringAfter(watchlistSelf, '/watchlist')}, 'status type')}"></th:block>
+        <th:block th:replace="~{fragments/surprise :: trigger(${'/watchlist/surprise' + #strings.substringAfter(watchlistSelf, '/watchlist')}, 'status type')}"></th:block>
     </div>
 
     <div th:if="${error}" class="feedback error" th:text="#{${error}}"></div>

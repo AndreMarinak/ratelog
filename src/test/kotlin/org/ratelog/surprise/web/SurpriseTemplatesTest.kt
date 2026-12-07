@@ -203,6 +203,7 @@ class SurpriseTemplatesTest {
         assertTrue(html.contains("data-surprise "), "the hook surprise.js listens to")
         assertTrue(html.contains("""aria-label="Surprise me""""), "named when the label is hidden on phones")
         assertFalse(html.contains("data-surprise-follow"), "re-rendered with each tab, so it follows nothing")
+        assertFalse(html.contains("data-close-modal"), "only the trigger: a fragment named like an element would pull in the sheet's <button>")
 
         assertTrue(summary(ListFilter.ALL).contains("""href="/list/7/surprise""""))
         assertTrue(summary(ListFilter.SEEN).contains("""href="/list/7/surprise?show=seen""""))
@@ -211,13 +212,14 @@ class SurpriseTemplatesTest {
 
     @Test
     fun `the watchlist has Surprise me on its title row following the tabs, and both pages load the sheet once`() {
-        val button = render("fragments/surprise", "button", mapOf("href" to "/watchlist/surprise?status=watching&type=tv", "follow" to "status type"))
+        val button = render("fragments/surprise", "trigger", mapOf("href" to "/watchlist/surprise?status=watching&type=tv", "follow" to "status type"))
         assertTrue(button.contains("""href="/watchlist/surprise?status=watching&amp;type=tv""""), button)
         assertTrue(button.contains("""data-surprise-follow="status type""""), button)
         assertTrue(button.contains("""data-lucide="shuffle""""))
+        assertEquals(1, Regex("<a |<button").findAll(button).count(), button)
 
         val page = javaClass.getResource("/templates/watchlist.html")!!.readText()
-        assertTrue(page.contains("""fragments/surprise :: button(${'$'}{'/watchlist/surprise' + #strings.substringAfter(watchlistSelf, '/watchlist')}, 'status type')"""))
+        assertTrue(page.contains("""fragments/surprise :: trigger(${'$'}{'/watchlist/surprise' + #strings.substringAfter(watchlistSelf, '/watchlist')}, 'status type')"""))
         assertTrue(page.indexOf("surprise-title-row") < page.indexOf("id=\"watchlistView\""), "above the swapped view")
         assertEquals(1, Regex("""fragments/surprise :: assets""").findAll(page).count())
 
