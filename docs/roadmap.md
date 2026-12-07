@@ -9,8 +9,9 @@ smart lists `V1060–1069`, stats `V1070–1079`, external scores `V1080–1089`
 lists (official lists and later list features) `V1120–1129` (`V1120` official lists, `V1121` list options),
 accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.show_score`), watchlist entries `V1141`
 (`watchlist_entries`, the watchlist independent of the status), saved lists `V1142` (`saved_lists`), title credits `V1143`
-(`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), security limits pass `V1148–1149` (`V1148`
-case-insensitive unique usernames, created only when no clash exists).
+(`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), official list categories and share links
+`V1146–1147` (`V1146` `official_lists.category`), security limits pass `V1148–1149` (`V1148` case-insensitive unique
+usernames, created only when no clash exists).
 
 ## Build now (in suggested order)
 
@@ -170,6 +171,26 @@ case-insensitive unique usernames, created only when no clash exists).
   ([docs/api.md](api.md#rewatches)). Details in
   [decisions/watchlist-and-seen.md](decisions/watchlist-and-seen.md#rewatch-log-watched-again-2026-11-24) and
   [decisions/stats.md](decisions/stats.md#rewatches-in-stats-2026-11-24).
+
+- [x] **38. Official list categories** (approved by the user 2026-12-06: sort the official lists "so the page isn't crammed" and
+  make the "… Movies in Order" lists official under their own category): `/lists/official` has tabs (All · Best of all time ·
+  Genres · People · Series in order · TV, empty ones hidden; in place, the URL replaced). All is one row per category with your
+  saved lists first in a "Saved" row; a tab is a grid. The category is stored on the official mark (`official_lists.category`,
+  migration `V1146`) when an admin picks one ("Make official" asks, "Category…" in the list's "⋯" menu), else it comes from
+  the name (one rule, `OfficialCategoryRule`). Discover's Official row leaves series out and a "Movie series in order" row
+  follows it; the Lists tab's row leaves them out with a "Movie series in order · N lists" line to the Series tab. API:
+  `officialCategory` on `PATCH` / `POST /api/v1/lists`, `category` on official lists ([docs/api.md](api.md#official-lists)).
+  Details in [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#official-list-categories-2026-12-06).
+- [x] **39. Share links for official lists** (asked by the user 2026-12-06: "they can see the movies in list but if clicked on
+  it would have to be logged in", without using API quota): `/lists/official` and every official, public list's page open
+  without login, read-only (the list's name, size and posters with rank, title and year; the site's name and "Log in" instead
+  of the nav). Every title goes to the login page, which comes back to the list. Visitors cost no API quota: stored data only,
+  posters from the image CDN as you scroll. A **Share** button (share sheet on phones, "Link copied" elsewhere) on both pages,
+  signed in or out, and link previews (Open Graph tags, a 1200x630 poster image `GET /list/{id}/preview.png`). One rule,
+  `ListSharePolicy` (official and public), ready for personal lists later (a per-list switch, not built). No migration
+  (`V1147` stays free). Details in
+  [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#share-links-official-lists-open-without-logging-in-2026-12-06)
+  and [decisions/security-and-limits.md](decisions/security-and-limits.md#public-share-pages-2026-12-06).
 
 ## Fixes and housekeeping done
 

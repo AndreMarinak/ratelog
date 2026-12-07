@@ -70,6 +70,7 @@ class ApiListOrderTest {
         getListProgressHandler = f.p.handler,
         officialLists = f.official,
         setListOfficialHandler = f.setOfficial,
+        setOfficialCategoryHandler = f.setCategory,
         listOptions = listOptions,
         setListNumberedHandler = SetListNumberedHandler(f.lists, listOptions),
         moveListItemHandler = MoveListItemHandler(f.lists, listOrder),

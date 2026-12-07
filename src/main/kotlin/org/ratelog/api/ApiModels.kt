@@ -67,6 +67,8 @@ data class CreateListRequest(
     val isOfficial: Boolean? = null,
     /** Fork: show ranks on the list page (default true); false = a plain collection. */
     val numbered: Boolean? = null,
+    /** Fork (2026-12-06), with `isOfficial: true`: its tab on /lists/official (`best`, `genres`, `people`, `series`, `tv`). Omitted = from the name. */
+    val officialCategory: String? = null,
 )
 
 data class UpdateListRequest(
@@ -76,6 +78,11 @@ data class UpdateListRequest(
     val isOfficial: Boolean? = null,
     /** Fork: owner only, like name and visibility. */
     val numbered: Boolean? = null,
+    /**
+     * Fork (2026-12-06): admin tokens only, on an official list (or one this request marks): its tab on /lists/official,
+     * `best`, `genres`, `people`, `series`, `tv`, or `auto` to let the list's name decide again.
+     */
+    val officialCategory: String? = null,
 )
 
 /** Fork: `PATCH /api/v1/lists/{id}/items/{type}/{tmdbId}`: move one title to a 1-based place. */

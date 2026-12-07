@@ -13,7 +13,7 @@
   (list-filter.js) and in-place saves (inplace.js, data-inplace="#listRegion") re-render the menu with the right counts.
 
   Menu items, in order: Add the unseen to the watchlist (anyone with titles to add), Edit order (owner, 2+ titles),
-  Edit list (owner), Make / Remove official (admins), Delete list (owner). Reorder mode keeps only Edit, official and
+  Edit list (owner), Make official / Category… + Remove official (admins), Delete list (owner). Reorder mode keeps only Edit, official and
   Delete. The menu is a <details>, so it opens without JS; every item is a plain form or link (Edit / Delete open
   their modals, as before).
 
@@ -29,6 +29,8 @@
     <div class="list-head-row">
         <h1 class="list-head-title" th:text="${list.name}">List Name</h1>
         <th:block th:replace="~{fragments/saved-lists :: listButton(${listSaved}, ${official})}"></th:block>
+        <!--/* Share links (2026-12-06): on a shareable list (official and public), set by ListShareInterceptor. */-->
+        <th:block th:replace="~{fragments/share :: button(${listShare}, false)}"></th:block>
 
         <details th:if="${canAdd or canReorder or canToggle or isOwner == true}" class="list-actions" data-list-actions>
             <summary class="list-actions-trigger" th:title="#{list.actions}" th:aria-label="#{list.actions}">
@@ -54,7 +56,7 @@
                     <span th:text="#{list.header.edit}">Edit list</span>
                 </button>
                 <th:block th:if="${canToggle}">
-                    <form th:replace="~{fragments/official-lists :: toggle(${official}, ${list.name}, 'list-actions-item')}"></form>
+                    <th:block th:replace="~{fragments/official-lists :: adminItems(${official}, ${list.name}, 'list-actions-item')}"></th:block>
                 </th:block>
                 <button th:if="${isOwner == true}" type="button" class="list-actions-item is-danger" data-open-modal="deleteListModal">
                     <i data-lucide="trash-2" aria-hidden="true"></i>
@@ -63,6 +65,10 @@
             </div>
         </details>
     </div>
+    <!--/* Fork (categories, 2026-12-06): the admins' "Make official" / "Category…" dialog. */-->
+    <th:block th:if="${canToggle}">
+        <div th:replace="~{fragments/official-lists :: categoryModal(${official}, ${list.name})}"></div>
+    </th:block>
 
     <div th:if="${list.isPublic or hasProgress or (official != null and official.official)}" class="list-head-meta">
         <th:block th:replace="~{fragments/official-lists :: listHeader(${official}, ${list.name})}"></th:block>

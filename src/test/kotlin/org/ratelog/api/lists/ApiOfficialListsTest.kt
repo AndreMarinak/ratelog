@@ -1,7 +1,10 @@
 package org.ratelog.api.lists
 
+import org.ratelog.customlist.official.OfficialCategory
+
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -64,6 +67,7 @@ class ApiOfficialListsTest {
         getListProgressHandler = f.p.handler,
         officialLists = f.official,
         setListOfficialHandler = f.setOfficial,
+        setOfficialCategoryHandler = f.setCategory,
         listOptions = listOptions,
         setListNumberedHandler = SetListNumberedHandler(f.lists, listOptions),
         moveListItemHandler = MoveListItemHandler(f.lists, listOrder),
@@ -96,7 +100,7 @@ class ApiOfficialListsTest {
         assertTrue(controller.list(admin, official.id!!.value).isOfficial)
         assertFalse(controller.list(admin, plain.id!!.value).isOfficial)
         val summaryJson = json.readTree(json.writeValueAsString(controller.lists(admin).first()))
-        assertEquals(setOf("id", "name", "isPublic", "isOfficial", "itemCount", "url", "numbered"), summaryJson.fieldNames().asSequence().toSet())
+        assertEquals(setOf("id", "name", "isPublic", "isOfficial", "itemCount", "url", "numbered", "category"), summaryJson.fieldNames().asSequence().toSet())
     }
 
     // --- Reading another user's official list ---
@@ -282,9 +286,13 @@ class ApiOfficialListsTest {
         val list = f.list(andre, "Andre's drafts")
         f.markOfficial(list)
 
+        val categorised = controller.patch(mod, list.id!!.value, UpdateListRequest(officialCategory = "best"))
+        assertEquals(mapOf("id" to list.id!!.value, "isOfficial" to true, "category" to "best"), categorised,
+            "a category change on a hidden list answers only the mark and the category")
+
         val answer = controller.patch(mod, list.id!!.value, UpdateListRequest(isOfficial = false))
 
-        assertEquals(mapOf("id" to list.id!!.value, "isOfficial" to false), answer, "only the mark, never the hidden list's content")
+        assertEquals(mapOf("id" to list.id!!.value, "isOfficial" to false, "category" to null), answer, "only the mark, never the hidden list's content")
         assertFalse(f.official.isOfficial(list.id!!))
         assertFalse(f.reload(list)!!.isPublic)
         assertEquals(HttpStatus.NOT_FOUND, error { controller.update(mod, f.list(andre, "Other").id!!.value, UpdateListRequest(isOfficial = false)) }.status,
@@ -368,7 +376,7 @@ class ApiOfficialListsTest {
         assertEquals(ListProgressDto(seen = 0, total = 3), officialController.official(admin).single { it.name == "AFI 100" }.progress)
 
         val dtoJson = json.readTree(json.writeValueAsString(afiDto))
-        assertEquals(setOf("id", "name", "isPublic", "isOfficial", "itemCount", "url", "owner", "progress", "saved"), dtoJson.fieldNames().asSequence().toSet())
+        assertEquals(setOf("id", "name", "isPublic", "isOfficial", "itemCount", "url", "owner", "progress", "saved", "category"), dtoJson.fieldNames().asSequence().toSet())
         assertFalse(afiDto.saved, "nothing saved yet (saved lists, 2026-11-24)")
         assertEquals(setOf("seen", "total"), dtoJson["progress"].fieldNames().asSequence().toSet())
     }
@@ -403,5 +411,54 @@ class ApiOfficialListsTest {
         assertForbidden(error { controller.update(demoted.copy(role = Role.ADMIN), theirs.id!!.value, UpdateListRequest(isOfficial = true)) })
         assertFalse(f.official.isOfficial(theirs.id!!))
         assertFalse(f.reload(theirs)!!.isPublic)
+    }
+
+    // --- Categories (2026-12-06) ---
+
+    @Test
+    fun `official lists carry their category, derived from the name until an admin picks one`() {
+        val list = f.list(admin, "Star Wars Movies in Order", isPublic = true)
+        val plain = f.list(admin, "Drafts")
+        f.markOfficial(list)
+
+        assertEquals("series", controller.list(andre, list.id!!.value).category)
+        assertEquals("series", officialController.official(andre).single().category)
+        assertEquals("series", controller.lists(admin).single { it.name == "Star Wars Movies in Order" }.category)
+        assertNull(controller.list(admin, plain.id!!.value).category, "ordinary lists have none")
+
+        assertEquals("best", controller.update(admin, list.id!!.value, UpdateListRequest(officialCategory = "best")).category)
+        assertEquals("best", officialController.official(andre).single().category)
+        assertEquals("series", controller.update(admin, list.id!!.value, UpdateListRequest(officialCategory = "AUTO")).category)
+    }
+
+    @Test
+    fun `marking and picking the category go in one request, on PATCH and POST`() {
+        val list = f.list(andre, "Heists", isPublic = true)
+        val marked = controller.update(admin, list.id!!.value, UpdateListRequest(isOfficial = true, isPublic = null, officialCategory = "genres"))
+        assertTrue(marked.isOfficial)
+        assertEquals("genres", marked.category)
+        assertEquals(OfficialCategory.GENRES, f.official.storedCategory(list.id!!))
+
+        val created = controller.create(admin, CreateListRequest(name = "Pixar", isPublic = true, isOfficial = true, officialCategory = "people")).body!!.list
+        assertEquals("people", created.category)
+    }
+
+    @Test
+    fun `officialCategory is for admin tokens, on official lists, with a known value`() {
+        val list = f.list(admin, "AFI 100", isPublic = true)
+        val plainId = f.list(admin, "Drafts", isPublic = true).id!!.value
+        f.markOfficial(list)
+        val id = list.id!!.value
+
+        assertForbidden(error { controller.update(andre, id, UpdateListRequest(officialCategory = "tv")) })
+        assertEquals("not_official", error { controller.update(admin, plainId, UpdateListRequest(officialCategory = "tv")) }.code)
+        assertEquals("not_official", error { controller.update(admin, id, UpdateListRequest(isOfficial = false, officialCategory = "tv")) }.code)
+        assertTrue(f.official.isOfficial(list.id!!), "refused before anything changed")
+        val unknown = error { controller.update(admin, id, UpdateListRequest(officialCategory = "westerns")) }
+        assertEquals(HttpStatus.BAD_REQUEST, unknown.status)
+        assertEquals("invalid_parameter", unknown.code)
+        assertEquals("not_official", error { controller.create(admin, CreateListRequest(name = "X", officialCategory = "tv")) }.code)
+        assertForbidden(error { controller.create(andre, CreateListRequest(name = "Y", isOfficial = true, officialCategory = "tv")) })
+        assertNull(f.official.storedCategory(list.id!!))
     }
 }

@@ -14,6 +14,8 @@ data class ListSummaryRow(
     @Column("item_count") val itemCount: Long,
     @Column("last_activity") val lastActivity: Long,
     @Column("is_official") val isOfficial: Boolean,
+    /** The category an admin picked for an official list (V1146); null = derived from the name, or not official. */
+    @Column("official_category") val officialCategory: String? = null,
 )
 
 data class ListCoverRow(
@@ -32,7 +34,8 @@ private const val SUMMARY_COLUMNS = """
     (SELECT COUNT(*) FROM custom_list_items i WHERE i.list_id = cl.id) AS item_count,
     GREATEST(cl.created_at_epoch_ms,
              COALESCE((SELECT MAX(i.added_at_epoch_ms) FROM custom_list_items i WHERE i.list_id = cl.id), 0)) AS last_activity,
-    EXISTS (SELECT 1 FROM official_lists o WHERE o.list_id = cl.id) AS is_official
+    EXISTS (SELECT 1 FROM official_lists o WHERE o.list_id = cl.id) AS is_official,
+    (SELECT o.category FROM official_lists o WHERE o.list_id = cl.id) AS official_category
 """
 
 /* Official lists have their own section on /lists, so the "followed" and "others" sections leave them out. */

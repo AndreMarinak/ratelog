@@ -16,8 +16,8 @@ Chrome) pushed this laptop to 100% CPU, a "small popup" agent took 2+ hours, and
 3. **Time-box every agent:** the brief says "commit a working checkpoint within 45 minutes and report within about 75". Big
    features are split into phases, each its own commit and report. If an agent is late, tell it to wrap up and ship what works.
 4. **Agents test their feature, then the suite once.** While building: the targeted unit tests. At the end: ONE full clean
-   build (0 failures), a SHORT browser check of their feature (1440px + phone widths) and one run of the repo suite
-   (`tools/uitest`, rule 12). The main session runs the suite again once per merged batch.
+   build (0 failures), a SHORT browser check of their feature on laptop (Chromium 1440) and iPhone (WebKit iPhone 13), which
+   gates the release, and one run of the repo suite (`tools/uitest`, rule 12). The main session re-runs the suite after the push.
 5. **Merge and ship continuously.** Merge each finished branch right away (keep both sides of docs / `messages.properties`
    conflicts), then one clean build + one walkthrough run per batch, then push. Never let more than 2 finished branches wait.
 6. **Start agents from the latest master**, give each its own port and database, and don't run two agents on the same
@@ -40,7 +40,7 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     directly by the main session (with the same tests before pushing) instead of starting an agent, which pays ~50k tokens of
     reading before it writes anything.
 11. **Brief agents with a context pack:** the exact files to read and change, the relevant doc sections by heading, ports and
-    DB names, and what is out of scope. Agents read `docs/` sections they need (by heading), not whole files; for decisions they read the `docs/design-decisions.md` index and only the `docs/decisions/<topic>.md` files they need.
+    DB names, and what is out of scope. Agents read `docs/code-map.md` first to find files (packages, templates, static, tests), then `docs/` sections they need (by heading), not whole files; for decisions they read the `docs/design-decisions.md` index and only the `docs/decisions/<topic>.md` files they need.
 12. **One test path.** Agents run their own feature check plus `node tools/uitest/run.js` (the repo suite) once at the end; the
     main session runs the suite once per merged batch. No extra copies of walkthrough scripts. Read screenshots only to judge a
     layout or when a check fails, not one per step.
@@ -53,6 +53,18 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     other agents' and the main session's suite runs.
 15. **Fresh main session per day:** start from a short handoff (what's live, what's queued, open questions) instead of carrying
     a whole long conversation forward.
+16. **What the 2026-12-06 measurement showed** (69 agents + the main session since 2026-11-22): ~60% of the cost is re-reading
+    the conversation every turn, so cost grows with turns × context size (agents reach 300-700k tokens). File reads were 86% of
+    everything tools returned. So: find with Grep and Read only line ranges; don't re-read a file after editing it; keep command
+    output short (`-q`, log to a file, `tail`/`grep`); wait for builds with `run_in_background` + one Monitor, not repeated sleep
+    polls; never `npm ci` in a worktree (one took 19 minutes): run the main checkout's `tools/uitest/run.js` with `--base`.
+17. **Keep improving this file and the docs** (user, 2026-12-06: keep documentation correct and self-improve on how agents are
+    used).
+    - **After each agent report and each push batch:** ask whether anything wasted time or tokens, broke, or had to be redone.
+      If the lesson will come up again, add or adjust a rule here, dated and with the why. Delete or rewrite rules that no
+      longer hold. Keep the file short: replace rules, don't pile them on.
+    - **Every ~10 pushes,** or after a batch that touched many areas, one Sonnet agent checks `docs/` against the code by
+      grepping, without reading whole files. It fixes stale statements in a docs-only commit and lists what it changed.
 
 ## Documentation: keep it current (required)
 
@@ -69,6 +81,7 @@ agent branches). Before every commit and push, check each file below and update 
 | [docs/deploy-railway.md](docs/deploy-railway.md) | env vars, Railway setup or recovery steps change |
 | [docs/competitor-gaps.md](docs/competitor-gaps.md) | a researched gap is built or re-ranked |
 | [docs/testing.md](docs/testing.md) | a browser suite, step or the way the app is run for tests changes |
+| [docs/code-map.md](docs/code-map.md) | a package, template, static file or test folder is added, moved or renamed |
 
 - Edit statements that are no longer true; don't leave stale text. A replaced decision stays, marked *(Superseded by ...)*.
 - Record the user's own requests and preferences as decisions, with the date (they explain the "why" later).
@@ -85,12 +98,23 @@ agent branches). Before every commit and push, check each file below and update 
 
 ## Before every push (the user's rule: "don't compromise on tests")
 
+The user uses the site on a **laptop and an iPhone**. Their rule (2026-12-06): test those two first, push, then run the rest of
+the testing afterwards ("prioritize the testing and UI for iphone and laptop, push, then do testing after for other things").
+
 1. Full test suite on a clean build, 0 failures (count from `target/surefire-reports`).
-2. Browser check of every changed page in the real app, desktop (1440px) and phone (390px and 360px), with screenshots: no console
-   errors, layout fits, the change works end to end.
-   Run the walkthrough suite: `node tools/uitest/run.js --base http://localhost:PORT` (all suites, 1440 / 390 / 360; it seeds and cleans up
-   its own data, `--suite home,seen` to narrow it). Setup and what each suite covers: [docs/testing.md](docs/testing.md).
+2. **Release gate: laptop + iPhone.** Every changed page and flow, end to end, in the real app: laptop in Chromium at 1440px, and
+   iPhone in Playwright WebKit with `devices['iPhone 13']` ([docs/testing.md](docs/testing.md) "Safari (iPhone)"). No console or CSP
+   errors, layout fits, the change works. Screenshots only to judge a layout or a failure.
 3. Docs updated (see above). Then push `master` and confirm the Railway deploy came up (`/api/health`).
+4. **After the push:** the full walkthrough suite `node tools/uitest/run.js --base http://localhost:PORT` (all suites, 1440 / 390 /
+   360; it seeds and cleans up its own data, `--suite home,seen` to narrow it) and any other checks (other widths, unchanged pages).
+   A failure there is fixed straight away in a follow-up push and logged in `docs/bugs-and-issues.md`.
+5. Write the update note for the user (2026-12-06). There is ONE file, `../Movies/H-MMAM/PM_YYYY-MM-DD_UPDATES.md`
+   (e.g. `9-25PM_2026-12-06_UPDATES.md`).
+   - Add an entry at its top, condensed and feature by feature: one bullet per feature (bold name, then one line on what it
+     does or where it is), then one "Tested:" line.
+   - Then rename the file to this push's local time.
+   That folder is private and outside this repo.
 
 ## Code conventions (follow upstream's style)
 

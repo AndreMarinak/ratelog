@@ -14,6 +14,8 @@
     <meta name="theme-color" content="#141210">
     <link rel="icon" type="image/svg+xml" href="/img/logo.svg">
     <link rel="apple-touch-icon" href="/img/logo-192.png">
+    <!--/* Fork (share links, 2026-12-06): link preview tags on shareable pages. */-->
+    <th:block th:if="${shareMeta != null}"><th:block th:replace="~{fragments/share :: meta(${shareMeta})}"></th:block></th:block>
     <script>
         document.addEventListener('DOMContentLoaded', () => lucide.createIcons());
     </script>

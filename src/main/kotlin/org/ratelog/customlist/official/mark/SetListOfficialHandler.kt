@@ -5,6 +5,7 @@ import arrow.core.raise.either
 import arrow.core.raise.ensure
 import org.ratelog.customlist.CustomList
 import org.ratelog.customlist.CustomListRepository
+import org.ratelog.customlist.official.OfficialCategory
 import org.ratelog.customlist.official.OfficialListRepository
 import org.ratelog.user.User
 import org.ratelog.user.UserRepository
@@ -22,6 +23,11 @@ data class SetListOfficial(
     val listId: CustomList.Id,
     val actorId: User.Id,
     val official: Boolean,
+    /**
+     * Fork (2026-12-06): the category an admin picked when marking (null = derived from the name). Ignored when
+     * un-marking, and when the list already is official (change it with SetOfficialCategoryHandler).
+     */
+    val category: OfficialCategory? = null,
 )
 
 data class ListOfficialChange(
@@ -57,7 +63,11 @@ class SetListOfficialHandler(
         // Fork (2026-12-06): only a list the admin can read (public, or its own) can be marked; un-marking reaches any.
         ensure(!command.official || list.isPublic || list.userId == command.actorId) { SetListOfficialError.ListNotFound }
 
-        val changed = if (command.official) officialLists.mark(command.listId, clock.millis()) else officialLists.unmark(command.listId)
+        val changed = if (command.official) {
+            officialLists.mark(command.listId, clock.millis(), command.category)
+        } else {
+            officialLists.unmark(command.listId)
+        }
         ListOfficialChange(command.listId, official = command.official, changed = changed, isPublic = list.isPublic)
     }
 }

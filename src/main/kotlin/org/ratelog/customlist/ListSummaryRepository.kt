@@ -1,6 +1,8 @@
 package org.ratelog.customlist
 
 import org.ratelog.MediaType
+import org.ratelog.customlist.official.OfficialCategory
+import org.ratelog.customlist.official.effectiveCategory
 import org.ratelog.user.User
 
 /** A list as a card: name, owner, size and the first posters for the cover (fork, used by /lists and the home page). */
@@ -17,7 +19,12 @@ data class ListSummary(
     val lastActivityEpochMs: Long,
     /** An admin-curated list (fork, `official_lists`). Every account sees it only while it is also public; private = hidden. */
     val isOfficial: Boolean = false,
+    /** The category an admin picked (fork, V1146); null when none was. See [category]. */
+    val officialCategory: OfficialCategory? = null,
 ) {
+    /** Official lists: the tab it sits under on /lists/official (picked, else derived from the name). Null otherwise. */
+    val category: OfficialCategory? get() = if (isOfficial) effectiveCategory(officialCategory, name) else null
+
     companion object {
         const val COVER_SIZE = 4
     }

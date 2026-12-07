@@ -231,7 +231,7 @@ class OfficialListsTemplatesTest {
         // Compact header (2026-11-23): the badge is on the meta line right under the title, the toggle in the "⋯" menu.
         val header = source("fragments/list-header.html")
         val title = header.indexOf("th:text=\"\${list.name}\">List Name</h1>")
-        val menu = header.indexOf("fragments/official-lists :: toggle(")
+        val menu = header.indexOf("fragments/official-lists :: adminItems(") // "Make official" / "Category…" + "Remove official" (2026-12-06)
         val badge = header.indexOf("fragments/official-lists :: listHeader")
         assertTrue(title in 0 until menu && menu < badge, "title=$title menu=$menu badge=$badge")
         assertTrue(source("list-detail.html").contains("fragments/list-header :: head("))

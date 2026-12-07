@@ -1,5 +1,9 @@
 package org.ratelog.security
 
+import org.ratelog.user.login.LoginNext
+import org.springframework.security.web.DefaultRedirectStrategy
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -61,7 +65,7 @@ class LoginThrottleFilter(
 class ThrottlingFailureHandler(
     private val throttle: LoginThrottle,
     private val clientIp: ClientIpResolver,
-    failureUrl: String,
+    private val failureUrl: String,
     private val lockedUrl: String,
 ) : AuthenticationFailureHandler {
     private val failure = SimpleUrlAuthenticationFailureHandler(failureUrl)
@@ -71,8 +75,17 @@ class ThrottlingFailureHandler(
         val username = request.getParameter(LoginThrottleFilter.USERNAME_PARAMETER)
         val ip = clientIp.resolve(request)
         throttle.recordFailure(username, ip)
-        (if (throttle.isLocked(username, ip)) locked else failure).onAuthenticationFailure(request, response, exception)
+        if (throttle.isLocked(username, ip)) {
+            locked.onAuthenticationFailure(request, response, exception)
+            return
+        }
+        // Fork (share links, 2026-12-06): a wrong password keeps the page to return to.
+        val next = LoginNext.safe(request.getParameter(LoginNext.PARAMETER))
+        if (next == null) failure.onAuthenticationFailure(request, response, exception)
+        else redirects.sendRedirect(request, response, failureUrl + "&" + LoginNext.PARAMETER + "=" + URLEncoder.encode(next, StandardCharsets.UTF_8))
     }
+
+    private val redirects = DefaultRedirectStrategy()
 }
 
 /** Clears the username's failure count after a correct password, then goes to [targetUrl] as before. */
@@ -84,6 +97,15 @@ class ThrottlingSuccessHandler(
 
     override fun onAuthenticationSuccess(request: HttpServletRequest, response: HttpServletResponse, authentication: Authentication) {
         throttle.recordSuccess(request.getParameter(LoginThrottleFilter.USERNAME_PARAMETER))
+        // Fork (share links, 2026-12-06): back to the shared list the visitor came from (a same-app path only).
+        val next = LoginNext.safe(request.getParameter(LoginNext.PARAMETER))
+        if (next != null) {
+            request.getSession(false)?.removeAttribute(org.springframework.security.web.WebAttributes.AUTHENTICATION_EXCEPTION)
+            redirects.sendRedirect(request, response, next)
+            return
+        }
         delegate.onAuthenticationSuccess(request, response, authentication)
     }
+
+    private val redirects = DefaultRedirectStrategy()
 }

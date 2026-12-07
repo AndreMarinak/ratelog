@@ -153,9 +153,9 @@ class SavedListsTest {
         assertEquals(listOf(true, true, false, false), f.getOfficial.handle(f.andre.id!!).map { it.saved })
 
         val page = ExtendedModelMap()
-        OfficialListsPageController(f.getOfficial).officialLists(f.andre, null, page)
-        @Suppress("UNCHECKED_CAST")
-        val grid = page["officialCards"] as List<ListCardView>
+        // A category tab is a grid, saved first (fork, categories 2026-12-06; "A".."D" fall under Best of all time).
+        OfficialListsPageController(f.getOfficial).officialLists(f.andre, null, "best", page)
+        val grid = (page["officialPage"] as org.ratelog.customlist.official.browse.OfficialListsPageView).cards
         assertEquals(listOf("A", "C", "D", "B"), grid.map { it.name })
         assertEquals(listOf(true, true, false, false), grid.map { it.saved })
 

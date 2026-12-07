@@ -1,5 +1,7 @@
 package org.ratelog
 
+import org.ratelog.customlist.share.SharePaths
+import org.ratelog.customlist.share.SharedListAccess
 import org.ratelog.security.ClientIpResolver
 import org.ratelog.security.LoginThrottle
 import org.ratelog.security.ClientIpConfig
@@ -19,6 +21,7 @@ import org.springframework.context.MessageSource
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpMethod
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -69,6 +72,7 @@ class SecurityConfig(
         loginThrottle: LoginThrottle,
         rateLimiter: RequestRateLimiter,
         messageSource: MessageSource,
+        sharedListAccess: SharedListAccess,
     ): SecurityFilterChain {
         // Fork: the same repository the chain uses, so the revalidation filter can store refreshed details.
         val securityContextRepository = DelegatingSecurityContextRepository(
@@ -84,6 +88,13 @@ class SecurityConfig(
                     .requestMatchers("/login", "/styles.css", "/lucide.min.js", "/img/**", "/fonts/**", "/manifest.webmanifest").permitAll()
                     .requestMatchers("/*.css", "/*.js").permitAll()
                     .requestMatchers("/api/health").permitAll()
+                    // Fork (share links, 2026-12-06): read-only pages anyone with the link can open. /lists/official only
+                    // shows public official lists; a list page (and its preview image) only when the list is shareable
+                    // (ListSharePolicy), else the login page as before. GET / HEAD only: every write still needs a login.
+                    .requestMatchers(HttpMethod.GET, SharePaths.OFFICIAL_PAGE, SharePaths.OFFICIAL_PREVIEW).permitAll()
+                    .requestMatchers(HttpMethod.HEAD, SharePaths.OFFICIAL_PAGE, SharePaths.OFFICIAL_PREVIEW).permitAll()
+                    .requestMatchers(HttpMethod.GET, "/list/{id}", "/list/{id}/preview.png").access(sharedListAccess)
+                    .requestMatchers(HttpMethod.HEAD, "/list/{id}", "/list/{id}/preview.png").access(sharedListAccess)
                     .requestMatchers("/admin/**").hasAnyRole("ADMIN", "SUPERADMIN")
                     // Fork: managers (and admins) can add plain USER accounts.
                     .requestMatchers("/accounts/**").hasAnyRole("MANAGER", "ADMIN", "SUPERADMIN")
