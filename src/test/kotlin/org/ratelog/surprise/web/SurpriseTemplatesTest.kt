@@ -219,7 +219,8 @@ class SurpriseTemplatesTest {
         assertEquals(1, Regex("<a |<button").findAll(button).count(), button)
 
         val page = javaClass.getResource("/templates/watchlist.html")!!.readText()
-        assertTrue(page.contains("""fragments/surprise :: trigger(${'$'}{'/watchlist/surprise' + #strings.substringAfter(watchlistSelf, '/watchlist')}, 'status type')"""))
+        // Fork ("What fits tonight"): the button also follows the filters (surpriseHref carries them on first render).
+        assertTrue(page.contains("""fragments/surprise :: trigger(${'$'}{surpriseHref}, 'status type len genre decade year')"""))
         assertTrue(page.indexOf("surprise-title-row") < page.indexOf("id=\"watchlistView\""), "above the swapped view")
         assertEquals(1, Regex("""fragments/surprise :: assets""").findAll(page).count())
 

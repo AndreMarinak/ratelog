@@ -7,6 +7,13 @@ import org.ratelog.watchlist.WatchStatus
 import org.ratelog.watchlist.move.WatchlistMove
 import org.ratelog.watchlist.seen.ReleaseRules
 import org.ratelog.watchlist.seen.TileActionsView
+import org.ratelog.watchlist.tonight.TonightBarViews
+import org.ratelog.watchlist.tonight.TonightFilters
+import org.ratelog.watchlist.tonight.TonightParams
+import org.ratelog.watchlist.tonight.TonightSort
+import org.ratelog.browse.BrowseFilters
+import org.ratelog.browse.web.BrowseBarViews
+import org.springframework.context.MessageSource
 import org.springframework.context.i18n.LocaleContextHolder
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -63,6 +70,8 @@ data class WatchlistItemResponse(
     val tileActions: TileActionsView? = null,
     /** Slots in the action row: 3 on every tab but Seen (1), the same for movies and shows. */
     val slots: Int = 3,
+    /** Fork ("What fits tonight"): the length ("1h 38m", "30m/ep") or TMDB score the current filter or sort is about. */
+    val meta: String? = null,
     /** Shown in the slots no button can fill ("Out Dec 18" where Seen would be, "Rated" where Remove would be). */
     val noteKey: String? = null,
     /**
@@ -97,12 +106,17 @@ data class WatchlistItemResponse(
 class WatchlistController(
     private val handler: GetWatchlistHandler,
     private val clock: Clock = Clock.systemDefaultZone(),
+    /** Fork ("What fits tonight"): the filter bar; without it (some tests) the page has no bar but still filters. */
+    private val tonightBar: TonightBarViews? = null,
+    private val messages: MessageSource? = null,
 ) {
 
     /**
      * `status`: want_to_watch (default) | watching | watched | dropped. `type`: movie | tv; without it the page opens on
      * Movies like Ratings and Discover (user, 2026-11-23), except the Watching tab, which opens on TV (only shows are
      * Watching). Movies | TV is a two-way switch, no "All", and every tab link keeps the type.
+     * Fork (2026-12-06, "What fits tonight"): `len`, `genre`, `decade` / `year` and `sort` filter and order the tab
+     * ([TonightFilters]); every tab link keeps them, the Movies / TV switch keeps all but the length.
      */
     @GetMapping("/watchlist")
     fun watchlistPage(
@@ -110,15 +124,19 @@ class WatchlistController(
         @RequestParam("status", required = false) status: String?,
         @RequestParam("type", required = false) type: String?,
         model: Model,
+        params: TonightParams = TonightParams(),
     ): String {
         val selectedStatus = WatchStatus.parse(status) ?: WatchStatus.DEFAULT_TAB
         val selectedType = selectedType(type, selectedStatus)
+        val today = LocalDate.now(clock)
+        val filters = TonightFilters.parse(params, selectedType, today)
 
         val watchlist = GetWatchlist(
             userId = user.id!!,
             status = selectedStatus,
             mediaType = selectedType,
             lang = user.metadataLang,
+            filters = filters,
         ).let(handler::handle)
 
         val typeParam = typeParam(selectedType)
@@ -127,7 +145,7 @@ class WatchlistController(
                 labelKey = tabLabelKey(s),
                 icon = s.icon,
                 count = watchlist.counts[s] ?: 0,
-                href = href(s, typeParam),
+                href = href(s, typeParam, filters),
                 active = s == selectedStatus,
                 status = s.apiName,
             )
@@ -138,24 +156,41 @@ class WatchlistController(
                     MediaType.movie -> "watchlist.filter.movies"
                     MediaType.tvshow -> "watchlist.filter.tv"
                 },
-                href = href(selectedStatus, typeParam(t)),
+                href = href(selectedStatus, typeParam(t), filters.forType(t)),
                 active = t == selectedType,
             )
         })
-        val today = LocalDate.now(clock)
         val locale = LocaleContextHolder.getLocale()
-        model.addAttribute("items", watchlist.items.map { toResponse(it, selectedStatus, today, locale) })
+        model.addAttribute("items", watchlist.items.map { toResponse(it, selectedStatus, today, locale, filters) })
         // Watching is for shows: on Movies it says so (a movie only has it from before, or through the API).
         val moviesWatching = selectedStatus == WatchStatus.WATCHING && selectedType == MediaType.movie
-        model.addAttribute("emptyKey", if (moviesWatching) "watchlist.tab.empty.watching.movie" else "watchlist.tab.empty.${selectedStatus.apiName}")
+        model.addAttribute(
+            "emptyKey",
+            when {
+                filters.filtering && watchlist.total > 0 -> "tonight.empty"
+                moviesWatching -> "watchlist.tab.empty.watching.movie"
+                else -> "watchlist.tab.empty.${selectedStatus.apiName}"
+            },
+        )
         model.addAttribute("tabHintKey", if (moviesWatching) "watchlist.tab.hint.watching.movie" else "watchlist.tab.hint.${selectedStatus.apiName}")
-        // Every quick action comes back to this tab and filter.
-        model.addAttribute("watchlistSelf", href(selectedStatus, typeParam))
+        // Every quick action comes back to this tab, type and filters.
+        model.addAttribute("watchlistSelf", href(selectedStatus, typeParam, filters))
+        // Surprise me draws from the same filtered titles (the sort doesn't matter there).
+        model.addAttribute("surpriseHref", "/watchlist/surprise?" + query(selectedStatus, typeParam, filters.filterParams()))
+        tonightBar?.let { bar ->
+            model.addAttribute(
+                "tonightBar",
+                bar.build(
+                    filters, selectedType, selectedStatus, shown = watchlist.items.size,
+                    missingLength = watchlist.missingLength, lookingUp = watchlist.lookingUp, locale = locale,
+                ) { f -> href(selectedStatus, typeParam, f) },
+            )
+        }
 
         return "watchlist"
     }
 
-    private fun toResponse(item: WatchlistItem, tab: WatchStatus, today: LocalDate, locale: Locale): WatchlistItemResponse {
+    private fun toResponse(item: WatchlistItem, tab: WatchStatus, today: LocalDate, locale: Locale, filters: TonightFilters = TonightFilters.NONE): WatchlistItemResponse {
         val upcoming = ReleaseRules.isUpcoming(item.releaseDate, today)
         val rewatch = tab == WatchStatus.WANT_TO_WATCH && item.rewatch
         return WatchlistItemResponse(
@@ -175,6 +210,7 @@ class WatchlistController(
             slots = slotsFor(tab),
             noteKey = if (rewatch && !upcoming) null else noteFor(tab, upcoming, rated = item.rated, hasDate = item.releaseDate != null),
             rewatch = rewatch,
+            meta = meta(item, filters, locale),
             tileActions = TileActionsView.of(
                 item.tmdbId, item.mediaType, item.progress, rated = item.rated, releaseDate = item.releaseDate,
                 today = today, locale = locale, score = item.score, onWatchlist = item.onWatchlist,
@@ -182,8 +218,25 @@ class WatchlistController(
         )
     }
 
-    private fun href(status: WatchStatus, typeParam: String) =
-        "/watchlist?status=${status.apiName}&type=$typeParam"
+    /** What a tile adds after its year while a filter or sort is about it: the length, or the TMDB score. */
+    private fun meta(item: WatchlistItem, filters: TonightFilters, locale: Locale): String? {
+        if (filters.sort == TonightSort.RATING) {
+            return item.tmdbScore?.takeIf { it > 0.0 }?.let { message("tonight.meta.score", locale, BrowseBarViews.oneDecimal(it)) }
+        }
+        if (!filters.usesLength) return null
+        val minutes = item.runtimeMinutes ?: return null
+        val text = formatMinutes(minutes)
+        return if (item.mediaType == MediaType.tvshow) message("tonight.meta.episode", locale, text) else text
+    }
+
+    private fun message(key: String, locale: Locale, vararg args: String): String =
+        messages?.getMessage(key, arrayOf<Any>(*args), key, locale) ?: args.firstOrNull() ?: key
+
+    private fun href(status: WatchStatus, typeParam: String, filters: TonightFilters = TonightFilters.NONE) =
+        "/watchlist?" + query(status, typeParam, filters.toParams())
+
+    private fun query(status: WatchStatus, typeParam: String, extra: List<Pair<String, String>>) =
+        BrowseFilters.link("", listOf("status" to status.apiName, "type" to typeParam) + extra).removePrefix("?")
 
     private fun typeParam(type: MediaType) = when (type) {
         MediaType.movie -> "movie"
@@ -191,6 +244,13 @@ class WatchlistController(
     }
 
     companion object {
+        /** "1h 38m", "2h", "52m". */
+        fun formatMinutes(minutes: Int): String = when {
+            minutes < 60 -> "${minutes}m"
+            minutes % 60 == 0 -> "${minutes / 60}h"
+            else -> "${minutes / 60}h ${minutes % 60}m"
+        }
+
         private val TYPE_FILTERS = mapOf(
             "movie" to MediaType.movie,
             "movies" to MediaType.movie,

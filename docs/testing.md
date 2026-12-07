@@ -107,6 +107,7 @@ Every suite must pass on a fresh database, on a database full of leftover data, 
 | `listsuggest` | Suggested for this list (2026-12-07): the row's "More" is Discover's link (no circular arrow) and opens the grid in place (URL replaced with `?suggest=all`, no history entry, 3 columns on phones), Load more appends a batch with no repeats and no list titles, + Add turns the tile "Added" and the title joins the list in place, a reload and Back from a title reopen the grid with its batches and scroll, one Back leaves the list | a fresh six-film Pixar list per viewport |
 | `savedlists` | Save on an official card on the Lists tab (in place, toast, the card moves first), Save beside an official list title (in place), `/lists/official` saved lists first in its Saved row (newest save first), title page "Official lists" chips with saved ones first and ranks, un-save puts the list back | two official public lists with Pulp Fiction at #3 and #1 (saves dropped with the lists) |
 | `surprise` | Surprise me (2026-12-06): on a list each tab (switched in place) picks only its own titles over several Pick agains, never the same twice in a row; Open then one Back returns to the same tab with the sheet closed; an empty tab says "Nothing to pick from"; ✕, Esc and a tap outside close the sheet; on the Watchlist the picks are tiles of the Movies tab, then of the TV tab after the in-place switch | a six-title list (three Watched, three with no status or rating), a one-title list, two movies and a show on the watchlist |
+| `tonight` | What fits tonight (2026-12-06): waits until the seeded titles' lengths are stored (looked up in the background on the first visits), then on the Watchlist Length (Under 90 min / Under 2 hours / 2 hours+: the seeded titles and every tile's shown length), the count line, Genre + Year (a decade keeps the menu open, then an exact year), Reset, each sort (Shortest first, Highest rated, Newest / Oldest release, Title A-Z, checked on the shown lengths / scores / years / titles), all in place with no new history entry; reload and Back from a title keep the filters and the Seen tab link keeps them; Surprise me's 10 picks are all filtered tiles; TV keeps the genre and drops the length, episode lengths (Under 1 hour, checked against the lengths shown: TMDB gives The Office its finale's 45 min) | eight movies (81 to 228 minutes, three comedies, 1962 to 2019) and two shows (The Office, Breaking Bad) on the watchlist |
 
 Not ported yet from the old scratchpad scripts (still to do; each needs its own seeding first): `inlists` (the add-to-list
 sheet in depth: ranks, rapid taps, cancel, many lists), `listorder` (sort menu, reorder by drag / arrows / number, numbered vs
@@ -116,6 +117,14 @@ user) and `secfix` (security headers / rate-limit / lockout checks). Several of 
 does not create yet.
 
 ## Status
+
+What fits tonight (2026-12-07, `feat/tonight` on master `8d7d3b1`, fresh `ratelog_tonight` database, port 8224): new `tonight`
+suite (8 steps). Desktop / 390 / 375: **377 steps run, 0 failures** (home 64, seen 56, tilerate 54, title 27, recs 25, tonight
+24, surprise 15, listsuggest 18, savedlists 18, sharelinks 39, backnav 37 of 39): `backnav`'s "no JS" step hung at 375 in both
+runs ([bugs-and-issues.md](bugs-and-issues.md#open)), so its last two 375 steps never ran. Release gate (Playwright) in
+Chromium 1440 and WebKit iPhone 13: each length, genre + decade + year, Reset, the five sorts, reload and Back from a title, 10
+Surprise picks inside the filter, TV episode lengths, no history entries, no console or CSP errors; 375 and 430: no overflow,
+pills and the Year panel inside the screen.
 
 Private share links (2026-12-07, `feat/privateshare`, fresh `ratelog_privateshare` database, port 8184): full suite desktop / 390 / 360 **334/337** (home 64, seen 56,
 tilerate 54, title 27, recs 25, backnav 39, savedlists 18, sharelinks 36/39, surprise 15): the 3 failures were the new step's

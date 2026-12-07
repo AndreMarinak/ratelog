@@ -210,6 +210,14 @@ usage meter `V1155` (`api_usage_daily`).
   Migration `V1153` (`list_share_links`). Details in
   [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#share-links-for-your-own-lists-secret-links-2026-12-07)
   and [decisions/security-and-limits.md](decisions/security-and-limits.md#private-share-links-2026-12-07).
+- [x] **41. What fits tonight** (user, 2026-12-06: filter and sort the Watchlist so it answers "what can I watch tonight?"): a
+  compact Length · Genre · Year · Sort bar under the Watchlist tabs (Discover's menus, in place, the URL replaced, kept by
+  reload, Back and the other tabs; Reset and "12 titles" once anything is set). Length is runtime for movies (Under 90 min /
+  Under 2 hours / 2 hours+) and episode length for shows (Under 30 min / Under 1 hour / 1 hour+); sorts: Date added, Shortest
+  first, Highest rated (TMDB), Newest / Oldest release, Title A-Z. Stored data only: missing lengths are looked up in the
+  background (Stats' runtime filler) and the page says how many are missing. Surprise me picks only from the filtered titles.
+  Web only (the API's statuses list is unchanged). No migration (`V1158` not needed). Details in
+  [decisions/watchlist-and-seen.md](decisions/watchlist-and-seen.md#what-fits-tonight-filter-and-sort-the-watchlist-2026-12-06).
 
 ## Fixes and housekeeping done
 

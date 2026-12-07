@@ -1,5 +1,6 @@
 package org.ratelog.watchlist.getwatchlist
 
+import org.ratelog.Genre
 import org.ratelog.Lang
 import org.ratelog.MediaType
 import org.ratelog.movie.Movie
@@ -15,8 +16,13 @@ import org.ratelog.watchlist.MediaStatus
 import org.ratelog.watchlist.MediaStatusRepository
 import org.ratelog.watchlist.WatchStatus
 import org.ratelog.watchlist.seen.SeenState
+import org.ratelog.watchlist.tonight.TitleRuntimeFiller
+import org.ratelog.watchlist.tonight.TitleRuntimeRepository
+import org.ratelog.watchlist.tonight.TonightFilters
+import org.ratelog.watchlist.tonight.TonightView
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 import java.time.LocalDate
 
 data class GetWatchlist(
@@ -26,6 +32,11 @@ data class GetWatchlist(
     /** null = movies and TV. */
     val mediaType: MediaType?,
     val lang: Lang,
+    /**
+     * Fork (2026-12-06, "What fits tonight"): the page's Length / Genre / Year filters and Sort. Non-null also loads the
+     * stored lengths (and queues lookups of missing ones in the background); null (the API) lists the tab as it is.
+     */
+    val filters: TonightFilters? = null,
 )
 
 data class WatchlistItem(
@@ -49,6 +60,11 @@ data class WatchlistItem(
     val seen: Boolean = false,
     /** Rated (a show: a rated season or a whole-show score). */
     val rated: Boolean = score != null,
+    /** Fork ("What fits tonight"): the stored TMDB genres, TMDB average and length (a show's episode length). */
+    val genres: List<Genre> = emptyList(),
+    val tmdbScore: Double? = null,
+    /** Only loaded with [GetWatchlist.filters]; null when no length is stored yet. */
+    val runtimeMinutes: Int? = null,
 ) {
     /** The progress status alone (Watching / Watched / Dropped), null when it only is on the watchlist. */
     val progress: WatchStatus? get() = status.takeIf { it != WatchStatus.WANT_TO_WATCH }
@@ -61,6 +77,12 @@ data class Watchlist(
     val items: List<WatchlistItem>,
     /** Titles per status for the same media type filter; every status is present. */
     val counts: Map<WatchStatus, Int>,
+    /** Fork ("What fits tonight"): titles on the tab before the filters. */
+    val total: Int = items.size,
+    /** Titles the length filter leaves out (or Shortest first lists last) because no length is stored yet. */
+    val missingLength: Int = 0,
+    /** How many of those lengths were just queued for a background lookup. */
+    val lookingUp: Int = 0,
 )
 
 @Service
@@ -73,6 +95,9 @@ class GetWatchlistHandler(
     private val tvDescriptionRepository: TvDescriptionRepository,
     private val tvRatingRepository: TvRatingRepository,
     private val legacySeenRepository: LegacySeenRepository = LegacySeenRepository.NONE,
+    private val runtimeRepository: TitleRuntimeRepository = TitleRuntimeRepository.NONE,
+    private val runtimeFiller: TitleRuntimeFiller = TitleRuntimeFiller.NONE,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     /**
      * Fork (2026-11-24): Want to watch (the To watch tab) is every title on the watchlist, seen ones (rewatches) included,
@@ -118,10 +143,36 @@ class GetWatchlistHandler(
             (WatchStatus.WATCHED to (stored[WatchStatus.WATCHED] ?: 0) + legacySeen.size) +
             (WatchStatus.WANT_TO_WATCH to entries.size)
 
+        val allCounts = WatchStatus.entries.associateWith { counts[it] ?: 0 }
+        val filters = query.filters ?: return Watchlist(items = items, counts = allCounts)
+
+        val (withLengths, queued) = withLengths(items)
+        val result = TonightView.apply(withLengths, filters, query.lang.locale)
         return Watchlist(
-            items = items,
-            counts = WatchStatus.entries.associateWith { counts[it] ?: 0 },
+            items = result.items,
+            counts = allCounts,
+            total = result.total,
+            missingLength = result.missingLength,
+            lookingUp = if (result.missingLength > 0) queued else 0,
         )
+    }
+
+    /**
+     * Fork ("What fits tonight"): the stored lengths of [items], one query per type. Titles whose length was never
+     * looked up (or whose failed lookup is due again) are queued on the extras pool, at most a batch per view; the page
+     * never waits for TMDB. Returns the items with their lengths and how many lookups were queued.
+     */
+    private fun withLengths(items: List<WatchlistItem>): Pair<List<WatchlistItem>, Int> {
+        if (items.isEmpty()) return items to 0
+        val nowMs = clock.millis()
+        var queued = 0
+        val lengths = items.groupBy { it.mediaType }.mapValues { (type, ofType) ->
+            val stored = runtimeRepository.find(type, ofType.map { it.tmdbId }, nowMs)
+            val pending = ofType.map { it.tmdbId }.distinct().filter { stored[it]?.pending ?: true }
+            if (pending.isNotEmpty()) queued += runtimeFiller.fill(type, pending)
+            stored
+        }
+        return items.map { it.copy(runtimeMinutes = lengths[it.mediaType]?.get(it.tmdbId)?.minutes) } to queued
     }
 
     private fun toItem(status: MediaStatus, lang: Lang, onWatchlist: Boolean): WatchlistItem? = when (status.mediaType) {
@@ -143,6 +194,8 @@ class GetWatchlistHandler(
                 onWatchlist = onWatchlist,
                 seen = SeenState(status.status.takeIf { it != WatchStatus.WANT_TO_WATCH }, rating != null).seen,
                 rated = rating != null,
+                genres = movie.genres,
+                tmdbScore = movie.tmdbVoteAverage,
             )
         }
 
@@ -165,6 +218,8 @@ class GetWatchlistHandler(
                 onWatchlist = onWatchlist,
                 seen = SeenState(status.status.takeIf { it != WatchStatus.WANT_TO_WATCH }, rated, isTv = true).seen,
                 rated = rated,
+                genres = show.genres,
+                tmdbScore = show.tmdbVoteAverage,
             )
         }
     }

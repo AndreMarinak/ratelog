@@ -4,15 +4,17 @@
 <body>
 <link rel="stylesheet" href="/watchlist.css">
 <link rel="stylesheet" href="/tile-actions.css">
+<link rel="stylesheet" href="/browse-bar.css">
+<link rel="stylesheet" href="/tonight-bar.css">
 <div th:replace="~{fragments/loader}"></div>
 <div class="page">
     <header class="site-header" th:replace="~{fragments/nav :: nav(active='watchlist')}"></header>
 
     <!--/* Fork: Surprise me (fragments/surprise.html) on the title row; it picks from the tab and Movies / TV showing,
-           following the page URL the in-place tabs replace. */-->
+           following the page URL the in-place tabs replace. Fork ("What fits tonight"): and from the filters on. */-->
     <div class="surprise-title-row">
         <h1 th:text="#{watchlist.title}">Watchlist</h1>
-        <th:block th:replace="~{fragments/surprise :: trigger(${'/watchlist/surprise' + #strings.substringAfter(watchlistSelf, '/watchlist')}, 'status type')}"></th:block>
+        <th:block th:replace="~{fragments/surprise :: trigger(${surpriseHref}, 'status type len genre decade year')}"></th:block>
     </div>
 
     <div th:if="${error}" class="feedback error" th:text="#{${error}}"></div>
@@ -55,6 +57,25 @@
                th:text="#{${filter.labelKey}}">All</a>
         </nav>
     </div>
+    <!--/* Fork (2026-12-06, "What fits tonight"): Length / Genre / Year / Sort for this tab, Discover's menus
+           (fragments/browse-bar.html, browse-bar.js keeps one open and on screen). Plain links that apply in place
+           (view-swap.js, group "tonight"); the count line and Reset show once anything is set. */-->
+    <th:block th:fragment="tonight">
+    <section th:if="${tonightBar != null}" class="tonight-bar" th:aria-label="#{tonight.bar.aria}" data-view-links="tonight">
+        <div class="tonight-menus">
+            <th:block th:each="menu : ${tonightBar.menus}"><details th:replace="~{fragments/browse-bar :: browseMenu(${menu})}"></details></th:block>
+        </div>
+        <p th:if="${tonightBar.countText != null}" class="tonight-status">
+            <span class="tonight-count" data-tonight-count role="status"
+                  th:attr="data-one=${tonightBar.countOne},data-other=${tonightBar.countOther}" th:text="${tonightBar.countText}">12 titles</span>
+            <a class="tonight-reset" th:href="${tonightBar.resetHref}">
+                <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+                <span th:text="#{tonight.reset}">Reset</span>
+            </a>
+        </p>
+    </section>
+    <p th:if="${tonightBar != null and tonightBar.note != null}" class="tonight-note" th:text="${tonightBar.note}">3 titles have no length stored yet.</p>
+    </th:block>
     <p th:if="${tabHintKey != null and !#lists.isEmpty(items)}" class="watchlist-hint" th:text="#{${tabHintKey}}">What you want to see next.</p>
 
     <!--/* Always rendered (hidden while there are tiles) so watchlist.js can show it when the last tile moves away. */-->
@@ -78,6 +99,7 @@
                     <h3>
                         <span th:text="${item.title}">Title</span>
                         <span class="year" th:text="${item.year != null} ? ${item.year} : #{movies.year.unknown}">Year</span>
+                        <span th:if="${item.meta != null}" class="year watchlist-meta" th:text="${item.meta}">1h 38m</span>
                     </h3>
                     <span th:if="${item.score != null}" class="rating sm" th:title="#{watchlist.your.score}"
                           th:text="${#strings.replace(#numbers.formatDecimal(item.score, 1, 2), ',', '.')}">0.00</span>
@@ -114,6 +136,7 @@
     </div>
 </div>
 <script src="/watchlist.js" defer></script>
+<script src="/browse-bar.js" defer></script>
 <script src="/view-swap.js" defer></script>
 <script src="/tile-actions.js" defer></script>
 <th:block th:replace="~{fragments/tile-rate :: assets}"></th:block>
