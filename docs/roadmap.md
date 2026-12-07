@@ -11,7 +11,7 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
 (`watchlist_entries`, the watchlist independent of the status), saved lists `V1142` (`saved_lists`), title credits `V1143`
 (`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), official list categories and share links
 `V1146–1147` (`V1146` `official_lists.category`), security limits pass `V1148–1149` (`V1148` case-insensitive unique
-usernames, created only when no clash exists).
+usernames, created only when no clash exists), private share links `V1153–1154` (`V1153` `list_share_links`).
 
 ## Build now (in suggested order)
 
@@ -198,6 +198,15 @@ usernames, created only when no clash exists).
   (`V1147` stays free). Details in
   [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#share-links-official-lists-open-without-logging-in-2026-12-06)
   and [decisions/security-and-limits.md](decisions/security-and-limits.md#public-share-pages-2026-12-06).
+- [x] **40. Share links for your own lists** (asked by the user 2026-12-07: "share a link of my private list to someone (who
+  doesn't have an account)", "the turn off and new link too", "'A list by andre' ... Not rating or seen marks"): the owner's
+  Share button (same spot as official lists) makes a secret `/s/{token}` link and shares or copies it; the list's "⋯" menu
+  shows "Link sharing: On" with New link / Turn off (in place). Visitors get the read-only list page with "A list by ..."
+  (stored data only, titles go to the login page and back), a link preview, and a "turned off or doesn't exist" 404 for a
+  dead link; the list stays private everywhere else. API: `shareLink`, `POST` / `DELETE /api/v1/lists/{id}/share-link`.
+  Migration `V1153` (`list_share_links`). Details in
+  [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#share-links-for-your-own-lists-secret-links-2026-12-07)
+  and [decisions/security-and-limits.md](decisions/security-and-limits.md#private-share-links-2026-12-07).
 
 ## Fixes and housekeeping done
 
