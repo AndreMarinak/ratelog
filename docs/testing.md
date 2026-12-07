@@ -111,6 +111,14 @@ does not create yet.
 
 ## Status
 
+What fits tonight (2026-12-07, `feat/tonight` on master `8d7d3b1`, fresh `ratelog_tonight` database, port 8224): new `tonight`
+suite (8 steps). Desktop / 390 / 375: **377 steps run, 0 failures** (home 64, seen 56, tilerate 54, title 27, recs 25, tonight
+24, surprise 15, listsuggest 18, savedlists 18, sharelinks 39, backnav 37 of 39): `backnav`'s "no JS" step hung at 375 in both
+runs ([bugs-and-issues.md](bugs-and-issues.md#open)), so its last two 375 steps never ran. Release gate (Playwright) in
+Chromium 1440 and WebKit iPhone 13: each length, genre + decade + year, Reset, the five sorts, reload and Back from a title, 10
+Surprise picks inside the filter, TV episode lengths, no history entries, no console or CSP errors; 375 and 430: no overflow,
+pills and the Year panel inside the screen.
+
 Private share links (2026-12-07, `feat/privateshare`, fresh `ratelog_privateshare` database, port 8184): full suite desktop / 390 / 360 **334/337** (home 64, seen 56,
 tilerate 54, title 27, recs 25, backnav 39, savedlists 18, sharelinks 36/39, surprise 15): the 3 failures were the new step's
 deliberate 404s ("turned off" page) caught by the console check; with `allow` for `/s/` 404s, `sharelinks` re-run **39/39**.

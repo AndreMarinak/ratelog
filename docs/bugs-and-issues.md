@@ -98,6 +98,11 @@ Problems found while building and running the fork: what happened, the cause, an
 - **Two tabs reordering the same list:** each move is applied to the order saved at that moment (the list is locked per move), so
   nothing is lost or duplicated, but a tab that was open during another tab's moves shows its old order until the next move
   answers with the saved order (then it catches up) or the page reloads.
+- **The suite hangs in `backnav`'s "no JS" step at 375 wide** (seen twice on 2026-12-07, `feat/tonight` on a fresh database):
+  the step after "title from title is pending on the server" (a new tab with JavaScript off, `t.newTab(false)`) never
+  returns on `phone375`, past its own 30 s / 90 s timeouts, so the runner sits until its `timeout` kills it (no cleanup: its
+  token, lists and restored statuses are left behind). Desktop and 390 pass the same step. Looks like a puppeteer hang around
+  the JS-disabled tab, not an app error; until it is found, run the suite under `timeout` and check the log's last line.
 
 ## Fixed
 
