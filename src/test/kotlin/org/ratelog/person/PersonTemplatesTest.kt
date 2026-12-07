@@ -60,8 +60,8 @@ class PersonTemplatesTest {
         val person = PersonDetails(31, "Tom Hanks", bio, LocalDate.parse("1956-07-09"), null, "Concord, California, USA", "/hanks.jpg", "Acting", credits)
         val departments = Filmography.departments(credits)
         val department = Filmography.pick(departments, null, person.knownForDepartment)
-        val entries = department?.let { Filmography.entries(credits, it.name, FilmographyType.ALL, FilmographySort.NEWEST) }.orEmpty()
-        return PersonPage(person, departments, department, FilmographyType.ALL, FilmographySort.NEWEST,
+        val entries = department?.let { Filmography.entries(credits, it.name, FilmographyType.ALL, FilmographySort.POPULAR) }.orEmpty()
+        return PersonPage(person, departments, department, FilmographyType.ALL, FilmographySort.POPULAR,
             FilmographyType.entries.associateWith { t -> entries.count { t.matches(it.type) } }, entries, marks)
     }
 
@@ -97,7 +97,7 @@ class PersonTemplatesTest {
         assertTrue(html.contains("id=\"personView\"") && html.contains("data-view"), html)
         assertTrue(html.contains("data-view-links=\"dept\"") && html.contains("data-view-links=\"type\"") && html.contains("data-view-links=\"sort\""), html)
         assertTrue(html.contains("href=\"/person/31?dept=directing\""), html)
-        assertTrue(html.contains("href=\"/person/31?sort=popular\""), html)
+        assertTrue(html.contains("href=\"/person/31?sort=newest\""), html)
         assertTrue(html.contains(">Most popular<"), html)
         assertTrue(html.contains("href=\"/movie/13\"") && html.contains("href=\"/tv/2574\""), html)
         assertTrue(html.contains("class=\"home-tile-meta person-tile-role\" title=\"Forrest Gump\">Forrest Gump</span>"), html)
