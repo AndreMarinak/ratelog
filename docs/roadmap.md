@@ -224,7 +224,8 @@ usage meter `V1155` (`api_usage_daily`).
   ★ score › eye (seen) › ☰ (on your watchlist or in any of your own lists) › nothing; the ☰'s label says where ("On your
   watchlist and in 1 list"). On every signed-in tile (Home, Discover, search, person pages, title rows, suggestions,
   Recommended, other people's lists), not on the Watchlist page, your own list's page or Home's Up next row. Updates in place
-  from the poster, the "⋯" chooser and the list sheet. One lazy list-count query per page, no migration. Details in
+  from the poster, the "⋯" chooser and the list sheet. One lazy list-count query per page, no migration. Official lists you saved count as
+  your own lists (user 2026-12-07); ☰ is hidden on a saved list's page too. Details in
   [decisions/posters-and-tiles.md](decisions/posters-and-tiles.md#the-poster-ladder-one-badge-spot-for-score-seen-saved-2026-12-07).
 
 ## Fixes and housekeeping done
