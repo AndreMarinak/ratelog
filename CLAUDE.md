@@ -16,8 +16,8 @@ Chrome) pushed this laptop to 100% CPU, a "small popup" agent took 2+ hours, and
 3. **Time-box every agent:** the brief says "commit a working checkpoint within 45 minutes and report within about 75". Big
    features are split into phases, each its own commit and report. If an agent is late, tell it to wrap up and ship what works.
 4. **Agents test their feature, then the suite once.** While building: the targeted unit tests. At the end: ONE full clean
-   build (0 failures), a SHORT browser check of their feature (1440px + phone widths) and one run of the repo suite
-   (`tools/uitest`, rule 12). The main session runs the suite again once per merged batch.
+   build (0 failures), a SHORT browser check of their feature on laptop (Chromium 1440) and iPhone (WebKit iPhone 13), which
+   gates the release, and one run of the repo suite (`tools/uitest`, rule 12). The main session re-runs the suite after the push.
 5. **Merge and ship continuously.** Merge each finished branch right away (keep both sides of docs / `messages.properties`
    conflicts), then one clean build + one walkthrough run per batch, then push. Never let more than 2 finished branches wait.
 6. **Start agents from the latest master**, give each its own port and database, and don't run two agents on the same
@@ -53,6 +53,11 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     other agents' and the main session's suite runs.
 15. **Fresh main session per day:** start from a short handoff (what's live, what's queued, open questions) instead of carrying
     a whole long conversation forward.
+16. **What the 2026-12-06 measurement showed** (69 agents + the main session since 2026-11-22): ~60% of the cost is re-reading
+    the conversation every turn, so cost grows with turns × context size (agents reach 300-700k tokens). File reads were 86% of
+    everything tools returned. So: find with Grep and Read only line ranges; don't re-read a file after editing it; keep command
+    output short (`-q`, log to a file, `tail`/`grep`); wait for builds with `run_in_background` + one Monitor, not repeated sleep
+    polls; never `npm ci` in a worktree (one took 19 minutes): run the main checkout's `tools/uitest/run.js` with `--base`.
 
 ## Documentation: keep it current (required)
 
@@ -85,12 +90,20 @@ agent branches). Before every commit and push, check each file below and update 
 
 ## Before every push (the user's rule: "don't compromise on tests")
 
+The user uses the site on a **laptop and an iPhone**. Their rule (2026-12-06): test those two first, push, then run the rest of
+the testing afterwards ("prioritize the testing and UI for iphone and laptop, push, then do testing after for other things").
+
 1. Full test suite on a clean build, 0 failures (count from `target/surefire-reports`).
-2. Browser check of every changed page in the real app, desktop (1440px) and phone (390px and 360px), with screenshots: no console
-   errors, layout fits, the change works end to end.
-   Run the walkthrough suite: `node tools/uitest/run.js --base http://localhost:PORT` (all suites, 1440 / 390 / 360; it seeds and cleans up
-   its own data, `--suite home,seen` to narrow it). Setup and what each suite covers: [docs/testing.md](docs/testing.md).
+2. **Release gate: laptop + iPhone.** Every changed page and flow, end to end, in the real app: laptop in Chromium at 1440px, and
+   iPhone in Playwright WebKit with `devices['iPhone 13']` ([docs/testing.md](docs/testing.md) "Safari (iPhone)"). No console or CSP
+   errors, layout fits, the change works. Screenshots only to judge a layout or a failure.
 3. Docs updated (see above). Then push `master` and confirm the Railway deploy came up (`/api/health`).
+4. **After the push:** the full walkthrough suite `node tools/uitest/run.js --base http://localhost:PORT` (all suites, 1440 / 390 /
+   360; it seeds and cleans up its own data, `--suite home,seen` to narrow it) and any other checks (other widths, unchanged pages).
+   A failure there is fixed straight away in a follow-up push and logged in `docs/bugs-and-issues.md`.
+5. Write the update note for the user (2026-12-06): a new file `../Movies/updates/YYYY-MM-DD_HHMM_<what>.md` (local time of the
+   push: what changed in plain words, why, where to see it, what was tested) and a line at the top of `../Movies/updates/README.md`.
+   That folder is private and outside this repo.
 
 ## Code conventions (follow upstream's style)
 
