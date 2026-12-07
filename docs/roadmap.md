@@ -10,10 +10,10 @@ lists (official lists and later list features) `V1120–1129` (`V1120` official 
 accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.show_score`), watchlist entries `V1141`
 (`watchlist_entries`, the watchlist independent of the status), saved lists `V1142` (`saved_lists`), title credits `V1143`
 (`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), official list categories and share links
-`V1146–1147` (`V1146` `official_lists.category`), security limits pass `V1148–1149` (`V1148` case-insensitive unique
+`V1146` (`official_lists.category`; `V1147` unused), security limits pass `V1148–1149` (`V1148` case-insensitive unique
 usernames, created only when no clash exists), rating integrity fixes `V1151–1152` (`V1151` merges duplicate ratings and
 adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`), private share links `V1153–1154` (`V1153` `list_share_links`),
-usage meter `V1155` (`api_usage_daily`).
+usage meter `V1155` (`api_usage_daily`). Next free: `V1156`.
 
 ## Build now (in suggested order)
 
@@ -152,14 +152,14 @@ usage meter `V1155` (`api_usage_daily`).
   the top 10 cast with photos and characters, the US age rating and the tagline, from the same TMDB extras request (cached in
   `title_extras.credits_json`, migration `V1143`). Laptop: Details and Cast cards under the action panel (user's idea); tablet
   and phone: a "Directed by · Written by" line, a sideways cast row and a collapsed "More details". Names link to person pages
-  only behind `ratelog.features.people` (off until those pages exist). API: `credits` on `GET /api/v1/titles/{type}/{tmdbId}`.
+  only behind `ratelog.features.people`. API: `credits` on `GET /api/v1/titles/{type}/{tmdbId}`.
   Details in [decisions/people-and-credits.md](decisions/people-and-credits.md#credits-on-title-pages-director-writers-cast-age-rating-tagline-2026-11-24).
 - [x] **36. People: person pages and People in search** (asked 2026-11-24: "am I able to click on a name like tom hanks and
   see his movies by search"): `/person/{id}` with photo, known for, dates, a short bio (More), and the filmography as poster
   tiles with quick actions: department tabs (Acting, Directing, ...), All / Movies / TV, Newest / Most popular, applied in
   place. Search shows a People row above the titles (Any type), and a Year box next to Any / Movies / TV. One cached TMDB
   request per person. API: `GET /api/v1/people/{id}`, `people=true` on `GET /api/v1/search`
-  ([docs/api.md](api.md#people)). No migration. Title-page credits link here when `ratelog.features.people` is on. Details in
+  ([docs/api.md](api.md#people)). No migration. Title-page credits link here (flag `ratelog.features.people`, on). Details in
   [decisions/people-and-credits.md](decisions/people-and-credits.md#people-person-pages-and-people-in-search-2026-11-24).
 - [x] **37. Rewatch log: "Watched again"** (requested 2026-11-24: the To watch "Rewatch" tag "isn't clickable, maybe if I've
   seen it already it should be a watched again button?", "how should it work with stats? maybe some ability to mark a movie
@@ -182,7 +182,7 @@ usage meter `V1155` (`api_usage_daily`).
   Endpoints `GET /list/{id}/surprise`, `GET /watchlist/surprise` (web only, no API). No migration. Details in
   [decisions/lists.md](decisions/lists.md#surprise-me-2026-12-06).
 
-- [x] **38. Official list categories** (approved by the user 2026-12-06: sort the official lists "so the page isn't crammed" and
+- [x] **39. Official list categories** (approved by the user 2026-12-06: sort the official lists "so the page isn't crammed" and
   make the "… Movies in Order" lists official under their own category): `/lists/official` has tabs (All · Best of all time ·
   Genres · People · Series in order · TV, empty ones hidden; in place, the URL replaced). All is one row per category with your
   saved lists first in a "Saved" row; a tab is a grid. The category is stored on the official mark (`official_lists.category`,
@@ -191,17 +191,17 @@ usage meter `V1155` (`api_usage_daily`).
   follows it; the Lists tab's row leaves them out with a "Movie series in order · N lists" line to the Series tab. API:
   `officialCategory` on `PATCH` / `POST /api/v1/lists`, `category` on official lists ([docs/api.md](api.md#official-lists)).
   Details in [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#official-list-categories-2026-12-06).
-- [x] **39. Share links for official lists** (asked by the user 2026-12-06: "they can see the movies in list but if clicked on
+- [x] **40. Share links for official lists** (asked by the user 2026-12-06: "they can see the movies in list but if clicked on
   it would have to be logged in", without using API quota): `/lists/official` and every official, public list's page open
   without login, read-only (the list's name, size and posters with rank, title and year; the site's name and "Log in" instead
   of the nav). Every title goes to the login page, which comes back to the list. Visitors cost no API quota: stored data only,
   posters from the image CDN as you scroll. A **Share** button (share sheet on phones, "Link copied" elsewhere) on both pages,
   signed in or out, and link previews (Open Graph tags, a 1200x630 poster image `GET /list/{id}/preview.png`). One rule,
-  `ListSharePolicy` (official and public), ready for personal lists later (a per-list switch, not built). No migration
-  (`V1147` stays free). Details in
+  `ListSharePolicy` (official and public), ready for personal lists later (a per-list switch, not built). No migration.
+  Details in
   [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#share-links-official-lists-open-without-logging-in-2026-12-06)
   and [decisions/security-and-limits.md](decisions/security-and-limits.md#public-share-pages-2026-12-06).
-- [x] **40. Share links for your own lists** (asked by the user 2026-12-07: "share a link of my private list to someone (who
+- [x] **41. Share links for your own lists** (asked by the user 2026-12-07: "share a link of my private list to someone (who
   doesn't have an account)", "the turn off and new link too", "'A list by andre' ... Not rating or seen marks"): the owner's
   Share button (same spot as official lists) makes a secret `/s/{token}` link and shares or copies it; the list's "⋯" menu
   shows "Link sharing: On" with New link / Turn off (in place). Visitors get the read-only list page with "A list by ..."
@@ -210,16 +210,16 @@ usage meter `V1155` (`api_usage_daily`).
   Migration `V1153` (`list_share_links`). Details in
   [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#share-links-for-your-own-lists-secret-links-2026-12-07)
   and [decisions/security-and-limits.md](decisions/security-and-limits.md#private-share-links-2026-12-07).
-- [x] **41. What fits tonight** (user, 2026-12-06: filter and sort the Watchlist so it answers "what can I watch tonight?"): a
+- [x] **42. What fits tonight** (user, 2026-12-06: filter and sort the Watchlist so it answers "what can I watch tonight?"): a
   compact Length · Genre · Year · Sort bar under the Watchlist tabs (Discover's menus, in place, the URL replaced, kept by
   reload, Back and the other tabs; Reset and "12 titles" once anything is set). Length is runtime for movies (Under 90 min /
   Under 2 hours / 2 hours+) and episode length for shows (Under 30 min / Under 1 hour / 1 hour+); sorts: Date added, Shortest
   first, Highest rated (TMDB), Newest / Oldest release, Title A-Z. Stored data only: missing lengths are looked up in the
   background (Stats' runtime filler) and the page says how many are missing. Surprise me picks only from the filtered titles.
-  Web only (the API's statuses list is unchanged). No migration (`V1158` not needed). Details in
+  Web only (the API's statuses list is unchanged). No migration. Details in
   [decisions/watchlist-and-seen.md](decisions/watchlist-and-seen.md#what-fits-tonight-filter-and-sort-the-watchlist-2026-12-06).
 
-- [x] **41. Poster ladder** (asked by the user 2026-12-07: "I go to add it to watchlist or to a list and then it's already
+- [x] **43. Poster ladder** (asked by the user 2026-12-07: "I go to add it to watchlist or to a list and then it's already
   added to one of those. How can I know that before clicking?"): every poster has one badge spot showing the highest of
   ★ score › eye (seen) › ☰ (on your watchlist or in any of your own lists) › nothing; the ☰'s label says where ("On your
   watchlist and in 1 list"). On every signed-in tile (Home, Discover, search, person pages, title rows, suggestions,

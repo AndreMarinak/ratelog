@@ -47,7 +47,7 @@ revokes every token, so on a sudden `401` ask the user for a new one.
 ## Job 1: build a ranked list from research
 
 1. Research the list. For each entry note **title + release year + type**.
-2. Create it. Up to **100 items per request**, at most 1,000 titles per list, at most 50 lists per user. Items keep the order you send (rank order):
+2. Create it. Up to **100 items per request**, at most 1,000 titles per list, at most 50 lists per user (200 for admins). Items keep the order you send (rank order):
 
        POST /api/v1/lists
        {"name": "Heist classics", "isPublic": false, "numbered": true,
@@ -145,8 +145,8 @@ generousGenre, harshestGenre, top, years}` for the user's own ratings. Hours cou
 ## Errors and limits
 
 - Errors are `{"error": "<code>", "message": "..."}`. Common codes: `unauthorized` 401, `forbidden` 403, `not_found` 404
-  (also for other people's lists), `invalid_json` / `invalid_parameter` / `invalid_type` / `invalid_rating` / `invalid_score`
-  400, `too_many_items` 413 (over 100 items), `body_too_large` 413 (a body over 1 MB), `rate_limited` 429, `tmdb_error` 502, `tmdb_not_configured` 503,
+  (also for other people's lists), `invalid_json` / `invalid_parameter` / `invalid_type` / `invalid_rating` / `invalid_score` / `invalid_review` / `invalid_season` / `invalid_year` / `not_official` / `list_limit`
+  400, `conflict` 409, `method_not_allowed` 405, `too_many_items` 413 (over 100 items), `body_too_large` 413 (a body over 1 MB), `rate_limited` 429, `tmdb_error` 502, `tmdb_not_configured` 503,
   `tmdb_busy` 503 (TMDB lookups are busy: wait the `Retry-After` seconds and send it again).
 - Rate limit: each account (all its tokens together) may send 600 reads and 60 writes a minute (plus a short burst). On
   `429` wait the `Retry-After` seconds and send the same request again. Batching items (up to 100 per request) keeps you

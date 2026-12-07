@@ -90,7 +90,7 @@ agent branches). Before every commit and push, check each file below and update 
 - Edit statements that are no longer true; don't leave stale text. A replaced decision stays, marked *(Superseded by ...)*.
 - Record the user's own requests and preferences as decisions, with the date (they explain the "why" later).
 - Parallel agents update docs in their branch; on merge, keep both sides of doc conflicts.
-- Nothing outside `docs/` except this file, `README.md` and upstream's `CHANGELOG.md`.
+- Nothing outside `docs/` except this file, `README.md`, upstream's `CHANGELOG.md` and the `tools/` scripts.
 
 ## Build and test
 

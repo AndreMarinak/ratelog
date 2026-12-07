@@ -36,7 +36,7 @@ watchlist, rating buttons? on the right side?"; for phones, "pick the best one f
 - **Everywhere:** the tagline in italics above the overview, and the age rating as an outlined chip right after the runtime
   (R, PG-13, TV-MA), titled "Rated R (US)".
 - **Names link only once person pages exist:** every name carries `data-person-id`; it becomes a link to `/person/{id}` only
-  when the feature flag `ratelog.features.people` (`RATELOG_FEATURES_PEOPLE`, default false) is on, so no dead links ship
+  when the feature flag `ratelog.features.people` (`RATELOG_FEATURES_PEOPLE`, default `true` in `application.yml` since 2026-11-24) is on, so no dead links ship
   before the person pages (the next feature) do.
 - **Missing data degrades cleanly:** no empty cards (each card, the line, the cast row and More details render only with
   something in them), a cast member without a photo gets their initial in a circle, and a title TMDB knows nothing about looks
@@ -96,7 +96,7 @@ with it. Code: `org.ratelog.person` (`TmdbPersonClient`, `Person.kt`, `Filmograp
   few arrow clicks make one search); an empty box leaves the URL; the URL keeps `year=`, later pages (infinite scroll) and the
   type filter keep it. A new header search starts without it (a new title usually means a different year). Anything that
   isn't a year between 1870 and 2100 is ignored.
-- **Title pages link names here** only when `ratelog.features.people` is on (credits on title pages, another branch); this
+- **Title pages link names here** only when `ratelog.features.people` is on (it is, since 2026-11-24); this
   page doesn't depend on the flag.
 
 - **Person links are on** (2026-11-24, merged together with person pages): `ratelog.features.people` is `true` in

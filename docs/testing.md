@@ -38,9 +38,9 @@ node tools/uitest/run.js --base http://localhost:8125
 node tools/uitest/run.js --base http://localhost:8125 --suite home,seen --viewports desktop,phone390
 ```
 
-- **Time limit:** the full run (9 suites x 3 viewports) took about 35 minutes on 2026-12-07, so `timeout 900` or `1200` cuts
+- **Time limit:** the full run (9 suites x 3 viewports) took about 35 minutes on 2026-12-07 (11 suites now, so allow about 45), so `timeout 900` or `1200` cuts
   it off mid-suite, and a killed run can't clean up (its token and lists stay; revoke the token in the test database). Use
-  `timeout 2700`, or split it with `--suite`.
+  `timeout 3000`, or split it with `--suite` (a narrowed run is fine with `timeout 900`).
 - **A branch that changes the suite** (e.g. `lib/api.js`) runs its own copy without `npm ci` in the worktree, borrowing the
   main checkout's packages: `NODE_PATH=<main checkout>/tools/uitest/node_modules node tools/uitest/run.js --base ...`.
 
@@ -191,7 +191,7 @@ Last verification (2026-11-23, master `7addbcf`, fresh `ratelog_uitests` databas
 full runs in a row, both **247/247** (home 58, seen 50, tilerate 54, title 21, recs 25, backnav 39), no retries, nothing
 skipped; each run's cleanup left the account with no ratings, statuses or `uitest` lists (the next run's snapshot read 0).
 
-## Safari (iPhone) is not covered
+## Safari (iPhone): not in the suite, checked by hand before every push
 
 The suite drives Chrome; its phone viewports emulate an iPhone's size, touch and user agent, not Safari's layout engine. On
 2026-11-24 a WebKit-only layout bug (the poster "⋯" 12px from the corner, see [bugs-and-issues.md](bugs-and-issues.md#fixed))
@@ -208,6 +208,7 @@ Suites are `tools/uitest/suites/<name>.js` modules: `{ name, description, setup(
 (`lib/browser.js`):
 
 - `t.go(url)`, `t.navClick(sel)`, `t.press(handle)` / `t.pressSel(sel)` (tap on phones, click on desktop), `t.waitFor(fn, arg, ms)`
+- `t.newTab(js = true)`: a second tab in the same session (same cookies), watched like the main one; `js = false` turns JavaScript off (used by `backnav`).
 - `t.newVisitor()`: a signed-out page (fresh browser context, no cookies, watched like the main page; `t.go(url, p)`,
   `t.navClick(sel, p)`, `t.shot(name, false, p)` and `t.noOverflow(p)` take it); `t.submitLogin(p)` signs in on a login page
   that is already open (e.g. `/login?next=/list/12`). Close it with `await p.browserContext().close()`.

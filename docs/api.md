@@ -23,6 +23,8 @@ JSON API for scripts and assistants (e.g. Claude) to manage your lists. Added in
 
 Browser sessions do not work on `/api/v1` (and the API needs no CSRF token). Revoke tokens on the same page.
 
+`GET /api/health` needs no token and is exempt from the limits (the host's health check).
+
 **A new password revokes every token (2026-12-07).** Changing the account's password, or an admin resetting it, deletes all of
 its tokens at once; an admin can also revoke all of an account's tokens from Admin > Users. A revoked token answers
 `401 unauthorized`: create a new one on `/settings/api`.
@@ -69,7 +71,7 @@ When adding items you can skip ids and send `title` (+ `year`, + `type` if known
 **Item**: `{"tmdbId": 949, "type": "movie"}` or `{"title": "Heat", "year": 1995, "type": "movie"}`. Unknown extra fields are ignored.
 Optional `"tags": ["heist", "comfort watch"]` adds those tags to the title (see [Tags](#tags)), whether it was just added or already in the list.
 Items are appended in the order sent; an item with `"position": 3` is inserted at #3 instead (see [List order](#list-order)).
-At most **100 items per request**; at most 50 lists per user.
+At most **100 items per request**; at most 50 lists per user (200 for admins; `400 list_limit`).
 
 **AddItemsResult**:
 ```json
@@ -540,6 +542,7 @@ without an admin token, or changing someone else's public official list), `not_f
 `invalid_json`, `invalid_parameter`, `invalid_type`, `invalid_name`, `invalid_color`, `list_limit`, `tag_limit`, `not_in_list` (400; `official_list_public` was removed 2026-11-23),
 `official_name_locked` (403: renaming an official list without an admin token, 2026-12-07), `invalid_date` (400), `tag_exists`, `not_seen`, `not_released` (409), `too_many_items` (413), `body_too_large` (413: a request body over 1 MB, 2026-12-07), `rate_limited` (429),
 `tmdb_not_configured` (503), `tmdb_busy` (503), `tmdb_error` (502), `internal_error` (500).
+Also: `not_official`, `invalid_rating`, `invalid_score`, `invalid_review`, `invalid_season`, `invalid_year` (400), `method_not_allowed` (405), `conflict` (409); each is explained in its own section.
 `invalid_json` and `invalid_parameter` name only the field (`Invalid value for items[1].title`, `Missing parameter q`).
 
 **Rate limit:** each **account** may send 600 reads (GET) and 60 writes (POST, PUT, PATCH, DELETE) a minute, plus a burst of 100
@@ -835,7 +838,7 @@ Added in this fork (2026-11-24): the data of the person page (`/person/{id}`) an
 - `department`: a department slug from `departments` (`acting`, `directing`, `writing`, `production`...); default: the
   person's known-for department (an unknown slug also falls back to it).
 - `type`: `all` (default), `movie` or `tv`. Anything else: `400 invalid_type`.
-- `sort`: `newest` (default; upcoming first, titles with no date last) or `popular` (most TMDB votes first). Anything else:
+- `sort`: `newest` (default; upcoming first, titles with no date last; the web page defaults to `popular`, the API keeps `newest` so scripts don't change) or `popular` (most TMDB votes first). Anything else:
   `400 invalid_parameter`.
 - `appearances` (fork, 2026-11-24): `true` (or `1`) also returns appearances as oneself in Acting (talk / award shows,
   "Self"; see below), like the page's "Show N appearances as himself" switch; default `false`. Anything else:
