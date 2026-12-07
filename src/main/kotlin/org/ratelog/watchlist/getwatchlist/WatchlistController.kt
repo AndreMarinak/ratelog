@@ -112,7 +112,7 @@ class WatchlistController(
         model: Model,
     ): String {
         val selectedStatus = WatchStatus.parse(status) ?: WatchStatus.DEFAULT_TAB
-        val selectedType = TYPE_FILTERS[type?.trim()?.lowercase()] ?: defaultType(selectedStatus)
+        val selectedType = selectedType(type, selectedStatus)
 
         val watchlist = GetWatchlist(
             userId = user.id!!,
@@ -197,6 +197,10 @@ class WatchlistController(
             "tv" to MediaType.tvshow,
             "tvshow" to MediaType.tvshow,
         )
+
+        /** The type a `type` parameter selects on [status]'s tab (Surprise me picks from the same view). */
+        fun selectedType(type: String?, status: WatchStatus): MediaType =
+            TYPE_FILTERS[type?.trim()?.lowercase()] ?: defaultType(status)
 
         /** The type shown when the URL has none: Movies, or TV on the Watching tab (a series is what you're in the middle of). */
         fun defaultType(status: WatchStatus): MediaType =

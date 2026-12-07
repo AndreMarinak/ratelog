@@ -4,6 +4,12 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **Tapping outside a sheet may not close it on an iPhone** (found 2026-12-06 in WebKit, iPhone 13 emulation, building
+  Surprise me; not yet seen on a real device): `modal.js` closes a modal on a click on its backdrop, listened on `document`,
+  but iOS Safari only turns a tap into a click on an element that listens for clicks itself. In WebKit the backdrop got
+  `touchend` and no `click`, even with `cursor: pointer`. Surprise me's sheet has its own listener (`surprise.js`), so it
+  closes; the other sheets (add to list, rate, edit list...) still close with ✕ and Esc. The fix for all: a click listener
+  on each `.modal` in `modal.js`. Also on phones the site header stays above the backdrop, so a tap on it navigates.
 - **`SecurityChainIntegrationTest` can fail at random** (seen once, 2026-11-24, searchyear branch; passed on the re-run):
   "posts still need the CSRF token" got `/login?error=true` when signing in. Likely cause: each test signs in from
   `198.51.100.(nanoTime % 250)`, so two tests can share an address, and the lockout test's wrong passwords then count
@@ -114,6 +120,12 @@ Problems found while building and running the fork: what happened, the cause, an
   waiting for TMDB, so many slow TMDB requests at once left none for other pages. Fixed by the limits pass
   ([security-and-limits.md](decisions/security-and-limits.md#limits-pass-2026-12-06)).
 
+- **A Thymeleaf fragment named like an HTML element pulls in every such element** (found 2026-12-06 building Surprise me,
+  before release): `~{fragments/surprise :: button(...)}` is also a markup selector, so it rendered the fragment *and* the
+  sheet's `<button data-close-modal>` from elsewhere in the file, a stray ✕ next to the button. The fragment is `trigger`
+  now, and a test checks the rendered trigger has one link and no close button. Name fragments so they can't match a tag
+  (`button`, `form`, `a`, `nav`...) when the file has other elements of that name; `share :: button` is safe only because its
+  file has no other `<button>`.
 - **The API key icon was off the screen on phones** (user, 2026-12-06: "can I see the token icon on mobile and click it?"):
   on your own profile the header row (name + edit / import / stats / key icons) didn't wrap, because its wrap rule lives in
   `follow.css`, which `profile.html` only loaded on other people's profiles (for the Follow button). On a 390px iPhone the key

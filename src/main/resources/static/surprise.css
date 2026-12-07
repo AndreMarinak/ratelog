@@ -1,0 +1,255 @@
+/* Fork: "Surprise me" (user, 2026-12-06): the button on the Watchlist and list pages, and the sheet with the pick
+   (fragments/surprise.html, surprise.js). The sheet is the app's .modal: a bottom sheet on phones, a card on laptops. */
+
+a.btn.surprise-button {
+  flex-shrink: 0;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  font-size: 1rem;
+  white-space: nowrap;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+}
+
+/* Watchlist: the title and the button share one row. */
+.surprise-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  h1 {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  /* The list toolbar's second row (Sort, Surprise me, Mark seen) is tight on phones: the icon alone, named by aria-label. */
+  .list-progress-tools a.btn.surprise-button {
+    width: 40px;
+    padding: 0;
+
+    .surprise-button-label {
+      display: none;
+    }
+  }
+}
+
+/* ===== The sheet ===== */
+/* Solid, not the translucent --surface: the poster and the title sit on it, and posters behind showed through. */
+.modal.surprise-modal > div:first-child {
+  background: var(--surface-strong);
+}
+
+.surprise-modal [role="dialog"]:focus {
+  outline: none;
+}
+
+@media (min-width: 601px) {
+  /* A little wider than .modal.medium's 400px card; phones keep the full-width bottom sheet. */
+  .modal.surprise-modal > div:first-child {
+    max-width: 440px;
+  }
+}
+
+.surprise-head {
+  margin-bottom: 14px;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 1.25rem;
+
+    svg {
+      width: 20px;
+      height: 20px;
+      color: var(--accent);
+    }
+  }
+}
+
+.surprise-body {
+  min-height: 150px;
+}
+
+.surprise-loading,
+.surprise-error {
+  margin: 0;
+  padding: 48px 0;
+  text-align: center;
+  color: var(--text-soft);
+}
+
+.surprise-body[aria-busy="true"] .surprise-card {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.surprise-card {
+  animation: surprise-in 0.22s ease-out;
+}
+
+@keyframes surprise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surprise-card {
+    animation: none;
+  }
+}
+
+.surprise-pick {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .surprise-title {
+    color: var(--accent);
+  }
+}
+
+.surprise-poster {
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+
+  .poster-fallback {
+    font-size: 2.4rem;
+  }
+}
+
+.surprise-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.surprise-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.surprise-title {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  transition: color 0.15s ease;
+}
+
+.surprise-meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+
+  span + span::before {
+    content: "·";
+    margin: 0 6px;
+    color: var(--text-soft);
+  }
+
+  &:empty {
+    display: none;
+  }
+}
+
+.surprise-from {
+  margin: 4px 0 0;
+  color: var(--text-soft);
+  font-size: 0.85rem;
+}
+
+.surprise-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+
+  & > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  a.btn {
+    gap: 8px;
+    height: 44px;
+    font-size: 1rem;
+    text-decoration: none;
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  a.btn.surprise-again {
+    border: 1px solid var(--border-strong);
+  }
+}
+
+.surprise-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 0 12px;
+  text-align: center;
+
+  & > svg {
+    width: 32px;
+    height: 32px;
+    color: var(--accent);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.surprise-empty-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.surprise-empty-hint {
+  max-width: 300px;
+  color: var(--text-soft);
+}
+
+@media (max-width: 600px) {
+  .surprise-pick {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .surprise-title {
+    font-size: 1.2rem;
+  }
+}

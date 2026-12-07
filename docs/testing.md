@@ -26,6 +26,9 @@ TMDB_API_KEY=... POSTGRES_DB=ratelog_mytest PORT=8125 java -jar target/ratelog-1
   `X-Forwarded-For` per attempt; unit tests cover them (`LoginThrottleTest`, `LoginLockIntegrationTest`). Search results are
   cached for 10 minutes, so a test that counts TMDB calls uses a fresh query.
 - When done: stop the app and `docker exec ratelog-postgres dropdb -U postgres ratelog_mytest`.
+- On this laptop `java` on the PATH is a launcher: `Start-Process java` returns the launcher's PID and the app is its child
+  (2026-12-06: stopping that PID left the app running and holding the jar). Start `C:\Program Files\Java\jdk-21\bin\java.exe`
+  directly, so the PID you stop is the app's.
 
 ## Run the suite
 
@@ -88,6 +91,7 @@ Every suite must pass on a fresh database, on a database full of leftover data, 
 | `backnav` | back link on title pages: Home for a direct open, Discover grid (URL + scroll restored), Discover row -> related -> related with the previous-title step, reload keeps it, browser Back restores the row, Search results, a list's name (tab + scroll kept), each page's own label, pending state from a title, no-JS Referer link, long names on one line | a 20-title Disney list with six titles unseen |
 | `sharelinks` | official list categories and share links (2026-12-06): `/lists/official` Series tab and All in place (URL replaced, no history entries), Discover's "Movie series in order" row, the Share button on a list (share sheet stubbed: URL, title, "3 movies · Ratelog"; without one: "Link copied"), and as a **signed-out visitor** (a fresh browser context, `t.newVisitor()`): the shared list read-only (Log in bar, no signed-in controls, ranks, lazy CDN posters, every card to `/login?next=`), its Open Graph tags and 1200x630 preview PNG, the visitor's Share, hidden / ordinary lists, a title page, Lists and Discover going to the login page, tap a title -> log in -> back on the list, `/lists/official` read-only with tabs and Share of the open tab | an official public "... Movies in Order" list (Series), a hidden official list, an ordinary public list |
 | `savedlists` | Save on an official card on the Lists tab (in place, toast, the card moves first), Save beside an official list title (in place), `/lists/official` saved lists first in its Saved row (newest save first), title page "Official lists" chips with saved ones first and ranks, un-save puts the list back | two official public lists with Pulp Fiction at #3 and #1 (saves dropped with the lists) |
+| `surprise` | Surprise me (2026-12-06): on a list each tab (switched in place) picks only its own titles over several Pick agains, never the same twice in a row; Open then one Back returns to the same tab with the sheet closed; an empty tab says "Nothing to pick from"; ✕, Esc and a tap outside close the sheet; on the Watchlist the picks are tiles of the Movies tab, then of the TV tab after the in-place switch | a six-title list (three Watched, three with no status or rating), a one-title list, two movies and a show on the watchlist |
 
 Not ported yet from the old scratchpad scripts (still to do; each needs its own seeding first): `inlists` (the add-to-list
 sheet in depth: ranks, rapid taps, cancel, many lists), `listorder` (sort menu, reorder by drag / arrows / number, numbered vs
@@ -97,6 +101,11 @@ user) and `secfix` (security headers / rate-limit / lockout checks). Several of 
 does not create yet.
 
 ## Status
+
+Updated for the surprise branch (2026-12-06, `feat/surprise` on master `47d96a4`): new `surprise` suite (15 steps). Run on a
+fresh `ratelog_surprise` database, port 8154, desktop / 390 / 360: **328/328** (home 64, seen 56, tilerate 54, title 27, recs
+25, backnav 39, savedlists 18, sharelinks 30, surprise 15). Also checked in Chromium 1440 and WebKit iPhone 13: each list tab
+over 10 picks, the Watchlist Movies / TV tabs, Pick again, Open + Back, ✕ / Esc / tap outside, the Share button beside it.
 
 Official list categories + share links (2026-12-06, `feat/officialshare`, fresh `ratelog_officialshare` database, port 8124,
 desktop / 390 / 360): **313/313** (home 64, seen 56, tilerate 54, title 27, recs 25, backnav 39, savedlists 18, sharelinks 30).

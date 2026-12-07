@@ -8,7 +8,12 @@
 <div class="page">
     <header class="site-header" th:replace="~{fragments/nav :: nav(active='watchlist')}"></header>
 
-    <h1 th:text="#{watchlist.title}">Watchlist</h1>
+    <!--/* Fork: Surprise me (fragments/surprise.html) on the title row; it picks from the tab and Movies / TV showing,
+           following the page URL the in-place tabs replace. */-->
+    <div class="surprise-title-row">
+        <h1 th:text="#{watchlist.title}">Watchlist</h1>
+        <th:block th:replace="~{fragments/surprise :: trigger(${'/watchlist/surprise' + #strings.substringAfter(watchlistSelf, '/watchlist')}, 'status type')}"></th:block>
+    </div>
 
     <div th:if="${error}" class="feedback error" th:text="#{${error}}"></div>
     <div th:if="${success}" class="feedback success" th:text="#{${success}}"></div>
@@ -112,5 +117,6 @@
 <script src="/view-swap.js" defer></script>
 <script src="/tile-actions.js" defer></script>
 <th:block th:replace="~{fragments/tile-rate :: assets}"></th:block>
+<th:block th:replace="~{fragments/surprise :: assets}"></th:block>
 </body>
 </html>

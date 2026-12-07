@@ -12,7 +12,7 @@ The decisions live in topic files under `docs/decisions/`. Find files in [code-m
 - [Ratings](decisions/ratings.md): quick ratings, tags, the Ratings tab and its filters, TV ratings by season, movie ratings saving in place, and ratings loading as you scroll.
 - [Watchlist and Seen](decisions/watchlist-and-seen.md): Seen versus Watchlist, TV auto-status, upcoming titles, the follow bell, the Watchlist page, rewatching, and the rewatch log (Watched again).
 - [Posters and tiles](decisions/posters-and-tiles.md): quick actions on every poster, rate and add to list from a tile, "Rate it?" after Seen, poster sizes and badges.
-- [Lists](decisions/lists.md): the add-to-list sheet, list progress and filters, tick-off mode, the Lists tab, the compact list header, and "Suggested for this list".
+- [Lists](decisions/lists.md): the add-to-list sheet, list progress and filters, tick-off mode, the Lists tab, the compact list header, "Suggested for this list", and Surprise me (also on the Watchlist).
 - [Official and saved lists](decisions/official-and-saved-lists.md): official lists (table, visibility, admin switch, ordering, Discover row), saving an official list, categories (tabs on /lists/official, the series row), and share links (official lists open without login, Share button, link previews).
 - [Home, Discover and search](decisions/home-and-discover.md): the Home dashboard and "Recommended for you", Discover rows, filters and streaming services, search results and infinite scroll.
 - [Title pages](decisions/title-pages.md): desktop and phone layouts, trailers, where to watch, series and "More like this", and back links.
