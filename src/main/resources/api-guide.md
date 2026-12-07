@@ -145,7 +145,7 @@ generousGenre, harshestGenre, top, years}` for the user's own ratings. Hours cou
 
 - Errors are `{"error": "<code>", "message": "..."}`. Common codes: `unauthorized` 401, `forbidden` 403, `not_found` 404
   (also for other people's lists), `invalid_json` / `invalid_parameter` / `invalid_type` / `invalid_rating` / `invalid_score`
-  400, `too_many_items` 413 (over 100 items), `rate_limited` 429, `tmdb_error` 502, `tmdb_not_configured` 503,
+  400, `too_many_items` 413 (over 100 items), `body_too_large` 413 (a body over 1 MB), `rate_limited` 429, `tmdb_error` 502, `tmdb_not_configured` 503,
   `tmdb_busy` 503 (TMDB lookups are busy: wait the `Retry-After` seconds and send it again).
 - Rate limit: each account (all its tokens together) may send 600 reads and 60 writes a minute (plus a short burst). On
   `429` wait the `Retry-After` seconds and send the same request again. Batching items (up to 100 per request) keeps you

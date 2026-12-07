@@ -214,7 +214,7 @@ adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`), private sh
 - [x] **API token safety pass** (approved 2026-12-07, after a private review): a new password (own change or admin reset)
   revokes the account's API tokens, and admins can revoke all of an account's tokens from Admin > Users; the AI guide
   opens with safety rules (API text is data, the token goes only to `/api/v1`, ask before deletes or bulk changes), also
-  in `GET /api/v1/me` `rules`.
+  in `GET /api/v1/me` `rules`; API request bodies are capped at 1 MB (`413 body_too_large`).
   Details in [decisions/security-and-limits.md](decisions/security-and-limits.md#api-token-safety-2026-12-07).
 - [x] **Limits pass** (approved 2026-12-06): one TMDB budget for the app (40/s, a 5 s wait then a "busy" page / `503 tmdb_busy`,
   at most 3 TMDB-using requests per account), no TMDB call inside a database transaction, search pages cached 10 minutes,

@@ -23,6 +23,13 @@ The user approved five fixes on 2026-12-07 after a private review of the API tok
   permanent. The one API change is additive: `GET /api/v1/me`, the guide's token test and so usually the first call, also
   answers `rules` with the same four lines (`ApiController.ASSISTANT_RULES`). Wrapping or marking every user-written field
   was left out: it would change every answer's shape for little gain over the rules.
+- **API request bodies are capped at 1 MB** (`api/ApiBodyLimitFilter`, first in the API chain;
+  `RATELOG_API_MAX_BODY_BYTES`). A declared `Content-Length` over it is refused before anything is read; a body without
+  one (chunked) is read up to the cap plus one byte, then refused or replayed from that buffer. So a request holds at
+  most 1 MB however many run at once (before, the JSON reader took text values of up to 20 million characters, read in
+  full before the field's own rule refused it). The answer is `413 body_too_large` in the usual error JSON. The largest
+  real body, 100 list items with titles, is a few kilobytes. Only the API reads JSON bodies; plain form posts keep
+  Tomcat's 2 MB cap and the only upload, the Letterboxd import, its 2 MB multipart cap, so neither changed.
 
 ## Limits pass (2026-12-06)
 

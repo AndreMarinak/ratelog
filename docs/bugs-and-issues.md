@@ -109,6 +109,9 @@ Problems found while building and running the fork: what happened, the cause, an
   assistant, and the guide didn't say to treat them as data or to confirm deletes. The guide now opens with "Safety rules"
   (also in `GET /api/v1/me` `rules`).
 
+- **No size cap on API request bodies** (review, 2026-12-07): very large JSON bodies were read in full before validation, so a
+  burst of them could use a lot of memory. Bodies over 1 MB now get `413 body_too_large` (`ApiBodyLimitFilter`).
+
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
   (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".

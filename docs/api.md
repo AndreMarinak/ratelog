@@ -533,7 +533,7 @@ curl -s -H "Authorization: Bearer $RATELOG_TOKEN" "$RATELOG_URL/api/v1/discover?
 Non-2xx responses are `{"error": "<code>", "message": "..."}`. Codes: `unauthorized` (401), `forbidden` (403: changing `isOfficial`
 without an admin token, or changing someone else's public official list), `not_found` (404, also for other users' lists, except public official ones, and tags),
 `invalid_json`, `invalid_parameter`, `invalid_type`, `invalid_name`, `invalid_color`, `list_limit`, `tag_limit`, `not_in_list` (400; `official_list_public` was removed 2026-11-23),
-`invalid_date` (400), `tag_exists`, `not_seen`, `not_released` (409), `too_many_items` (413), `rate_limited` (429),
+`invalid_date` (400), `tag_exists`, `not_seen`, `not_released` (409), `too_many_items` (413), `body_too_large` (413: a request body over 1 MB, 2026-12-07), `rate_limited` (429),
 `tmdb_not_configured` (503), `tmdb_busy` (503), `tmdb_error` (502), `internal_error` (500).
 `invalid_json` and `invalid_parameter` name only the field (`Invalid value for items[1].title`, `Missing parameter q`).
 
