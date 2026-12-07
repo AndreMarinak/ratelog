@@ -35,7 +35,26 @@
     document.dispatchEvent(new CustomEvent('ratelog:tap', { detail: { target: start.target } }));
   }, true);
 
-  window.Taps = { tappable: tappable };
+  // Fork (2026-12-07, user: "when I click a filter, it kinda has two selected ... with orange rings"): after an in-place
+  // swap, view-swap.js and list-filter.js put focus back on the tab that was tapped. Safari never focuses what you tap,
+  // so it treated that script focus as keyboard focus and drew the focus ring beside the tab's active border.
+  // `Taps.focus(el)` focuses without the ring when the last input was a tap or a click (`data-tap-focus`, generic.css,
+  // dropped on blur or at the next key press); after a key press it is a plain focus, ring included.
+  let keyboard = false;
+  document.addEventListener('pointerdown', function () { keyboard = false; }, true);
+  document.addEventListener('keydown', function () {
+    keyboard = true;
+    document.querySelectorAll('[data-tap-focus]').forEach(function (el) { el.removeAttribute('data-tap-focus'); });
+  }, true);
+  function focusQuietly(el) {
+    if (!el) return;
+    if (!keyboard) {
+      el.setAttribute('data-tap-focus', '');
+      el.addEventListener('blur', function () { el.removeAttribute('data-tap-focus'); }, { once: true });
+    }
+    el.focus({ preventScroll: true });
+  }
+  window.Taps = { tappable: tappable, focus: focusQuietly };
 
   function openModal(modal, trigger) {
     if (!modal) return;

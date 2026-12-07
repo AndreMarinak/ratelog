@@ -107,6 +107,13 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **A tapped tab or pill looked selected twice** (user, 2026-12-07: "when I click a filter, it kinda has two selected or looks
+  like it with orange rings"): after an in-place swap the script puts focus back on the tapped tab, and Safari (which never
+  focuses what you tap) drew that as keyboard focus, a ring around the active border. On touch screens a pill's hover look
+  (an accent border or a filled background) also stayed on the last pill tapped. Focus a script restores after a tap or click
+  now shows no ring (`Taps.focus` in `modal.js`; keys still get it), and the tabs', pills' and chips' hover looks only apply
+  with a mouse (`@media (hover: hover)`).
+
 - **Tapping outside didn't close menus and sheets on an iPhone** (found 2026-12-06 in WebKit, confirmed by the 2026-12-07
   audit): every outside-close listened for `click` on `document`, and iPhone Safari only turns a tap into a click on something
   clickable, so a tap on a dimmed backdrop or on plain page text did nothing (a tap on a poster closed the menu and opened the
