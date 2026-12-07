@@ -137,12 +137,14 @@ only its tabs). Code: `watchlist/tonight/` (`TonightFilters`, `TonightView`, `To
   leaves the page), so reload, sharing and Back from a title show the same view. Genre is a single choice like Discover's
   (TMDB's genres for the type, A-Z); Year is the Discover / search Year menu (This year, Last year, decades, then the decade's
   years; it stays open on a decade), without Upcoming. On laptops it is one row with "12 titles · Reset" on the right; on
-  phones (375-430) four equal pills, a set one showing its value ("Under 90m", "Comedy", "1990s", "Shortest") instead of its
+  phones (375-430) four pills in one row, sized by content (equal quarters cut "Under 90m" at 390), a set one showing its value ("Under 90m", "Comedy", "1990s", "Shortest") instead of its
   name, with the count and Reset on a second line. Panels span the bar on phones.
 - **Length:** movies Any / Under 90 min / Under 2 hours / 2 hours+; shows by **episode length** (TMDB's episode runtime, cached
   with the title) Any / Under 30 min / Under 1 hour / 1 hour+. "Under" includes its bound (runtimes are rounded, a 90-minute
   film counts as under 90) so the options never overlap: 2 hours+ is over 120, 1 hour+ is over 60. Season count was the other
-  option for TV, but episode length is what decides "tonight".
+  option for TV, but episode length is what decides "tonight". TMDB's episode length is the show's listed episode runtime,
+  else its last aired episode's, so a show can carry its finale's length (The Office: 45 min); it is the same value the title
+  page shows.
 - **Sort:** Date added (the tab's own order, newest first, the default; "Most recent" on the other tabs, which are ordered by
   when the status changed) / Shortest first / Highest rated (TMDB's stored average; 0 = no votes yet) / Newest release /
   Oldest release / Title A-Z (accent-insensitive). Titles missing the sort's value go last, in the tab's order. While a length

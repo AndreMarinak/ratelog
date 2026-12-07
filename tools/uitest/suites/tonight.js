@@ -183,7 +183,7 @@ module.exports = {
       return `${new Set(got).size} distinct of ${allowed.length}`;
     });
 
-    await t.step('TV: episode lengths, and switching keeps the genre but drops the length', async () => {
+    await t.step('TV: episode lengths (Under 1 hour), and switching keeps the genre but drops the length', async () => {
       await t.go('/watchlist?status=want_to_watch&type=movie&len=under90&genre=comedy');
       const tv = await page.evaluateHandle(() => [...document.querySelectorAll('[data-view-links="type"] a')].find((a) => a.textContent.trim() === 'TV'));
       await t.press(tv);
@@ -197,12 +197,15 @@ module.exports = {
         await page.reload({ waitUntil: 'networkidle2' });
         list = await tiles();
       }
-      await choose('length', 'Under 30 min', 'len', 'under30');
+      assert(SHOWS.every((id) => list.some((x) => x.href === `/tv/${id}` && (x.meta || '').endsWith('/ep'))), `episode lengths ${list.map((x) => x.meta)}`);
+      // TMDB's episode length for a show can be its last episode's (a long finale), so the check follows what is shown.
+      const want = list.filter((x) => minutes(x.meta) !== null && minutes(x.meta) <= 60).map((x) => x.href);
+      await choose('length', 'Under 1 hour', 'len', 'under1h');
       list = await tiles();
-      assert(list.some((x) => x.href === '/tv/2316') && !list.some((x) => x.href === '/tv/1396'), `under 30: ${list.map((x) => x.href)}`);
-      assert(list.every((x) => (x.meta || '').endsWith('/ep') && minutes(x.meta) <= 30), `episode lengths ${list.map((x) => x.meta)}`);
+      assert(list.length > 0 && JSON.stringify(list.map((x) => x.href).sort()) === JSON.stringify(want.sort()), `under 1 hour: ${list.map((x) => x.href)} want ${want}`);
+      assert(list.every((x) => (x.meta || '').endsWith('/ep') && minutes(x.meta) <= 60), `episode lengths ${list.map((x) => x.meta)}`);
       await t.noOverflow();
-      await t.shot('tv-under30');
+      await t.shot('tv-under1h');
       return list.map((x) => `${x.title} ${x.meta}`).join(', ');
     });
   },

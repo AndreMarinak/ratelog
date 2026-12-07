@@ -1,6 +1,6 @@
 /* Fork (2026-12-06, "What fits tonight"): the Watchlist's Length / Genre / Year / Sort bar (templates/watchlist.html).
    The menus are Discover's (fragments/browse-bar.html, browse-bar.css for triggers, panels and options); this file only
-   lays out the card: one row on laptops with the count and Reset on the right, four equal pills on phones that show the
+   lays out the card: one row on laptops with the count and Reset on the right, four pills on phones that show the
    chosen value instead of the label, panels spanning the card. */
 
 .tonight-bar {
@@ -98,7 +98,7 @@
   }
 }
 
-/* Phone (iPhone 13 mini to Pro Max, 375-430): four equal pills; a set menu shows its value ("Under 90m", "Comedy",
+/* Phone (iPhone 13 mini to Pro Max, 375-430): four pills in one row; a set menu shows its value ("Under 90m", "Comedy",
    "1990s", "Shortest") instead of its name; panels span the whole card. */
 @media (max-width: 720px) {
   .tonight-bar {
@@ -109,14 +109,16 @@
 
   .tonight-menus {
     position: static;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex-wrap: nowrap;
     gap: 4px;
     width: 100%;
   }
 
+  /* Sized by content, then stretched: a set value ("Under 90m") takes the room the plain names don't need, and only
+     gets an ellipsis when all four are long (at 390, equal quarters cut "Under 90m" to "Under 9..."). */
   .tonight-menus > .bb-menu {
     position: static;
+    flex: 1 1 auto;
     min-width: 0;
   }
 
