@@ -136,8 +136,8 @@ class OfficialListsAdviceTest {
 
         // "See all" opens the same subset; /lists/official alone still lists every official list.
         fun page(type: String?) = ExtendedModelMap().also {
-            org.ratelog.customlist.official.browse.OfficialListsPageController(f.getOfficial).officialLists(f.andre, type, it)
-        }["officialCards"].let { cards -> (cards as List<*>).map { (it as org.ratelog.customlist.browse.ListCardView).name }.toSet() }
+            org.ratelog.customlist.official.browse.OfficialListsPageController(f.getOfficial).officialLists(f.andre, type, null, it)
+        }["officialPage"].let { page -> (page as org.ratelog.customlist.official.browse.OfficialListsPageView).rows.flatMap { it.cards }.map { it.name }.toSet() }
         assertEquals(setOf("Best TV Shows of All Time", "Mixed"), page("tv"))
         assertEquals(setOf("AFI 100", "Mixed"), page("movie"))
         assertEquals(setOf("AFI 100", "Best TV Shows of All Time", "Mixed"), page(null))

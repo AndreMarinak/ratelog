@@ -13,8 +13,10 @@ import org.ratelog.Role
 import org.ratelog.SecurityConfig
 import org.ratelog.Username
 import org.ratelog.config.GeneralConfigRepository
+import org.ratelog.customlist.share.SharedListAccess
 import org.ratelog.system.RememberMeKeyProvider
 import org.ratelog.test.InMemoryGeneralConfigRepository
+import org.ratelog.test.InMemorySharedListRepository
 import org.ratelog.test.InMemoryUserRepository
 import org.ratelog.test.UserFactory
 import org.ratelog.user.AppUserDetails
@@ -60,6 +62,8 @@ class SecurityChainIntegrationTest {
         @Bean fun userDetailsService(repository: UserRepository) = UserDetailsService(repository)
         @Bean fun messageSource() = ResourceBundleMessageSource().apply { setBasenames("messages"); setDefaultEncoding("UTF-8") }
         @Bean fun pages() = Pages()
+        // Share links (2026-12-06): the rule for /list/{id}; no list is shareable here (ShareLinksSecurityTest covers them).
+        @Bean fun sharedListAccess() = SharedListAccess(InMemorySharedListRepository())
     }
 
     @RestController

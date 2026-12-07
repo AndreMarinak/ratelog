@@ -33,14 +33,14 @@ When adding items you can skip ids and send `title` (+ `year`, + `type` if known
 | GET | `/api/v1/search` | `q`, optional `type`, `year`, `decade`, `people` | `{results: [Candidate]}` (raw TMDB search, first page; `year` keeps titles within a year of it and those without one); `decade=1980s` (or `earlier`, like Discover) keeps only titles of that decade from TMDB's first 5 pages (up to 20; `year` wins when both are sent; an invalid decade is `400 invalid_parameter`); with `people=true` also `people: [Person]` (see [People](#people)) |
 | GET | `/api/v1/people/{tmdbPersonId}` | optional `department`, `type`, `sort` | a person and their filmography (see [People](#people)) |
 | POST | `/api/v1/resolve` | `{title, year?, type?}` | `{status: matched\|ambiguous\|not_found, match, candidates}` (dry run, saves nothing) |
-| GET | `/api/v1/lists` | | your lists: `[{id, name, isPublic, isOfficial, itemCount, url, numbered}]` |
+| GET | `/api/v1/lists` | | your lists: `[{id, name, isPublic, isOfficial, itemCount, url, numbered, category}]` (`category`: official lists only, else `null`) |
 | GET | `/api/v1/lists/official` | | every official list, with your progress, your saved ones first (see [Official lists](#official-lists)) |
 | GET | `/api/v1/lists/saved` | | the official lists you saved, newest save first (see [Saved lists](#saved-lists)) |
 | PUT | `/api/v1/lists/{id}/saved` | | save an official list: `{id, saved: true, changed}` (see [Saved lists](#saved-lists)) |
 | DELETE | `/api/v1/lists/{id}/saved` | | un-save it: `{id, saved: false, changed}` |
-| POST | `/api/v1/lists` | `{name, isPublic?, isOfficial?, numbered?, items?: [Item]}` | `201 {list, items: AddItemsResult \| null}` |
-| GET | `/api/v1/lists/{id}` | | `{id, name, isPublic, isOfficial, numbered, url, items: [ListItem], progress: {seen, total}}` (see [List progress](#list-progress)). Your lists and official lists |
-| PATCH | `/api/v1/lists/{id}` | `{name?, isPublic?, isOfficial?, numbered?}` | list detail |
+| POST | `/api/v1/lists` | `{name, isPublic?, isOfficial?, officialCategory?, numbered?, items?: [Item]}` | `201 {list, items: AddItemsResult \| null}` |
+| GET | `/api/v1/lists/{id}` | | `{id, name, isPublic, isOfficial, numbered, category, url, items: [ListItem], progress: {seen, total}}` (see [List progress](#list-progress)). Your lists and official lists |
+| PATCH | `/api/v1/lists/{id}` | `{name?, isPublic?, isOfficial?, officialCategory?, numbered?}` | list detail |
 | DELETE | `/api/v1/lists/{id}` | | `204` |
 | POST | `/api/v1/lists/{id}/items` | `{items: [Item]}` | `AddItemsResult` |
 | PATCH | `/api/v1/lists/{id}/items/{type}/{tmdbId}` | `{position}` | list detail (see [List order](#list-order)) |
@@ -109,7 +109,7 @@ Admin-curated lists that **every account** sees (Lists tab, Discover, `/lists/of
   [Saved lists](#saved-lists)), then the rest most recently active first (created, or a title added):
   ```json
   [{"id": 12, "name": "AFI's 100 Years...100 Movies", "isPublic": true, "isOfficial": true, "itemCount": 100,
-    "url": "/list/12", "owner": "admin", "progress": {"seen": 37, "total": 100}, "saved": true}]
+    "url": "/list/12", "owner": "admin", "progress": {"seen": 37, "total": 100}, "saved": true, "category": "best"}]
   ```
   `GET /api/v1/lists` still returns only your own lists (each with `isOfficial`).
 - **Marking:** `PATCH /api/v1/lists/{id}` with `{"isOfficial": true}` or `false`, or `"isOfficial": true` on `POST /api/v1/lists`.
@@ -122,6 +122,21 @@ Admin-curated lists that **every account** sees (Lists tab, Discover, `/lists/of
   hides or shows it with `PATCH {"isPublic": false}` / `{"isPublic": true}`. `POST` with `"isOfficial": true` and no `isPublic`
   creates a **hidden** one (private is the default for every list); send `"isPublic": true` to publish it at once. The old
   `400 official_list_public` error no longer exists.
+- **Categories (since 2026-12-06):** every official list sits under one tab of `/lists/official`, returned as `category` on
+  official lists (`GET /api/v1/lists/official`, `GET /api/v1/lists/{id}`, `GET /api/v1/lists`; `null` on ordinary lists):
+  `best` (Best of all time), `genres` (Genres & themes), `people`, `series` (Series in order) or `tv`. Until an admin picks one
+  it comes from the list's **name**: "in Order" / "Chronological" / "Trilogy" = `series`, TV / shows / sitcoms = `tv`, a
+  genre or theme word (horror, comedies, Christmas, Disney...) = `genres`, a person's "Best Tom Hanks Movies" = `people`,
+  anything else = `best`. So `{"isOfficial": true, "isPublic": true}` on "Bourne Movies in Order" files it under Series by
+  itself. To pick one, send `"officialCategory"` on `PATCH` (or on `POST` / `PATCH` together with `"isOfficial": true`):
+  one of the five keys, or `"auto"` to let the name decide again. **Admin tokens only** (`403 forbidden` otherwise), only on
+  an official list (`400 not_official`, also when the same request un-marks it); an unknown value is `400 invalid_parameter`.
+  Un-marking forgets the pick. Discover's Official lists row and the Lists tab's row leave `series` lists out (Discover shows
+  them in their own "Movie series in order" row).
+- **Share links (since 2026-12-06):** a public official list's web page `/list/{id}` (its `url`) and `/lists/official` open
+  **without logging in**, read-only, with link previews (`/list/{id}/preview.png`), so that URL can be sent to anyone. The API
+  doesn't change: `/api/v1/**` still needs a token for everything, these lists included. Making a list official and public
+  (or hiding it again) is what makes it shareable (or not).
 - **Changing an official list** (name, visibility, items, delete) is still the owner's job: other tokens get `403 forbidden` on a
   public official list (not `404`, since everyone can read it) and `404` on a hidden one. An admin can un-mark someone else's list
   (hidden ones too) but not rename it. Deleting an official list removes it from the official lists too.
@@ -134,6 +149,10 @@ while read -r id; do
     -d '{"isOfficial": true, "isPublic": true}' "$RATELOG_URL/api/v1/lists/$id" > /dev/null
 done < ids.txt
 curl -s -H "Authorization: Bearer $RATELOG_TOKEN" "$RATELOG_URL/api/v1/lists/official"
+
+# Move an official list to another tab of /lists/official ("auto" = from its name again).
+curl -s -X PATCH -H "Authorization: Bearer $RATELOG_TOKEN" -H "Content-Type: application/json" \
+  -d '{"officialCategory": "genres"}' "$RATELOG_URL/api/v1/lists/12"
 
 # Hide an official list for now (it stays official), then publish it again.
 curl -s -X PATCH -H "Authorization: Bearer $RATELOG_TOKEN" -H "Content-Type: application/json" \

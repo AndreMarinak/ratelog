@@ -1,6 +1,7 @@
 package org.ratelog.customlist
 
 import org.ratelog.MediaType
+import org.ratelog.customlist.official.OfficialCategory
 import org.ratelog.user.User
 import org.springframework.stereotype.Repository
 
@@ -45,6 +46,7 @@ class ListSummaryRepositoryImpl(
                 coverPosterPaths = covers[row.id].orEmpty(),
                 lastActivityEpochMs = row.lastActivity,
                 isOfficial = row.isOfficial,
+                officialCategory = OfficialCategory.parse(row.officialCategory),
             )
         }
     }

@@ -1,0 +1,98 @@
+package org.ratelog.customlist.share
+
+import org.ratelog.customlist.CustomList
+import org.springframework.data.jdbc.repository.query.Query
+import org.springframework.data.relational.core.mapping.Column
+import org.springframework.data.repository.Repository
+import org.springframework.stereotype.Repository as SpringRepository
+
+/** A list as the logged-out page shows it: stored data only (no TMDB or MDBList call, user 2026-12-06). */
+data class SharedListHeader(
+    val facts: ListShareFacts,
+    val name: String,
+    val numbered: Boolean,
+)
+
+/** One title: what is stored locally when it was added (title, year, poster path), in list order. */
+data class SharedListItem(
+    val mediaType: String,
+    val tmdbId: Int,
+    val title: String,
+    val year: Int?,
+    val posterPath: String?,
+)
+
+interface SharedListRepository {
+    /** Null when there is no such list. */
+    fun facts(listId: CustomList.Id): ListShareFacts?
+
+    fun header(listId: CustomList.Id): SharedListHeader?
+
+    /** The titles in list order (position, then id: the order ranks are counted in). */
+    fun items(listId: CustomList.Id): List<SharedListItem>
+}
+
+data class SharedListHeaderRow(
+    val id: Long,
+    val name: String,
+    @Column("is_public") val isPublic: Boolean,
+    @Column("is_official") val isOfficial: Boolean,
+    val numbered: Boolean,
+)
+
+data class SharedListItemRow(
+    @Column("media_type") val mediaType: String,
+    @Column("tmdb_id") val tmdbId: Int?,
+    val title: String?,
+    val year: Int?,
+    @Column("poster_path") val posterPath: String?,
+)
+
+class SharedListMarker
+
+@SpringRepository
+interface SharedListDAO : Repository<SharedListMarker, Long> {
+
+    @Query(
+        """
+        SELECT cl.id AS id, cl.name AS name, cl.is_public AS is_public,
+               EXISTS (SELECT 1 FROM official_lists o WHERE o.list_id = cl.id) AS is_official,
+               COALESCE((SELECT opt.numbered FROM custom_list_options opt WHERE opt.list_id = cl.id), true) AS numbered
+        FROM custom_lists cl
+        WHERE cl.id = :listId
+        """
+    )
+    fun findHeader(listId: Long): SharedListHeaderRow?
+
+    @Query(
+        """
+        SELECT i.media_type AS media_type,
+               COALESCE(m.tmdb_id, t.tmdb_id) AS tmdb_id,
+               COALESCE(m.original_title, t.original_name) AS title,
+               COALESCE(m.release_year, t.first_air_year) AS year,
+               COALESCE(m.poster_path, t.poster_path) AS poster_path
+        FROM custom_list_items i
+        LEFT JOIN movies m ON i.media_type = 'movie' AND m.id = i.media_id
+        LEFT JOIN tv t ON i.media_type = 'tvshow' AND t.id = i.media_id
+        WHERE i.list_id = :listId
+        ORDER BY i.position, i.id
+        """
+    )
+    fun findItems(listId: Long): List<SharedListItemRow>
+}
+
+@SpringRepository
+class SharedListRepositoryImpl(
+    private val dao: SharedListDAO,
+) : SharedListRepository {
+
+    override fun facts(listId: CustomList.Id): ListShareFacts? = header(listId)?.facts
+
+    override fun header(listId: CustomList.Id): SharedListHeader? = dao.findHeader(listId.value)?.let {
+        SharedListHeader(ListShareFacts(CustomList.Id(it.id), it.isPublic, it.isOfficial), it.name, it.numbered)
+    }
+
+    override fun items(listId: CustomList.Id): List<SharedListItem> = dao.findItems(listId.value).map {
+        SharedListItem(it.mediaType, it.tmdbId ?: 0, it.title ?: "Unknown", it.year, it.posterPath)
+    }
+}

@@ -174,10 +174,10 @@ class OfficialListsSectionsTest {
         f.list(f.admin, "Not official", isPublic = true)
         val model = ExtendedModelMap()
 
-        val view = OfficialListsPageController(f.getOfficial).officialLists(f.andre, null, model)
+        val view = OfficialListsPageController(f.getOfficial).officialLists(f.andre, null, null, model)
 
         assertEquals("lists-official", view)
-        val all = cards(model, "officialCards")
+        val all = (model["officialPage"] as OfficialListsPageView).rows.flatMap { it.cards }
         assertEquals(listOf("AFI 100"), all.map { it.name })
         assertEquals(1, all.single().seenCount)
         assertTrue(all.single().isOfficial)
