@@ -19,7 +19,7 @@ The decisions live in topic files under `docs/decisions/`. Find files in [code-m
 - [People and credits](decisions/people-and-credits.md): director, writers, cast, age rating and tagline on title pages, person pages and People in search.
 - [Community and accounts](decisions/community-and-accounts.md): the People page, Follow buttons and the Manager role.
 - [Stats](decisions/stats.md): the "your year in movies" page and its API.
-- [Navigation, UI shell and page reloads](decisions/navigation-and-reloads.md): "one Back leaves the page", the audit table of what saves in place versus reloads, header and navigation, modals and sheets.
+- [Navigation, UI shell and page reloads](decisions/navigation-and-reloads.md): "one Back leaves the page", the audit table of what saves in place versus reloads, header and navigation, modals and sheets, an official list remembering it was opened from Official lists (2026-12-07).
 
 ## How to add a decision
 

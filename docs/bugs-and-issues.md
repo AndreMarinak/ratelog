@@ -113,6 +113,12 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **"← Official lists" turned back into "← Lists"** (review, 2026-12-07): after Mark what you've seen, Done, Edit order, an
+  admin's Rename, any form that reloads the list, or a reload, because the link only read the `Referer`. The origin now
+  rides in the list's URL (`?from=official&cat=...`), kept by the page's own links (`list-origin.js`) and redirects
+  (`OfficialOriginRedirectInterceptor`)
+  ([decision](decisions/navigation-and-reloads.md#an-official-list-remembers-it-was-opened-from-official-lists-2026-12-07)).
+
 - **List pages showed original-language titles** (review, 2026-12-07): "千と千尋の神隠し" instead of "Spirited Away" on list
   pages, official list pages, secret links and the Edit order toast, because they read the original title while title
   pages and tiles read the stored translation. They now use the viewer's metadata language, else English, else the
@@ -147,7 +153,8 @@ Problems found while building and running the fork: what happened, the cause, an
 
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
-  (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".
+  (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists". *(The Referer alone was lost
+  after a reload or mode switch; fixed the same day, see above.)*
 
 - **Two Stats buttons on the laptop profile** (user, 2026-12-07): the header's Stats icon and the profile's own Stats button showed
   at the same time from 901px. The profile one is now phones-only (`follow.css`); on phones the header icons are hidden.

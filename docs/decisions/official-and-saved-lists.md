@@ -32,6 +32,8 @@
 - **Official cards show no owner**: the badge takes the owner / visibility slot, so the list reads as the site's (Letterboxd shows
   its official lists the same way), with the viewer's "9/25 seen". For the same reason the list page's back link reads "← Lists"
   on an official list instead of "← admin's profile" (`OfficialListBackLinkInterceptor`, set after the list advices ran).
+  Opened from `/lists/official` it reads "← Official lists" and goes back to the same tab, kept in the list's URL across
+  reloads and modes since 2026-12-07 ([navigation-and-reloads.md](navigation-and-reloads.md#an-official-list-remembers-it-was-opened-from-official-lists-2026-12-07)).
 - **Order: most recently active first** (created, or a title added), the rule every other list section uses. Empty official lists
   are shown, unlike empty public lists, because an admin picked them. *(Except on Discover since 2026-11-23: an empty list has
   neither a movie nor a show, so it is in neither mode's row; see "Discover's Official lists follow Movies / TV".)*

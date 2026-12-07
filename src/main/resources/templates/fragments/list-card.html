@@ -3,7 +3,7 @@
 <body>
 <!--/* Fork: a list as a card with a cover of its first posters. `card` is a ListCardView. Styles in home.css.
        Official lists show the "Official" badge in place of the owner / visibility; a private one "Official · Hidden". */-->
-<a th:fragment="listCard(card)" class="list-tile" th:href="${card.href}">
+<a th:fragment="listCard(card)" class="list-tile" th:href="${card.openHref}">
     <div class="list-cover" aria-hidden="true">
         <th:block th:each="url : ${card.coverPosterUrls}">
             <img th:if="${url != null}" th:src="${url}" alt="" loading="lazy" decoding="async">

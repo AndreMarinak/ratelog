@@ -148,3 +148,28 @@ The user: "deleting a list takes me to the community page? check what actions ta
   save in place or come back to their page through `back` / the Referer; edit list, remove from list, official, mark all seen,
   reorder go back to the list; settings, language, tokens and admin forms stay on their page; the Letterboxd import (a profile
   modal) returns to the profile; creating a list opens the new list (from a title page's sheet it stays in place with JS).
+
+### An official list remembers it was opened from Official lists (2026-12-07)
+
+The user asked on 2026-12-07 that a list opened from Official lists goes back there ("click back arrow it's to Lists and
+not to official lists"). The first fix read only the `Referer`, so a review the same day found the link turning back into
+"← Lists" after "Mark what you've seen", Done, Edit order, an admin's Rename, any form that reloads the list, and a reload:
+those load the page from the list page itself. Code: `customlist/official/web/` (`OfficialListOrigin`,
+`OfficialListBackLinkInterceptor`, `OfficialOriginRedirectInterceptor`), `OfficialListsPageView` (cards),
+`ListCardView.openHref`, `static/list-origin.js` (included by `fragments/list-progress :: top`).
+
+- **The origin lives in the list's URL**, as the brief preferred over sessionStorage, so a reload and a shared address keep
+  it: the Official lists page's cards (signed in) open `/list/7?from=official`, plus `&cat=series` (or `saved`) for the open
+  tab and `&ctype=tv` for Discover's Movies / TV subset. Parameter names of their own, so they never meet the list page's
+  `show`, `mark`, `sort` or a form's `category` / `type`; unknown values are dropped, never echoed.
+- **The list page keeps it**: `list-origin.js` adds the three parameters to every link to the same list (tabs, Sort, Mark
+  what you've seen, Done, Edit order), including links swapped in later (a `MutationObserver`), so the in-place tabs'
+  `replaceState` and the modes' `location.replace` keep it. Form posts under `/list/{id}/...` that redirect back to the list
+  get it on the server: `OfficialOriginRedirectInterceptor` reads the posting page's URL from the `Referer` and adds the
+  origin to string `redirect:/list/{id}` views (before any `#fragment`); no controller changed.
+- **The back link** reads the list's own `from` / `cat` / `ctype` first, then a `/lists/official` Referer (as before), then
+  the list's own page as Referer when its URL had the origin (a link that lost it). Everything else keeps "← Lists". One Back
+  still leaves the page: the parameters ride on the same replace / push rules as before, nothing adds a history entry.
+- Without JS the first page has the origin; a later mode switch falls back to "← Lists". Logged-out official list pages have
+  no back link, so their cards keep plain `/list/{id}` links (share URLs stay clean).
+
