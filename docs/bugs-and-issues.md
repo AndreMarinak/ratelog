@@ -101,6 +101,12 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Poster ladder, caught before release (2026-12-07):** (1) on upcoming posters the ☰ sat under the "Upcoming · Dec 11" badge,
+  which nearly fills a phone poster (WebKit release gate); it moved top right. (2) `position: relative` on the bottom group
+  (to overlay the ☰ on the ★'s slot) re-anchored list tick-off mode's check, which is `position: absolute` top right of the
+  poster, to the bottom group, so the suite's phone tick-off step couldn't reach it; tick-off mode sets the group back to
+  `position: static`. Lesson: a new positioned ancestor moves every absolute descendant, check the tick-off and Upcoming states.
+
 - **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
   from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
   (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".

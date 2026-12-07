@@ -129,5 +129,8 @@ class TileLadderTest {
         assertTrue(rate.contains("before == null ? null : before + 1"), "New list adds one")
         val css = res("/static/tile-actions.css")
         assertTrue(css.contains(".tile-actions:has(a.tile-rate.is-on, .tile-seen.is-on) .tile-saved"))
+        // The bottom group is positioned (the ☰ overlays the ★'s slot); tick-off mode's check is absolute against the whole
+        // poster, so there the group must not be its containing block.
+        assertTrue(Regex("""\.list-grid\.is-ticking \.tile-acts-bottom \{\s*position: static;""").containsMatchIn(css), "tick-off check stays top right")
     }
 }

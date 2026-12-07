@@ -906,6 +906,11 @@ button.tile-menu-item {
   position: relative;
 }
 
+/* Tick-off mode places its check against the whole poster (top right, above), not against this group. */
+.list-grid.is-ticking .tile-acts-bottom {
+  position: static;
+}
+
 .tile-acts-bottom > .tile-saved {
   position: absolute;
   right: 0;
