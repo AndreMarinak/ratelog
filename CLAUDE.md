@@ -40,7 +40,7 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     directly by the main session (with the same tests before pushing) instead of starting an agent, which pays ~50k tokens of
     reading before it writes anything.
 11. **Brief agents with a context pack:** the exact files to read and change, the relevant doc sections by heading, ports and
-    DB names, and what is out of scope. Agents read `docs/` sections they need (by heading), not whole files; for decisions they read the `docs/design-decisions.md` index and only the `docs/decisions/<topic>.md` files they need.
+    DB names, and what is out of scope. Agents read `docs/code-map.md` first to find files (packages, templates, static, tests), then `docs/` sections they need (by heading), not whole files; for decisions they read the `docs/design-decisions.md` index and only the `docs/decisions/<topic>.md` files they need.
 12. **One test path.** Agents run their own feature check plus `node tools/uitest/run.js` (the repo suite) once at the end; the
     main session runs the suite once per merged batch. No extra copies of walkthrough scripts. Read screenshots only to judge a
     layout or when a check fails, not one per step.
@@ -81,6 +81,7 @@ agent branches). Before every commit and push, check each file below and update 
 | [docs/deploy-railway.md](docs/deploy-railway.md) | env vars, Railway setup or recovery steps change |
 | [docs/competitor-gaps.md](docs/competitor-gaps.md) | a researched gap is built or re-ranked |
 | [docs/testing.md](docs/testing.md) | a browser suite, step or the way the app is run for tests changes |
+| [docs/code-map.md](docs/code-map.md) | a package, template, static file or test folder is added, moved or renamed |
 
 - Edit statements that are no longer true; don't leave stale text. A replaced decision stays, marked *(Superseded by ...)*.
 - Record the user's own requests and preferences as decisions, with the date (they explain the "why" later).
