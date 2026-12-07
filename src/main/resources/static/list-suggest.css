@@ -1,7 +1,8 @@
 /* Fork: "Suggested for this list" under your own list (templates/fragments/list-suggest.html, behaviour in
-   list-suggest.js). The row and tiles are home.css's, the quick actions tile-actions.css's, the skeleton
-   discover.css's; this file adds the heading, "More suggestions", the "+ Add" button, "Not interested" and the
-   flash on the list item a suggestion just became. */
+   list-suggest.js). The row and tiles are home.css's (its "More" is the home rows' link), the open grid and its
+   "Load more" browse.css's (Discover's), the quick actions tile-actions.css's, the skeleton discover.css's; this file
+   adds the heading, "Start over", the "+ Add" button, "Not interested" and the flash on the list item a suggestion
+   just became. */
 
 .list-suggest {
   margin-top: 44px;
@@ -26,7 +27,7 @@
   line-height: 1.35;
 }
 
-/* "More suggestions" / "Start over": the home rows' "See all" spot, as a pill so it reads as a button. */
+/* "Start over" (row heading and the grid's end): a pill so it reads as a button. */
 .list-suggest-refresh {
   flex-shrink: 0;
   gap: 6px;
@@ -68,11 +69,8 @@
   }
 }
 
-.list-suggest-refresh-short {
-  display: none;
-}
-
-.list-suggest.is-loading .home-row-track {
+.list-suggest.is-loading .home-row-track,
+.list-suggest.is-loading .browse-grid {
   opacity: 0.45;
   transition: opacity 0.15s ease;
   pointer-events: none;
@@ -130,7 +128,7 @@
   opacity: 1;
 }
 
-.list-suggest-tile.is-added .home-poster::after {
+.list-suggest-tile.is-added :is(.home-poster, .browse-poster)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -204,6 +202,11 @@
   opacity: 0;
   transform: scale(0.92);
   transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+/* The grid's end sits where "Load more" was, as wide as the grid. */
+.list-suggest-more .list-suggest-end {
+  align-self: stretch;
 }
 
 .list-suggest-end {
@@ -288,17 +291,8 @@
   }
 }
 
-/* Phones: the short label, so the heading keeps most of the width. */
 @media (max-width: 520px) {
   .list-suggest-refresh {
     padding: 7px 12px;
-  }
-
-  .list-suggest-refresh-long {
-    display: none;
-  }
-
-  .list-suggest-refresh-short {
-    display: inline;
   }
 }

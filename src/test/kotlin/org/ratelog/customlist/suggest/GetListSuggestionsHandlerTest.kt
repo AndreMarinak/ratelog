@@ -157,6 +157,24 @@ class GetListSuggestionsHandlerTest {
     }
 
     @Test
+    fun `one request can return several batches (the grid coming back), up to MAX_PAGE, with no extra TMDB call`() {
+        recommend(1, *(100..349).toList().toIntArray())
+        serve()
+        val one = list(me, 1)
+        val handler = handler()
+
+        val first = suggest(one, limit = 20, handler = handler).getOrNull()!!
+        val second = suggest(one, skip = first.suggestions.map { TitleKey(MediaType.movie, it.title.tmdbId) }.toSet(), handler = handler).getOrNull()!!
+        val both = suggest(one, limit = 40, handler = handler).getOrNull()!!
+        assertEquals(ids(first) + ids(second), ids(both), "the same titles in the same order")
+
+        val capped = suggest(one, limit = 10_000, handler = handler).getOrNull()!!
+        assertEquals(GetListSuggestionsHandler.MAX_PAGE, capped.suggestions.size)
+        assertEquals(250 - GetListSuggestionsHandler.MAX_PAGE, capped.remaining)
+        verify(client, times(1)).recommendations(eq(MediaType.movie), eq(1), any(), any())
+    }
+
+    @Test
     fun `the pool is cached until the list changes, and a title added leaves the suggestions`() {
         recommend(862, 863, 585)
         recommend(585, 2062)

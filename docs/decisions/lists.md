@@ -31,8 +31,9 @@ item 20. Code: `org.ratelog.customlist.suggest`, `fragments/list-suggest.html`, 
 - **A home-style row under your own list**: "Suggested for this list", a line saying what it's based on ("Based on the 10 titles
   in this list", or "Based on 10 of the 25 titles in this list"), then 20 poster tiles that scroll sideways (arrows with a mouse,
   swipe on phones), each with a "+ Add" button under the poster, the usual Seen / Watchlist quick actions and a small "Not
-  interested" x. "More suggestions" (just "More" on phones) sits where the home rows have "See all". It is below the grid, the
-  Spotify placement: the list comes first, suggestions are for when you reach its end.
+  interested" x. "More suggestions" (just "More" on phones) sits where the home rows have "See all" *(superseded 2026-12-07:
+  it is Discover's "More" link and opens a grid, see "Suggestions open as a grid, like Discover" below)*. It is below the
+  grid, the Spotify placement: the list comes first, suggestions are for when you reach its end.
 - **Only on your own lists, and not in Edit order or tick-off mode.** Nobody else can add to the list, so the row would be a dead
   end on other people's lists and on official lists you don't own (the admin sees none on another user's official list). Edit
   order and tick-off are modes with their own job and a fixed bottom bar. The fragment and the add endpoint check ownership again,
@@ -83,8 +84,8 @@ item 20. Code: `org.ratelog.customlist.suggest`, `fragments/list-suggest.html`, 
   `SetListMembershipHandler`, so it is appended exactly like "Add to list", and a title Ratelog hasn't stored yet is imported the
   way opening its page does. The owner check comes before any TMDB call. Without JS (or if the fetch fails) it is a plain POST
   that comes back to the list with "Added to the list.".
-- **"More suggestions" sends what the row has shown** (`skip=m862.t1396...`, the last 200, compact so it fits in a URL) instead
-  of a page number: the pool can change between batches (an added title changes the seeds and the exclusions), and a page number
+- **"More suggestions" sends what the row has shown** *(since 2026-12-07 the grid's "Load more" does, and appends instead of
+  swapping)* (`skip=m862.t1396...`, the last 200, compact so it fits in a URL) instead of a page number: the pool can change between batches (an added title changes the seeds and the exclusions), and a page number
   would then repeat or skip titles. The server stays stateless. When nothing new is left the row says "That's all the suggestions
   for now" with "Start over", which forgets what was shown and hidden.
 - **"Not interested" lasts for the session** (`sessionStorage`, per list, try/catch: without storage it only lasts until the
@@ -127,6 +128,38 @@ item 20. Code: `org.ratelog.customlist.suggest`, `fragments/list-suggest.html`, 
   is hidden so there is only one ✕ (`nav.js`, `nav.css`). Searching stays name-only: Discover's genre / rating / service filters
   don't carry into search, because a name search should find the title whatever the filters say and TMDB's search can't filter
   by those anyway (a Year box for search is queued).
+
+## Suggestions open as a grid, like Discover (2026-12-07)
+
+The user: "When I'm on a list I scroll to the bottom and I see a More button with a circle arrow thing. It should be like it
+is on the Discover page, where clicking More has it open up and then a Load more button at the bottom." This supersedes
+"More suggestions" swapping the row for a new batch (above). Code: `fragments/list-suggest.html` (`grid`, and `extras` shared
+by row and grid tiles), `list-suggest.js`, `ListSuggestionsController` (`view=grid`, `limit`).
+
+- **The row's "More" is Discover's**: the home rows' "More →" link (`home-row-more`, no circular arrow, the same word on
+  phones) where "More suggestions" was. It opens the suggestions in place, as a grid under the list: the heading and the
+  basis line stay, the tiles become Discover's grid tiles (`browse.css`: about 150px columns, 3 a row on phones, title, year
+  and TMDB star under the poster, your score on it), each still with the quick actions, "Not interested" and "+ Add" (as
+  before: "Added" in place, the list above refreshes). Discover's "Load more" pill at the bottom appends the next 20. No
+  infinite scroll: Discover's grid has none (only search results do).
+- **Opening replaces the URL with `?suggest=all`**, it doesn't push. Discover's row "More" goes to another page, the grid's own
+  URL; here the grid opens on the same list page, a change of view, so "One Back leaves the page" applies. The URL still
+  says the grid is open, so a reload or Back from a title opened from it shows the grid again and, like Discover's grid, with
+  the batches you had loaded and your scroll position (the tile count is kept per tab in `sessionStorage` for 6 hours and
+  asked for in one request with `limit`, at most 10 batches). The list's tabs and Sort replace the URL with their own, so
+  list-suggest.js puts `suggest=all` back after their swap (`view:swapped`). No "Show less": Discover's grid has no way back
+  to the rows either; the list without the parameter shows the row.
+- **Paging stays the skip list, not an offset.** "Load more" sends every title the grid shows, plus the hidden ones, in
+  `skip`, as "More suggestions" did: adding a title changes the list's signature and rebuilds the pool, and an offset would
+  then repeat or skip titles. The script also drops a tile whose key is already in the grid. The pool stays cached (6 hours
+  per list and language), so "Load more" costs no TMDB call; only building the pool does (the usual up to 10 + 4 calls, again
+  after an add). Coming back with `limit` gives the same titles in the same order as the batches did (unit-tested), capped
+  at `MAX_PAGE` (200); the API's `limit` stays capped at 50.
+- **The end:** the last batch replaces "Load more" with "That's all the suggestions for now" and Start over (forgets what was
+  shown and hidden, then shows the grid's first batch again). A grid whose first batch was the whole pool just ends: Start
+  over would show the same titles. The row keeps its own end state and its heading's Start over (after "Not interested").
+- Unchanged: only on your own list with titles in it, and not in Edit order or tick-off (those load the list without
+  `suggest`, so Done comes back to the row).
 
 ## Compact list header (2026-11-23)
 
