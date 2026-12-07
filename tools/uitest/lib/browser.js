@@ -9,6 +9,10 @@ const VIEWPORTS = {
   laptop: { width: 1280, height: 720 },
   phone390: { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
   phone360: { width: 360, height: 740, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  // The user's devices (2026-12-07): "iPhone 13+ and newer and any MacBooks from past 5 years".
+  phone375: { width: 375, height: 812, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, // iPhone 13 mini, the narrowest
+  phone430: { width: 430, height: 932, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, // Pro Max / Plus, the widest
+  mac16: { width: 1728, height: 1000 }, // 16-inch MacBook Pro window, the widest laptop
 };
 
 const CHROME_CANDIDATES = [
