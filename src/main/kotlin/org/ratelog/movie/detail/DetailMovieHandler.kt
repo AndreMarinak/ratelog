@@ -15,7 +15,7 @@ import org.ratelog.movie.rating.RatingRepository
 import org.ratelog.tmdb.TmdbClient
 import org.ratelog.user.User
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionOperations
 
 data class GetMovieDetail(
     val userId: User.Id,
@@ -58,20 +58,27 @@ class DetailMovieHandler(
     private val movieDescriptionRepository: MovieDescriptionRepository,
     private val ratingRepository: RatingRepository,
     private val customListRepository: CustomListRepository,
+    private val transactions: TransactionOperations,
 ) {
-    @Transactional
+    /**
+     * Fork (2026-12-06): no method-wide transaction. TMDB is asked first, holding no database connection; the movie and
+     * its translations are then saved in one short transaction, and the reads run on their own.
+     */
     fun handle(query: GetMovieDetail): Either<DetailMovieHandlerError, GetMovieDetailResult> = either {
         val tmdbMovie = tmdbClient.movieDetails(query.tmdbId).bind()
 
         val movie = query.tmdbId.let(movieRepository::findByTmdbId)
-        val savedMovie = movie ?: tmdbMovie.let(movieRepository::save)
+        val tmdbId = movie?.tmdbId ?: tmdbMovie.tmdbId
+        val translations = if (movieDescriptionRepository.existsAnyByTmdbId(tmdbId)) null
+        else tmdbClient.movieTranslations(tmdbId, (movie ?: tmdbMovie).originalTitle).getOrNull()
 
-        if (!movieDescriptionRepository.existsAnyByTmdbId(savedMovie.tmdbId)) {
-            tmdbClient.movieTranslations(savedMovie.tmdbId, savedMovie.originalTitle).fold(
-                { },
-                { movieDescriptionRepository.saveAll(it) }
-            )
-        }
+        val savedMovie = if (movie != null && translations == null) movie else transactions.execute {
+            val saved = movieRepository.findByTmdbId(query.tmdbId) ?: movieRepository.save(tmdbMovie)
+            if (translations != null && !movieDescriptionRepository.existsAnyByTmdbId(saved.tmdbId)) {
+                movieDescriptionRepository.saveAll(translations)
+            }
+            saved
+        }!!
 
         val description = movieDescriptionRepository.findByTmdbIdAndLang(savedMovie.tmdbId, query.lang)
         val title = description?.title?.value ?: savedMovie.originalTitle.value

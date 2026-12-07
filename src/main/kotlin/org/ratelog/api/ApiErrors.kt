@@ -1,5 +1,7 @@
 package org.ratelog.api
 
+import org.ratelog.tmdb.TmdbBusyException
+import com.fasterxml.jackson.databind.JsonMappingException
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
@@ -22,6 +24,11 @@ fun notFound(message: String) = ApiException(HttpStatus.NOT_FOUND, "not_found", 
 fun badRequest(code: String, message: String) = ApiException(HttpStatus.BAD_REQUEST, code, message)
 fun forbidden(message: String) = ApiException(HttpStatus.FORBIDDEN, "forbidden", message)
 
+/** Fork (2026-12-06): `503 tmdb_busy` with `Retry-After`, when no TMDB permit came within the bounded wait. */
+fun tmdbBusy(): ResponseEntity<ApiErrorBody> = ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+    .header("Retry-After", "5")
+    .body(ApiErrorBody("tmdb_busy", "TMDB lookups are busy right now; try again in a few seconds"))
+
 /** JSON errors for the /api/v1 controllers only; takes precedence over the app's GlobalExceptionHandler. */
 @RestControllerAdvice(basePackages = ["org.ratelog.api"])
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -31,16 +38,29 @@ class ApiExceptionHandler {
     @ExceptionHandler(ApiException::class)
     fun handleApi(e: ApiException) = ResponseEntity.status(e.status).body(ApiErrorBody(e.code, e.message))
 
+    // Fork (2026-12-06): fixed messages that name only the field or parameter, never a framework message or class name.
     @ExceptionHandler(HttpMessageNotReadableException::class)
-    fun handleUnreadable(e: HttpMessageNotReadableException) =
-        ResponseEntity.badRequest().body(ApiErrorBody("invalid_json", e.mostSpecificCause.message ?: "Malformed JSON body"))
+    fun handleUnreadable(e: HttpMessageNotReadableException): ResponseEntity<ApiErrorBody> {
+        val field = (e.cause as? JsonMappingException)?.path?.takeIf { it.isNotEmpty() }?.let(::fieldPath)
+        val message = if (field != null) "Invalid value for $field" else "Malformed JSON body"
+        return ResponseEntity.badRequest().body(ApiErrorBody("invalid_json", message))
+    }
 
-    @ExceptionHandler(MethodArgumentTypeMismatchException::class, MissingServletRequestParameterException::class)
-    fun handleParams(e: Exception) = ResponseEntity.badRequest().body(ApiErrorBody("invalid_parameter", e.message ?: "Invalid parameter"))
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun handleTypeMismatch(e: MethodArgumentTypeMismatchException) =
+        ResponseEntity.badRequest().body(ApiErrorBody("invalid_parameter", "Invalid value for ${e.name}"))
+
+    @ExceptionHandler(MissingServletRequestParameterException::class)
+    fun handleMissing(e: MissingServletRequestParameterException) =
+        ResponseEntity.badRequest().body(ApiErrorBody("invalid_parameter", "Missing parameter ${e.parameterName}"))
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
     fun handleMethod(e: HttpRequestMethodNotSupportedException) =
-        ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(ApiErrorBody("method_not_allowed", e.message ?: "Method not allowed"))
+        ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(ApiErrorBody("method_not_allowed", "Method ${e.method} is not allowed here"))
+
+    /** Fork (2026-12-06): the app's TMDB budget is in use; the client may retry shortly. */
+    @ExceptionHandler(TmdbBusyException::class)
+    fun handleTmdbBusy(e: TmdbBusyException): ResponseEntity<ApiErrorBody> = tmdbBusy()
 
     /** TMDB failures. Never log the message: TMDB URLs carry api_key and I/O errors echo the URL. */
     @ExceptionHandler(RestClientException::class)
@@ -61,3 +81,7 @@ class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ApiErrorBody("internal_error", "Internal server error"))
     }
 }
+
+/** `items[0].title` for Jackson's path to the bad value (field names and list indexes only). */
+internal fun fieldPath(path: List<JsonMappingException.Reference>): String =
+    path.joinToString("") { ref -> ref.fieldName?.let { ".$it" } ?: "[${ref.index}]" }.removePrefix(".")

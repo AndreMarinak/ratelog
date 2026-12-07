@@ -9,7 +9,8 @@ smart lists `V1060–1069`, stats `V1070–1079`, external scores `V1080–1089`
 lists (official lists and later list features) `V1120–1129` (`V1120` official lists, `V1121` list options),
 accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.show_score`), watchlist entries `V1141`
 (`watchlist_entries`, the watchlist independent of the status), saved lists `V1142` (`saved_lists`), title credits `V1143`
-(`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`).
+(`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), security limits pass `V1148–1149` (`V1148`
+case-insensitive unique usernames, created only when no clash exists).
 
 ## Build now (in suggested order)
 
@@ -172,6 +173,14 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
 
 ## Fixes and housekeeping done
 
+- [x] **Limits pass** (approved 2026-12-06): one TMDB budget for the app (40/s, a 5 s wait then a "busy" page / `503 tmdb_busy`,
+  at most 3 TMDB-using requests per account), no TMDB call inside a database transaction, search pages cached 10 minutes,
+  a 5 s database connection wait; sign-in lock per account and address with a username-wide ceiling that known devices
+  skip, one sign-in at a time per username, a configurable client address strategy (`GET /api/v1/me/connection` to check
+  Railway once); API rate limits per account; admins mark only lists they can read; fixed API error messages; `watchedAt`
+  from 1870; `tools/export-account.py` https only; case-insensitive unique usernames (`V1148`); at most 1,000 titles per list.
+  Details in [decisions/security-and-limits.md](decisions/security-and-limits.md#limits-pass-2026-12-06).
+  Proposed next (not built): API token scopes / expiry, revoking remember-me cookies, removing `'unsafe-inline'` from scripts.
 - [x] **API guide for AI assistants** (asked 2026-11-24, "make a documentation page under the key thing so someone could copy and paste it into Claude or chat or whatnot"):
   `/settings/api` has a copy-paste guide box (Copy, Download .md) and `GET /settings/api/guide.md`; text in `src/main/resources/api-guide.md`.
 - [x] **Person pages: "Show appearances as himself / herself"** (user's choice 2026-11-24: hidden by default, with a switch):

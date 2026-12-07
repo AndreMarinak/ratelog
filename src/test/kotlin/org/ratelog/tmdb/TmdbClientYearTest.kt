@@ -42,4 +42,38 @@ class TmdbClientYearTest {
         assertEquals(2, server.requests.size)
         server.requests.forEach { assertFalse(it.contains("year"), it) }
     }
+
+    // --- Fork (2026-12-06): the query is a URI variable, and search pages are cached for a few minutes ---
+
+    @Test
+    fun `search text is sent literally, braces and plus signs included`() {
+        assertTrue(client.searchMovies("C++ {x} & y=1", Lang.en).isRight())
+        assertTrue(client.searchTvShows("{x}", Lang.en).isRight())
+
+        assertTrue(server.requests[0].contains("query=C%2B%2B%20%7Bx%7D%20%26%20y%3D1"), server.requests[0])
+        assertTrue(server.requests[1].contains("query=%7Bx%7D"), server.requests[1])
+    }
+
+    @Test
+    fun `a repeated search page comes from the cache, a different page or year does not`() {
+        client.searchMovies("dune", Lang.en, 1)
+        client.searchMovies("Dune ", Lang.en, 1)
+        client.searchMovies("dune", Lang.en, 2)
+        client.searchMovies("dune", Lang.en, 1, 1984)
+        client.searchMovies("dune", Lang.es, 1)
+        client.searchTvShows("dune", Lang.en, 1)
+        client.searchTvShows("dune", Lang.en, 1)
+
+        assertEquals(5, server.requests.size, server.requests.toString())
+    }
+
+    @Test
+    fun `failed searches are not cached`() {
+        server.reply = { Reply(500, "{}") }
+        runCatching { client.searchMovies("dune", Lang.en) }
+        server.reply = { Reply(200, """{"page":1,"total_pages":1,"results":[]}""") }
+        assertTrue(client.searchMovies("dune", Lang.en).isRight())
+
+        assertEquals(2, server.requests.size)
+    }
 }

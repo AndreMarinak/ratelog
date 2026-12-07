@@ -1,5 +1,7 @@
 package org.ratelog.home
 
+import org.ratelog.tmdb.TmdbBusyException
+import org.ratelog.tmdb.TmdbRateLimiter
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -84,6 +86,8 @@ class TmdbDiscoverClient(
     private val generalConfigRepository: GeneralConfigRepository,
     @Value("\${ratelog.tmdb.base-url}") baseUrl: String = "https://api.themoviedb.org/3",
     private val clock: Clock = Clock.systemUTC(),
+    /** Fork (2026-12-06): the app-wide TMDB budget (TmdbLimitsConfig); tests get their own. */
+    private val rateLimiter: TmdbRateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40),
 ) {
     private val logger = LoggerFactory.getLogger(TmdbDiscoverClient::class.java)
 
@@ -114,6 +118,12 @@ class TmdbDiscoverClient(
         val apiKey = generalConfigRepository.findByKey(ConfigKey.TMDB_API_KEY)?.value?.trim()
         if (apiKey.isNullOrEmpty()) return DiscoverError.NotConfigured.left()
         if (now.isBefore(unreachableUntil)) return DiscoverError.Unavailable.left()
+        // Fork (2026-12-06): the app-wide TMDB budget; a busy moment isn't cached as a failure.
+        try {
+            rateLimiter.acquire()
+        } catch (e: TmdbBusyException) {
+            return DiscoverError.Unavailable.left()
+        }
 
         val result = load(feed, lang, key.region, apiKey, now)
         cache[key] = CacheEntry(result, now.plus(if (result.isRight()) SUCCESS_TTL else FAILURE_TTL))

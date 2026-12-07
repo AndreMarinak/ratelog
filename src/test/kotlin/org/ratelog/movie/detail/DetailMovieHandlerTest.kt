@@ -36,7 +36,7 @@ class DetailMovieHandlerTest {
         movieDescriptionRepository = InMemoryMovieDescriptionRepository()
         ratingRepository = InMemoryRatingRepository()
         customListRepository = InMemoryCustomListRepository()
-        handler = DetailMovieHandler(tmdbClient, movieRepository, movieDescriptionRepository, ratingRepository, customListRepository)
+        handler = DetailMovieHandler(tmdbClient, movieRepository, movieDescriptionRepository, ratingRepository, customListRepository, org.springframework.transaction.support.TransactionOperations.withoutTransaction())
         whenever(tmdbClient.movieWatchProviders(any(), any())).thenReturn(WatchProviders(WatchRegion("ES"), emptyList(), null).right())
     }
 

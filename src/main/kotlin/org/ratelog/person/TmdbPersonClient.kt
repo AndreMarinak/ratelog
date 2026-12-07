@@ -36,9 +36,10 @@ class TmdbPersonClient(
     private val generalConfigRepository: GeneralConfigRepository,
     @Value("\${ratelog.tmdb.base-url}") baseUrl: String = "https://api.themoviedb.org/3",
     private val clock: Clock = Clock.systemUTC(),
+    /** Fork (2026-12-06): the app-wide TMDB budget (TmdbLimitsConfig); tests get their own. */
+    private val rateLimiter: TmdbRateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40),
 ) {
     private val logger = LoggerFactory.getLogger(TmdbPersonClient::class.java)
-    private val rateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40)
 
     private val personCache = TtlCache<String, PersonDetails>(PERSON_TTL, maxEntries = 300, clock)
     private val searchCache = TtlCache<String, List<PersonSummary>>(SEARCH_TTL, maxEntries = 300, clock)

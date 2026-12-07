@@ -27,10 +27,15 @@ Optional security settings (the defaults are right for Railway; see "Security ha
 
 | Variable | Default | What it does |
 |---|---|---|
-| `RATELOG_RATE_LIMIT_ENABLED` | `true` | general "too many requests" limit per account / API token / IP (`429` + `Retry-After`) |
+| `RATELOG_RATE_LIMIT_ENABLED` | `true` | general "too many requests" limit per account (all its API tokens share it) / signed-out IP (`429` + `Retry-After`) |
 | `RATELOG_RATE_LIMIT_READS_PER_MINUTE`, `RATELOG_RATE_LIMIT_READ_BURST` | `600`, `100` | read requests (GET) per minute, plus a burst |
 | `RATELOG_RATE_LIMIT_WRITES_PER_MINUTE`, `RATELOG_RATE_LIMIT_WRITE_BURST` | `60`, `30` | writes (POST, PUT, PATCH, DELETE) per minute, plus a burst |
-| `RATELOG_CLIENT_IP_HEADER` | `X-Real-IP` | header with the client IP (Railway's edge sets it), used for sign-in throttling and anonymous rate limits |
+| `RATELOG_CLIENT_IP_STRATEGY` | `forwarded-for` | how the client address for the sign-in lock and signed-out limits is found: `forwarded-for`, `header` or `socket` (see [Client address](#client-address)) |
+| `RATELOG_CLIENT_IP_HEADER` | `X-Real-IP` | the header the `header` strategy reads |
+| `RATELOG_TMDB_REQUESTS_PER_SECOND` | `40` | the whole app's TMDB budget (TMDB allows about 50 a second per IP) |
+| `RATELOG_TMDB_MAX_WAIT_SECONDS` | `5` | how long a page waits for a TMDB slot before the "TMDB is busy" page / `503 tmdb_busy` |
+| `RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT` | `3` | TMDB-using requests one account may have running at once (`0` = no cap) |
+| `RATELOG_DB_POOL_SIZE`, `RATELOG_DB_CONNECTION_TIMEOUT_MS` | `10`, `5000` | database connections, and how long a request waits for a free one |
 | `RATELOG_CSP_REPORT_ONLY` | `false` | `true` sends the Content-Security-Policy as report-only (browsers log violations instead of blocking): an escape hatch if a page breaks after a change |
 | `SESSION_COOKIE_SECURE` | `true` | keep it on Railway; `false` only for signing in over plain http from another host |
 
@@ -50,7 +55,32 @@ Check the Deploy Logs for `Started RatelogApplicationKt` or the first `Caused by
 - The first deploy log line `Starting RatelogApplicationKt ... using Java 21.0.X` shows the runtime version: it should match the pinned image in the `Dockerfile` (`21.0.13.1` or later). If it is older, redeploy with the build cache cleared.
 - The container runs as an unprivileged user (uid 10001) since 2026-11-23. Nothing on Railway needs changing for it; the app only writes to `/tmp`.
 - Response headers include `Content-Security-Policy`, `Referrer-Policy`, `Permissions-Policy` and `X-Frame-Options: DENY`, and the `JSESSIONID` cookie is `Secure; SameSite=Lax`.
-- Sign-ins lock for 15 minutes after 10 wrong passwords for one username (or 30 from one IP); the counts live in memory, so a redeploy clears them. New and changed passwords need 8+ characters.
+- Sign-ins lock for 15 minutes after 10 wrong passwords for one username from one address (or 30 from one address); 50 for one username from anywhere lock it for browsers that have never signed in to it (a signed-in device keeps a cookie that skips that ceiling). The counts live in memory, so a redeploy clears them. Lock events are logged as `Sign-in locked for 15 minutes: ...` with a masked name and address. New and changed passwords need 8+ characters.
+- **Once after the 2026-12-06 release, check the client address** (next section).
+
+## Client address
+
+The sign-in lock and the signed-out request limit count per client address. Railway documents an `X-Real-IP` header but not
+whether its edge replaces one a client sends, nor how it fills `X-Forwarded-For`, so the strategy is a setting
+(`RATELOG_CLIENT_IP_STRATEGY`, details in [decisions/security-and-limits.md](decisions/security-and-limits.md#limits-pass-2026-12-06)).
+The default, `forwarded-for`, takes the right-most `X-Forwarded-For` entry that isn't a private address: the one a proxy
+appends, which a client can't write.
+
+**Check it once** with an API token (Profile → key icon), from a device whose public address you know
+(`curl -s https://api.ipify.org`):
+
+```bash
+curl -s -H "Authorization: Bearer $RATELOG_TOKEN" -H "X-Real-IP: 192.0.2.1" -H "X-Forwarded-For: 192.0.2.2" "$RATELOG_URL/api/v1/me/connection"
+```
+
+- `resolvedIp` is your real address and `xForwardedFor` ends with it (e.g. `"192.0.2.2, <you>"`): **keep the default**.
+- `resolvedIp` is `192.0.2.2`, or an address that is the same for every device (Railway's own): set
+  `RATELOG_CLIENT_IP_STRATEGY=header` **only if** `xRealIp` shows your real address (not `192.0.2.1`), i.e. the edge replaced
+  the header you sent.
+- Neither shows your real address: set `socket` (every visitor then shares one address: the per-address locks act like
+  per-username ones again, which is safe but lets a stranger slow your sign-ins) and note it in `docs/bugs-and-issues.md`.
+
+Changing the variable needs a redeploy (Railway restarts the service; the in-memory counts start empty).
 
 ## Reset the admin password
 

@@ -21,6 +21,10 @@ TMDB_API_KEY=... POSTGRES_DB=ratelog_mytest PORT=8125 java -jar target/ratelog-1
   `export TMDB_API_KEY="$(docker exec ratelog-postgres psql -U postgres -d ratelog_uitest -Atc "select value from general_config where key='tmdb_api_key'")"`
   (pass it only through the environment; never print it).
 - A fresh database gets the default `admin` / `admin` login, which is what the suite uses.
+- Sign-in limits (2026-12-06): the suite signs in from one address, so it never meets the username-wide ceiling (50 failed
+  sign-ins) or the slow-down (failures from *other* addresses). A test that wants to check them sends its own
+  `X-Forwarded-For` per attempt; unit tests cover them (`LoginThrottleTest`, `LoginLockIntegrationTest`). Search results are
+  cached for 10 minutes, so a test that counts TMDB calls uses a fresh query.
 - When done: stop the app and `docker exec ratelog-postgres dropdb -U postgres ratelog_mytest`.
 
 ## Run the suite

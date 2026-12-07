@@ -33,9 +33,10 @@ sealed interface TmdbExtrasError {
 class TmdbExtrasClient(
     private val generalConfigRepository: GeneralConfigRepository,
     @Value("\${ratelog.tmdb.base-url}") private val baseUrl: String = "https://api.themoviedb.org/3",
+    /** Fork (2026-12-06): the app-wide TMDB budget (TmdbLimitsConfig); tests get their own. */
+    private val rateLimiter: TmdbRateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40),
 ) {
     private val logger = LoggerFactory.getLogger(TmdbExtrasClient::class.java)
-    private val rateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40)
 
     private val restClient: RestClient = RestClient.builder()
         .baseUrl(baseUrl)

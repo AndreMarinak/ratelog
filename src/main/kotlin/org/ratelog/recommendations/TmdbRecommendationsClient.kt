@@ -83,9 +83,10 @@ class TmdbRecommendationsClient(
     @Value("\${ratelog.recommendations.cache-hours:24}") cacheHours: Long = 24,
     @Value("\${ratelog.recommendations.collection-cache-days:7}") collectionCacheDays: Long = 7,
     private val clock: Clock = Clock.systemUTC(),
+    /** Fork (2026-12-06): the app-wide TMDB budget (TmdbLimitsConfig); tests get their own. */
+    private val rateLimiter: TmdbRateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40),
 ) {
     private val logger = LoggerFactory.getLogger(TmdbRecommendationsClient::class.java)
-    private val rateLimiter = TmdbRateLimiter(maxRequestsPerSecond = 40)
 
     private val pageCache = TtlCache<String, RecommendationsPage>(Duration.ofHours(cacheHours), maxEntries = 1000, clock)
     private val collectionCache = TtlCache<String, TitleCollection>(Duration.ofDays(collectionCacheDays), maxEntries = 300, clock)
