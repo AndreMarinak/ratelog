@@ -150,3 +150,55 @@ Code: `customlist/official/OfficialCategory.kt` (`OfficialCategory`, `OfficialCa
   lists); admin tokens set it with `officialCategory` on `PATCH` (and on `POST` / `PATCH` with `isOfficial: true`), `"auto"`
   to clear it ([api.md](../api.md#official-lists)). So marking a series list official through the API files it under
   Series with no extra field.
+
+## Share links: official lists open without logging in (2026-12-06)
+
+The user asked on 2026-12-06 to share the official lists with people who have no account: "they can see the movies in
+list but if clicked on it would have to be logged in", and, so visitors cost nothing, "if they click on movie and aren't
+logged in it should prompt them to a login, that way [it] doesn't use api things. So say picture/title stuff can load like
+I'm scrolling the list". Code: `customlist/share/` (`ListSharePolicy`, `SharedListRepository`, `SharedListPage`,
+`SharedListAccess`, `ListShareInterceptor`, `ShareViews.kt`, `SharePreviewController`, `SharePreviews.kt`,
+`PreviewImageRenderer`), `user/login/LoginNext.kt`, `templates/list-shared.html`, `fragments/share.html`,
+`static/share.{css,js}`. No migration.
+
+- **One rule, `ListSharePolicy.isShareable`: official and public.** A hidden official list stays private, an ordinary
+  public list still needs a login. The facts come from one query (`SharedListRepository.facts`), and the security rule, the
+  logged-out page, the preview image and the Share button all ask the policy, so they never disagree.
+- **Same URLs, no new links to learn:** `/lists/official` and `/list/{id}`. Logged in, both pages are exactly as before plus
+  a **Share** button. Logged out, they are read-only:
+  - `/list/{id}` is a lean page (`list-shared.html`): the site's name and a "Log in" button instead of the nav, the list's
+    name, the Official badge, "30 movies", a one-line "Log in to mark what you've seen..." note, and the poster grid with
+    rank, title and year. No quick actions, progress, ratings, owner, suggestions or anything else about anyone.
+  - `/lists/official` keeps its tabs and rows with plain cards (no "N/M seen", no Save toggles, no Saved row); a card opens
+    the list's own public page.
+  - **Every tap on a title goes to the login page**, which comes back to the list after signing in (`/login?next=/list/12`;
+    `LoginNext` keeps only a same-app path, never the login or logout pages, and a wrong password keeps it).
+- **No API quota for visitors.** The logged-out list page is two local queries (`SharedListRepository`: the list and its
+  stored titles, years and poster paths). No TMDB or MDBList call, no progress, no suggestions; the posters load from
+  TMDB's image CDN (`image.tmdb.org`, not the API, no key) with `loading="lazy"` as you scroll, like the signed-in grid. The
+  signed-in list controller isn't even called (`GetListDetailController` hands a signed-out request to `SharedListPage`
+  first). Title pages, suggestions and everything else stay login-only, so a visitor can't reach anything that calls an
+  API. A test walks a visitor through the list, its preview, `/lists/official` and title taps with mocked API clients and
+  checks they are never called (`AnonymousShareViewNoApiCallsTest`).
+- **The Share button** sits in the title row (list page: after Save; `/lists/official`: beside the heading), a pill like Save,
+  icon only on phones. It opens the phone's share sheet (`navigator.share` with the title, "30 movies · Ratelog" and the
+  link); where there is none (most desktop browsers) it copies the link and says "Link copied"; if copying fails too, a
+  toast shows the link to copy by hand. On `/lists/official` it shares the open tab (`?category=series`). Static `share.js`,
+  one delegated listener, so the in-place list header keeps it working.
+- **Link previews** (iMessage, WhatsApp, Slack, Discord...): Open Graph and Twitter card tags with absolute URLs (the app
+  trusts Railway's forwarded host and scheme), title = the list's name, description = "30 movies · Ratelog", and a
+  **1200x630 PNG** (`GET /list/{id}/preview.png`, `GET /lists/official/preview.png`): the first five posters side by side on
+  the app's dark background, the name and the count under them, an accent line at the bottom; empty slots are the app's
+  empty cover gradient, so a list without posters still gets a plain card. `/lists/official` shows the first cover of five
+  official lists with "Official lists" / "21 curated lists · Ratelog". Drawn with Java2D from stored poster paths only
+  (posters from the image CDN, `w342`), kept in memory (64 images, versioned by the name, size and first posters, so a
+  changed list gets a new URL `?v=...`), at most two drawn at once; `Cache-Control: public, max-age=3600` with an ETag. A
+  preview whose posters all failed isn't kept, so the next unfurl tries again. The text needs the JRE's fonts: the runtime
+  image (`eclipse-temurin:21.0.13.1_2-jre-alpine`) has fontconfig and DejaVu (checked 2026-12-06); without fonts the image
+  would be drawn without text rather than failing.
+- **Signed in**, a shareable list's page gets the same tags and button from `ListShareInterceptor` (no extra query: it
+  reads the list and `listOfficial` the page already loaded), so a link copied from the address bar unfurls too.
+- **Personal lists later:** the policy has a reserved `sharedByOwner` fact. Sharing a personal list would be a per-list
+  "Share" switch for its owner (one column on the list, read in the same facts query) and one `||` in `isShareable`; the
+  views, the security rule, the preview and the button already go through the policy. Not built: only official lists
+  are shareable today.

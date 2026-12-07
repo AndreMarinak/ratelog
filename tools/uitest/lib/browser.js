@@ -93,6 +93,21 @@ async function makeContext(browser, opts) {
       return p;
     },
 
+    /**
+     * A signed-out visitor (share links, 2026-12-06): a page in a fresh browser context (no cookies), watched like the main
+     * one. Close it with `await p.browserContext().close()`.
+     */
+    async newVisitor() {
+      const ctx = await page.browser().createBrowserContext();
+      const p = await ctx.newPage();
+      await p.setViewport(vp);
+      if (vp.isMobile) await p.setUserAgent(PHONE_UA);
+      p.setDefaultTimeout(30000);
+      p.setDefaultNavigationTimeout(90000);
+      watch(p);
+      return p;
+    },
+
     assert(cond, msg) { if (!cond) throw new StepError(msg); },
 
     async go(url, p = page) {
@@ -230,10 +245,15 @@ async function makeContext(browser, opts) {
 
     async login() {
       await t.go('/login');
-      await page.type('input[name=username]', opts.user);
-      await page.type('input[name=password]', opts.password);
-      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('form[action="/login/process"] [type=submit]')]);
+      await t.submitLogin();
       t.assert(!page.url().includes('/login'), `login failed for ${opts.user} (still on ${page.url().replace(BASE, '')})`);
+    },
+
+    /** Fills and sends the login form already open in `p` (e.g. `/login?next=/list/12`) and waits for where it lands. */
+    async submitLogin(p = page) {
+      await p.type('input[name=username]', opts.user);
+      await p.type('input[name=password]', opts.password);
+      await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle2' }), p.click('form[action="/login/process"] [type=submit]')]);
     },
   };
   return t;

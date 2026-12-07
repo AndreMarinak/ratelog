@@ -12,15 +12,25 @@
 <link rel="stylesheet" href="/saved-lists.css">
 <div th:replace="~{fragments/loader}"></div>
 <div class="page">
-    <header class="site-header" th:replace="~{fragments/nav :: nav(active='lists')}"></header>
-
-    <a class="list-back" href="/lists">
-        <i data-lucide="arrow-left" aria-hidden="true"></i>
-        <span th:text="#{list.back.lists}">Lists</span>
-    </a>
+    <!--/* Share links (2026-12-06): logged out, the public bar (name + Log in) in place of the nav, no back link. */-->
+    <th:block th:unless="${signedOut == true}">
+        <header class="site-header" th:replace="~{fragments/nav :: nav(active='lists')}"></header>
+        <a class="list-back" href="/lists">
+            <i data-lucide="arrow-left" aria-hidden="true"></i>
+            <span th:text="#{list.back.lists}">Lists</span>
+        </a>
+    </th:block>
+    <th:block th:if="${signedOut == true}">
+        <header th:replace="~{fragments/share :: publicBar(${officialLoginHref})}"></header>
+    </th:block>
     <div class="official-page-head">
-        <h1 th:text="#{lists.official}">Official lists</h1>
-        <p th:text="#{lists.official.subtitle}">Curated lists for everyone here. The progress is your own.</p>
+        <div class="official-page-title">
+            <h1 th:text="#{lists.official}">Official lists</h1>
+            <!--/* Shares the address bar's URL, so a tab shares that tab. */-->
+            <th:block th:replace="~{fragments/share :: button(${shareMeta}, true)}"></th:block>
+        </div>
+        <p th:if="${signedOut != true}" th:text="#{lists.official.subtitle}">Curated lists for everyone here. The progress is your own.</p>
+        <p th:if="${signedOut == true}" th:text="#{share.official.subtitle}">Curated lists of movies and TV. Tap one to see what's in it.</p>
     </div>
 
     <div th:if="${officialPage.isEmpty}" class="empty-state" th:text="#{lists.official.empty}">No official lists yet.</div>

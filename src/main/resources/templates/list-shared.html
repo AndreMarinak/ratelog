@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--/* Fork (share links, 2026-12-06): a shareable list (official and public, ListSharePolicy) for someone who isn't
+       signed in. Read-only and lean: the list's name, size and posters with rank, title and year, from stored data only
+       (SharedListPage: no TMDB or MDBList calls, posters straight from the image CDN, lazily as you scroll). Every title
+       goes to the login page, which comes back here after signing in. `sharedList` is a SharedListView. */-->
+<head th:replace="~{fragments/head :: head(${sharedList.name})}"></head>
+<body class="is-shared-page">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/watchlist.css">
+<link rel="stylesheet" href="/list-progress.css">
+<link rel="stylesheet" href="/list-header.css">
+<link rel="stylesheet" href="/official-lists.css">
+<link rel="stylesheet" href="/share.css">
+<div th:replace="~{fragments/loader}"></div>
+<div class="page">
+    <header th:replace="~{fragments/share :: publicBar(${sharedList.loginHref})}"></header>
+
+    <header class="list-head shared-head">
+        <div class="list-head-row">
+            <h1 class="list-head-title" th:text="${sharedList.name}">List Name</h1>
+            <th:block th:replace="~{fragments/share :: button(${shareMeta}, false)}"></th:block>
+        </div>
+        <div class="list-head-meta">
+            <span th:if="${sharedList.isOfficial}" class="list-official-badge">
+                <i data-lucide="badge-check" aria-hidden="true"></i>
+                <span th:text="#{lists.official.badge}">Official</span>
+            </span>
+            <span class="shared-count" th:text="${sharedList.countText}">30 movies</span>
+        </div>
+        <p class="shared-note">
+            <span th:text="#{share.login.note}">Log in to see what you've watched, rate titles and save this list.</span>
+            <a th:href="${sharedList.loginHref}" th:text="#{share.login}">Log in</a>
+        </p>
+    </header>
+
+    <div th:if="${#lists.isEmpty(sharedList.items)}" class="empty-state" th:text="#{list.empty}"></div>
+
+    <div class="list-grid shared-grid" th:unless="${#lists.isEmpty(sharedList.items)}">
+        <div th:each="item : ${sharedList.items}" class="list-item">
+            <a th:href="${sharedList.loginHref}" class="list-card" th:title="#{share.item.title(${item.title})}">
+                <div class="poster-frame">
+                    <span class="type-tag" th:if="${item.isMovie}" th:title="#{search.type.movie}"><i data-lucide="film" aria-hidden="true"></i></span>
+                    <span class="type-tag" th:unless="${item.isMovie}" th:title="#{search.type.tv}"><i data-lucide="tv" aria-hidden="true"></i></span>
+                    <span th:if="${item.rank != null}" class="list-rank" th:text="${item.rank}">1</span>
+                    <img th:if="${item.posterUrl != null}" th:src="${item.posterUrl}"
+                         th:srcset="|${item.posterUrl} 1x, ${item.posterUrl2x} 2x|"
+                         th:alt="#{share.item.poster(${item.title})}" loading="lazy" decoding="async">
+                    <div th:unless="${item.posterUrl != null}" class="poster-fallback" th:text="${item.initial}">?</div>
+                </div>
+                <div class="list-content">
+                    <h3>
+                        <span th:text="${item.title}">Title</span>
+                        <span class="year" th:text="${item.year != null} ? ${item.year} : #{movies.year.unknown}">Year</span>
+                    </h3>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -65,7 +65,7 @@
             </button>
         </div>
     </div>
-    <div class="home-row-track is-lists" tabindex="0" th:aria-label="#{${row.titleKey}}" th:attr="data-saved-first=${row.savedFirst} ? '' : null">
+    <div class="home-row-track is-lists" tabindex="0" th:aria-label="#{${row.titleKey}}" th:attr="data-saved-first=${row.savedFirst} ? 'true' : null">
         <th:block th:each="card : ${row.cards}">
             <th:block th:replace="~{fragments/saved-lists :: card(${card})}"></th:block>
         </th:block>

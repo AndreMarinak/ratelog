@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!--/*
+  Fork: share links (user, 2026-12-06): official lists and /lists/official open without login, read-only, with a Share
+  button and a link preview. `share` is a ShareMeta (org.ratelog.customlist.share). Styles in share.css, the button in
+  share.js (navigator.share where there is one, else copy the link with a toast).
+
+  <head>:        fragments/head.html renders `meta(${shareMeta})` when the page set `shareMeta`.
+  Share button:  <th:block th:replace="~{fragments/share :: button(${listShare}, false)}"></th:block>
+                 (second argument true: share the address bar's URL, so a tab of /lists/official shares that tab)
+  Logged out:    <header th:replace="~{fragments/share :: publicBar(${loginHref})}"></header>
+*/-->
+
+<!--/* Open Graph + Twitter card tags: absolute URLs (ShareMetaFactory), a 1200x630 PNG preview. */-->
+<th:block th:fragment="meta(share)">
+    <meta name="description" th:content="${share.description}">
+    <link rel="canonical" th:href="${share.url}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" th:content="${share.siteName}">
+    <meta property="og:title" th:content="${share.title}">
+    <meta property="og:description" th:content="${share.description}">
+    <meta property="og:url" th:content="${share.url}">
+    <meta property="og:image" th:content="${share.imageUrl}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" th:content="${share.imageWidth}">
+    <meta property="og:image:height" th:content="${share.imageHeight}">
+    <meta property="og:image:alt" th:content="${share.imageAlt}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" th:content="${share.title}">
+    <meta name="twitter:description" th:content="${share.description}">
+    <meta name="twitter:image" th:content="${share.imageUrl}">
+    <meta name="twitter:image:alt" th:content="${share.imageAlt}">
+</th:block>
+
+<!--/* The Share button: icon + "Share" (icon only on phones). Works signed in and out. */-->
+<th:block th:fragment="button(share, followUrl)">
+<th:block th:if="${share != null}">
+    <link rel="stylesheet" href="/share.css">
+    <script src="/share.js" defer></script>
+    <button type="button" class="share-button" data-share
+            th:attr="data-share-title=${share.title},data-share-text=${share.description},data-share-url=${share.url},data-share-current=${followUrl} ? 'true' : null,data-share-copied=#{share.copied},data-share-failed=#{share.copy.failed}"
+            th:title="#{share.button.title(${share.title})}" th:aria-label="#{share.button.title(${share.title})}">
+        <i data-lucide="share" aria-hidden="true"></i>
+        <span class="share-button-label" th:text="#{share.button}">Share</span>
+    </button>
+</th:block>
+</th:block>
+
+<!--/* Logged out: the site's name and "Log in" (back to this page after signing in). No nav: nothing else is open. */-->
+<header th:fragment="publicBar(loginHref)" class="site-header share-public-bar" th:with="appName=#{app.name}">
+    <div class="nav-brand">
+        <a th:href="${loginHref}" class="nav-monogram" th:aria-label="#{nav.brand.label(${appName})}">
+            <img src="/img/logo.svg" alt="">
+            <span class="nav-wordmark" th:text="${appName}" aria-hidden="true">Ratelog</span>
+        </a>
+    </div>
+    <a class="share-login" th:href="${loginHref}" data-share-login>
+        <i data-lucide="log-in" aria-hidden="true"></i>
+        <span th:text="#{share.login}">Log in</span>
+    </a>
+</header>
+</body>
+</html>

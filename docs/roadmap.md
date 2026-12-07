@@ -180,6 +180,16 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
   follows it; the Lists tab's row leaves them out with a "Movie series in order · N lists" line to the Series tab. API:
   `officialCategory` on `PATCH` / `POST /api/v1/lists`, `category` on official lists ([docs/api.md](api.md#official-lists)).
   Details in [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#official-list-categories-2026-12-06).
+- [x] **39. Share links for official lists** (asked by the user 2026-12-06: "they can see the movies in list but if clicked on
+  it would have to be logged in", without using API quota): `/lists/official` and every official, public list's page open
+  without login, read-only (the list's name, size and posters with rank, title and year; the site's name and "Log in" instead
+  of the nav). Every title goes to the login page, which comes back to the list. Visitors cost no API quota: stored data only,
+  posters from the image CDN as you scroll. A **Share** button (share sheet on phones, "Link copied" elsewhere) on both pages,
+  signed in or out, and link previews (Open Graph tags, a 1200x630 poster image `GET /list/{id}/preview.png`). One rule,
+  `ListSharePolicy` (official and public), ready for personal lists later (a per-list switch, not built). No migration
+  (`V1147` stays free). Details in
+  [decisions/official-and-saved-lists.md](decisions/official-and-saved-lists.md#share-links-official-lists-open-without-logging-in-2026-12-06)
+  and [decisions/security-and-limits.md](decisions/security-and-limits.md#public-share-pages-2026-12-06).
 
 ## Fixes and housekeeping done
 

@@ -133,6 +133,10 @@ Admin-curated lists that **every account** sees (Lists tab, Discover, `/lists/of
   an official list (`400 not_official`, also when the same request un-marks it); an unknown value is `400 invalid_parameter`.
   Un-marking forgets the pick. Discover's Official lists row and the Lists tab's row leave `series` lists out (Discover shows
   them in their own "Movie series in order" row).
+- **Share links (since 2026-12-06):** a public official list's web page `/list/{id}` (its `url`) and `/lists/official` open
+  **without logging in**, read-only, with link previews (`/list/{id}/preview.png`), so that URL can be sent to anyone. The API
+  doesn't change: `/api/v1/**` still needs a token for everything, these lists included. Making a list official and public
+  (or hiding it again) is what makes it shareable (or not).
 - **Changing an official list** (name, visibility, items, delete) is still the owner's job: other tokens get `403 forbidden` on a
   public official list (not `404`, since everyone can read it) and `404` on a hidden one. An admin can un-mark someone else's list
   (hidden ones too) but not rename it. Deleting an official list removes it from the official lists too.

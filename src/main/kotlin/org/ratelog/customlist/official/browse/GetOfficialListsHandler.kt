@@ -26,7 +26,8 @@ data class OfficialListProgress(
  * Every official list with the viewer's own progress: the Discover row, `/lists/official` and `GET /api/v1/lists/official`.
  * The viewer's saved lists come first (newest save first, user 2026-11-24), then the rest, most recently active first.
  * Four queries in all (lists, covers, seen counts, saved). With [containing], only lists that have at least one title of
- * that type (Discover's Movies / TV row, 2026-11-23), filtered in the same lists query.
+ * that type (Discover's Movies / TV row, 2026-11-23), filtered in the same lists query. Without a viewer (the logged-out
+ * `/lists/official`, share links 2026-12-06): one lists query and the covers, nothing about anyone.
  */
 @Service
 class GetOfficialListsHandler(
@@ -35,10 +36,12 @@ class GetOfficialListsHandler(
     private val savedLists: SavedListRepository,
 ) {
     @Transactional(readOnly = true)
-    fun handle(viewerId: User.Id, containing: MediaType? = null): List<OfficialListProgress> {
+    fun handle(viewerId: User.Id?, containing: MediaType? = null): List<OfficialListProgress> {
         val found = containing?.let(listSummaryRepository::findOfficialContaining) ?: listSummaryRepository.findOfficial()
         val lists = found.filter { it.isOfficial && it.isPublic }
         if (lists.isEmpty()) return emptyList()
+        // Fork (share links, 2026-12-06): signed out, the lists alone (no progress, nothing saved), in their usual order.
+        if (viewerId == null) return lists.mapIndexed { index, list -> OfficialListProgress(list, 0, false, index) }
         val seen = listProgressHandler.seenCounts(viewerId, lists.map { it.id })
         val saved = savedLists.findByUser(viewerId)
         val savedIds = saved.map { it.listId }.toSet()

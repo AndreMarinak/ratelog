@@ -57,7 +57,15 @@ data class OfficialListsPageView(
          * [lists] come from [GetOfficialListsHandler] (saved first, then most recently active). An unknown or empty
          * [requested] category shows All, since its tab isn't there.
          */
-        fun of(lists: List<OfficialListProgress>, requested: OfficialCategory?, type: MediaType?): OfficialListsPageView {
+        fun of(
+            lists: List<OfficialListProgress>,
+            requested: OfficialCategory?,
+            type: MediaType?,
+            readOnly: Boolean = false,
+        ): OfficialListsPageView =
+            build(lists, requested, type).let { if (readOnly) it.readOnly() else it }
+
+        private fun build(lists: List<OfficialListProgress>, requested: OfficialCategory?, type: MediaType?): OfficialListsPageView {
             val byCategory = lists.groupBy { it.list.category ?: OfficialCategory.BEST }
             val active = requested?.takeIf { byCategory[it].orEmpty().isNotEmpty() }
             val tabs = listOf(OfficialTab(null, href(null, type), lists.size, active == null)) +
@@ -106,6 +114,16 @@ data class OfficialListsPageView(
         }
 
         const val SAVED_ROW_ID = "official-saved"
+
+        /** Logged out (share links, 2026-12-06): plain cards, no "N/M seen", no Save toggles, no Saved row. */
+        private fun OfficialListsPageView.readOnly(): OfficialListsPageView {
+            fun ListCardView.plain() = copy(seenCount = null, saved = null)
+            return copy(
+                savedRow = null,
+                rows = rows.map { row -> row.copy(cards = row.cards.map { it.plain() }) },
+                cards = cards.map { it.plain() },
+            )
+        }
 
         private fun OfficialListProgress.toCard(): ListCardView = list.toOfficialCard(seen, saved = saved, baseOrder = baseOrder)
     }
