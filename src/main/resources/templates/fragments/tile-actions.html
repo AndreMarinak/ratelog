@@ -55,7 +55,7 @@
     <!--/* Upcoming: no eye and no ★, so the list button sits under the bookmark (the Upcoming badge is bottom left). */-->
     <!--/* Upcoming: the Upcoming badge fills the bottom of the poster, so ☰ goes top right: under "⋯" on touch, on the
            bookmark's spot with a mouse (tile-actions.css; the bookmark takes it back on hover). */-->
-    <th:block th:if="${a.upcoming}"><span th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></span></th:block>
+    <th:block th:if="${a.upcoming}"><button th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></button></th:block>
     <th:block th:if="${a.upcoming}"><a th:replace="~{fragments/tile-actions :: listButton(${a}, ${title}, ${inList})}"></a></th:block>
 
     <!--/* Bottom right, where your score badge always sat: Add to list, the Seen eye, then ★ ("★ 8.5" once rated).
@@ -90,20 +90,22 @@
             <i data-lucide="star" aria-hidden="true"></i>
             <span th:if="${a.scoreLabel != null}" class="tile-rate-score" th:text="${a.scoreLabel}">8.5</span>
         </a>
-        <span th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></span>
+        <button th:replace="~{fragments/tile-actions :: savedMark(${saved}, ${title})}"></button>
     </div>
 </div>
 
 <!--/* Fork (poster ladder, 2026-12-07): ☰ "on your watchlist / in N of your lists", in the corner the score and the eye use
        and only when neither shows (`saved` is a TileSavedMark; null leaves it out). `data-lists` is the list count, which
-       tile-actions.js keeps up to date with the list sheet; the watchlist half is the bookmark's `is-on`. A status mark,
-       not a button: on touch a tap opens the "⋯" chooser like the other marks; with a mouse it gives way to the buttons
-       on hover. */-->
-<span th:fragment="savedMark(saved, title)" th:if="${saved != null}" class="tile-act tile-saved" data-tile-saved
-      role="img" th:hidden="${!saved.visible}" th:attr="data-lists=${saved.lists}"
-      th:with="label=#{${saved.labelKey}(${saved.lists})}" th:title="${label}" th:aria-label="${label} + ': ' + ${title}">
+       tile-actions.js keeps up to date with the list sheet; the watchlist half is the bookmark's `is-on`. It looks like a
+       status mark, but on touch a tap opens the "⋯" chooser like the other marks; with a mouse it gives way to the
+       buttons on hover. Fork (2026-12-07, iPhone): a real <button>, because iPhone Safari only sends a tap's click to
+       something clickable; on a plain <span> the tap went to the poster link under it and opened the title page.
+       tabindex -1: keyboards use "⋯" or the four buttons, which say the same thing. */-->
+<button th:fragment="savedMark(saved, title)" th:if="${saved != null}" type="button" class="tile-act tile-saved" data-tile-saved
+        tabindex="-1" aria-haspopup="dialog" th:hidden="${!saved.visible}" th:attr="data-lists=${saved.lists}"
+        th:with="label=#{${saved.labelKey}(${saved.lists})}" th:title="${label}" th:aria-label="${label} + ': ' + ${title}">
     <i data-lucide="list" aria-hidden="true"></i>
-</span>
+</button>
 
 <!--/* Add to list: the title page's add-to-list sheet, loaded in place by tile-rate.js (GET /tile/lists). Ticked
        (list-checks) once the title is in any of your lists. Without JS: the title page, which opens its sheet. */-->

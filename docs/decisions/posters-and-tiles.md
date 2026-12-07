@@ -236,6 +236,13 @@ the watchlist and lists ideas into one ☰ icon.
   chooser still says where a title is (Watchlist ✓, "In your lists").
 - **With a mouse,** hovering the poster swaps the ☰ for the four buttons (the bookmark and the list button show the same
   thing, on the ★'s spot). **On touch,** tapping the ☰ opens the "⋯" chooser, like the eye and the score.
+- **The ☰ is a real `<button>` (2026-12-07, iPhone):** it was a `<span role="img">`, and iPhone Safari only turns a tap into a
+  click on something clickable (a link, a form control, an element with its own click listener; the chooser's listener on
+  `document` doesn't count), so the tap went to the poster link under it and opened the title page. Chrome's phone
+  emulation sent the click to the ☰, so only WebKit showed it. Now it is `<button type="button" aria-haspopup="dialog">` with
+  the chip look (no base button padding, border or hover colour) and `tabindex="-1"`: keyboards already have "⋯" and the
+  four buttons, which say the same thing, and with a mouse the ☰ is hidden while the tile is hovered or focused. The eye
+  (a `<button>`) and the ★ (an `<a>`) were already clickable. WebKit check: `tools/uitest/webkit-taps.js`.
 - **In place:** adding or removing from the watchlist (poster bookmark or "⋯"), Seen, a rating and the list sheet all update the
   ☰ with no reload, on every copy of the title on the page. `tile-actions.js` `syncSaved()` re-ranks from the stack's own
   state (bookmark `is-on` = watchlist, `data-lists` = list count, ★ / eye `is-on`); the list sheet's `list:membership` event

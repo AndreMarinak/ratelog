@@ -113,6 +113,11 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Tapping the ☰ on an iPhone opened the title page** (audit, 2026-12-07): the poster ladder's ☰ was a plain `<span>`, and
+  iPhone Safari sends a tap only to something clickable, so it went to the poster link under it instead of opening the "⋯"
+  chooser (Chrome's phone emulation sent it to the ☰, so the suite passed). The ☰ is a `<button>` now
+  ([posters-and-tiles.md](decisions/posters-and-tiles.md#the-poster-ladder-one-badge-spot-for-score-seen-saved-2026-12-07)).
+
 - **The list toolbar was wider than an iPhone** (audit, 2026-12-07): the phone label "Surprise" next to the dice pushed the
   toolbar past 375-430 px, so the Seen tab and Mark seen were cut off on every list (hidden by `overflow-x: clip`, which is why
   the suite didn't catch it). Phones show the dice alone again (`surprise.css`).

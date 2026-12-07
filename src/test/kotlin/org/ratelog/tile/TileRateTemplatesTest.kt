@@ -374,7 +374,11 @@ class TileRateTemplatesTest {
         val saved = tag(html, "tile-act tile-saved")
         assertFalse(saved.contains("hidden"), saved)
         assertTrue(saved.contains("data-tile-saved"))
-        assertTrue(saved.contains("role=\"img\""))
+        // A real button (2026-12-07): iPhone Safari sent a tap on a plain <span> to the poster link under it.
+        assertTrue(saved.startsWith("<button type=\"button\""), saved)
+        assertTrue(saved.contains("aria-haspopup=\"dialog\""), saved)
+        assertTrue(saved.contains("tabindex=\"-1\""), "keyboards use the chooser button or the four buttons")
+        assertFalse(saved.contains("role=\"img\""), saved)
         assertTrue(saved.contains("data-lists=\"0\""), saved)
         assertTrue(saved.contains("title=\"On your watchlist\""), saved)
         assertTrue(saved.contains("aria-label=\"On your watchlist: The Matrix\""), saved)
