@@ -40,7 +40,7 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 | Title pages (credits, scores, trailers) | `movie/detail/DetailMovieController`, `tvshow/detail`, `extras/` (`GetTitleInfoHandler`, `TitleExtrasRefresher`, `TmdbExtrasClient`, `TrailerSelector`, `mdblist/`, `TitleCredits`) | `movie-detail.html`, `tvshow-detail.html`, `fragments/title-info`, `title-credits`, `title-providers`, `title-actions` | `title-page.js/css`, `title-info.js/css`, `title-credits.js/css` | `extras/`, `movie/` | title-pages | title |
 | Person pages | `person/` (`TmdbPersonClient`, `Filmography`), `person/detail` (`GetPersonHandler`), `person/detail/web/PersonController` | `person.html` | `person-page.js/css` | `person/` | people-and-credits | - |
 | Stats | `stats/` (`GetStatsHandler`, `StatsCalculator`, `StatsDAO`), `stats/web/StatsController` | `stats.html` | `stats.css`, `breakdown.js/css` | `stats/` | stats | - |
-| Tags | `tag/{create,update,delete,assign,unassign,replace,list,detail,title}` (`TagsPageController`, `TagDetailController`) | `tags.html`, `tag-detail.html`, `fragments/tags` | (inline `<script>` in `fragments/tags.html`) | `tag/` | ratings | - |
+| Tags | `tag/{create,update,delete,assign,unassign,replace,list,detail,title}` (`TagsPageController`, `TagDetailController`) | `tags.html`, `tag-detail.html`, `fragments/tags` | none (plain forms; CSS in `components.css`) | `tag/` | ratings | - |
 | Community / follow / profile | `feed/` + `feed/community/{people}` (`CommunityController`), `user/profile` (`ProfileController`), `user/{follow,togglefollow,search}`, `movie/togglefollow`, `tvshow/togglefollow` | `community.html`, `profile.html`, `fragments/community-people`, `follow-button` | `community-people.css`, `follow-button.js`, `follow.css`, `usersearch.js` | `feed/`, `user/` | community-and-accounts | - |
 | API + tokens + AI guide | `api/` (`ApiController`, `ApiModels`, `ApiErrors`, `ApiSecurityConfig`, `Api*Controller` per area), `apitoken/{create,revoke}`, `ApiSettingsController`, `ApiGuide.kt` | `api-settings.html`, `fragments/api-guide` | `api-guide.js/css` | `api/`, `apitoken/` | api-and-external-data | - |
 | Import | `import/letterboxd/` (`LetterboxdImportController`, `LetterboxdCsvParser`, `LetterboxdImportRunner`, `LetterboxdImportLimits`); batch import is in `api/` | `fragments/letterboxd-import-modal` | `modal.js` | `import/` | api-and-external-data | - |
@@ -85,5 +85,5 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 
 - Five TMDB clients each create their own `TmdbRateLimiter` (the 40/s limit is per client, not global).
 - `search/SearchController` serves `/` (home) as well as search; the Home dashboard lives in `home/dashboard` with its template as a fragment.
-- Tag UI has no JS file of its own (script is inline in `fragments/tags.html`).
+- Tags have no JS or CSS file of their own (plain forms in `fragments/tags.html`).
 - Rate-modal logic is split across `slider.js`, `rating-mode.js`, `tile-rate.js` and the `rate-*-modal` fragments.
