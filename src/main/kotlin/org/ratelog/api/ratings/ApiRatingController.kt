@@ -187,9 +187,10 @@ class ApiRatingController(
     fun rateMovie(@CurrentUser user: User, @PathVariable tmdbId: Int, @RequestBody body: RatingRequest): ResponseEntity<MovieRatingDto> {
         val media = ensureLocal(tmdbId, MediaType.movie, user)
         val movieId = Movie.Id(media.id)
-        val existing = ratingRepository.findByMovieIdAndUserId(movieId, user.id!!)
+        var existing = ratingRepository.findByMovieIdAndUserId(movieId, user.id!!)
+        var created = false
         if (existing == null) {
-            addRatingHandler.handle(
+            created = addRatingHandler.handle(
                 AddRating(
                     movieId = movieId,
                     userId = user.id,
@@ -202,8 +203,14 @@ class ApiRatingController(
                     reviewText = body.reviewText?.takeIf { it.isNotBlank() },
                     score = body.score,
                 )
-            ).onLeft { throw it.toApiException() }
-        } else {
+            ).fold(
+                // Fork (2026-12-06): another request rated it a moment ago (an API retry, a double tap): update that one.
+                { if (it == AddRatingHandlerError.RatingAlreadyExists) false else throw it.toApiException() },
+                { true },
+            )
+            if (!created) existing = ratingRepository.findByMovieIdAndUserId(movieId, user.id)
+        }
+        if (existing != null) {
             updateRatingHandler.handle(
                 UpdateRating(
                     movieId = movieId,
@@ -220,7 +227,7 @@ class ApiRatingController(
             ).onLeft { throw it.toApiException() }
         }
         val saved = ratingRepository.findByMovieIdAndUserId(movieId, user.id)!!
-        return ResponseEntity.status(if (existing == null) HttpStatus.CREATED else HttpStatus.OK).body(saved.toDto(media))
+        return ResponseEntity.status(if (created) HttpStatus.CREATED else HttpStatus.OK).body(saved.toDto(media))
     }
 
     @DeleteMapping("/movie/{tmdbId}")

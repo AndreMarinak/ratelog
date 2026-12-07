@@ -10,7 +10,8 @@ lists (official lists and later list features) `V1120–1129` (`V1120` official 
 accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.show_score`), watchlist entries `V1141`
 (`watchlist_entries`, the watchlist independent of the status), saved lists `V1142` (`saved_lists`), title credits `V1143`
 (`title_extras.credits_json`), rewatch log `V1144–1145` (`V1144` `rewatches`), official list categories and share links
-`V1146–1147` (`V1146` `official_lists.category`).
+`V1146–1147` (`V1146` `official_lists.category`), rating integrity fixes `V1151–1152` (`V1151` merges duplicate ratings and
+adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`).
 
 ## Build now (in suggested order)
 

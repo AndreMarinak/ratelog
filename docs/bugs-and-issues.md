@@ -95,6 +95,16 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **The same title could be rated twice** (found 2026-12-06): nothing in the database stopped two overlapping first ratings
+  (two quick taps on the poster's score picker, two tabs, an API retry), so 8 overlapping `PUT /api/v1/ratings/movie/949`
+  left 8 rows (listed 8 times, Stats counting 8, deleting one left a "ghost" with another score). Fix: `V1151` merges any
+  duplicates (the newest row keeps its scores, with the earliest date and any review only an older copy had; shows keep the
+  newest whole-show score and get their score recomputed) and adds unique keys on `movie_ratings (user_id, movie_id)`,
+  `tv_ratings (user_id, tv_show_id)` and `season_ratings (user_id, tv_show_id, season_number)`. A new movie rating is an
+  upsert on that key (`RatingDAO.upsert`), TV saves are serialized per show (above), and the API's movie PUT updates the
+  rating another request just created instead of answering 409. Test: `ApiRatingControllerTest`; the migration was run on a
+  database seeded with duplicates.
+
 - **Two quick TV rating saves could drop a season** (found 2026-12-06): every TV save deleted all of the show's season rows and
   re-inserted the list read at the start of the request, so overlapping saves undid each other (seasons 2-7 rated in
   overlapping pairs kept only 1, 2, 5, 6; a season saved with a whole-show score was lost), all with a success message.
