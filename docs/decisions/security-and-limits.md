@@ -66,6 +66,8 @@ issues). What changed and why:
 - **At most 3 TMDB-using requests per account at once** (`RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT`). A request takes one of its
   account's slots at its first TMDB call (waiting at most the same 5 s) and returns it when the request ends; cached pages
   take none. So one account (or one script) can't fill the TMDB budget; three covers several tabs and Home's lazy rows.
+  *(Superseded by "Per-account TMDB slots: pages before rows (2026-12-07)" below: three shared slots let a page's own lazy
+  rows starve it.)*
 - **Search result pages are cached for 10 minutes** (`TmdbClient`; key: query ignoring case, language, page, year; 400
   pages per type). A repeated search, the next load of a decade, a title looked up again by the API or a list import, cost
   no TMDB call. Whole-page results and the decade fill (up to 5 TMDB pages per load) stay as the user asked (2026-11-24);
@@ -119,6 +121,27 @@ issues). What changed and why:
   such pair exists, so it can't fail on existing data; sign-in stays an exact match); a list holds **at most 1,000
   titles** ("This list is full..." in the add-to-list sheet and list page, `list_full` per item in the API), and the list
   page reads its titles and the viewer's follows in a few queries per list instead of two per title.
+
+## Per-account TMDB slots: pages before rows (2026-12-07)
+
+Approved by the user on 2026-12-07 after a private review: with TMDB slow (3 s a call), a title page's three lazy rows
+(related titles, For you...) held all three of the account's slots for 6-12 s each, so the title page itself and a search
+waited 5 s and got "TMDB is busy", while the app's 40-a-second budget was nearly unused. What changed (`tmdb/TmdbRateLimiter`):
+
+- **Two pools per account.** Pages, searches and the API: **4** slots (`RATELOG_TMDB_PER_ACCOUNT_IN_FLIGHT`, was 3). A page's
+  lazily loaded rows: **4** slots of their own (`RATELOG_TMDB_PER_ACCOUNT_LAZY_IN_FLIGHT`). Row endpoints are marked
+  `@LazyTmdbRow` (`/movie|tv/{id}/related`, the For you row, `/list/{id}/suggestions`, Discover's `/discover/row`); the
+  limiter reads the matched controller method from the request. Rows still running can no longer take a page's slot.
+- **A per-account share of the budget a second:** at most **20** of the app's 40 TMDB requests a second
+  (`RATELOG_TMDB_PER_ACCOUNT_REQUESTS_PER_SECOND`). Two pools let one account run up to 8 requests at once, which with a fast
+  TMDB could use the whole 40; the share keeps the original purpose: one account (or script) can never fill the budget, and
+  every other account always finds permits. Waiting for the share is bounded by the same 5 s.
+- Unchanged: the 5 s wait then the busy page / `503 tmdb_busy`, worker threads and background jobs take no slot, cached
+  pages take none.
+- Checked with a TMDB stand-in that answers in 3 s: a title page and a search right after three related rows start both load
+  (no busy page). One account firing 16 searches at once (4 run, the rest wait; 4 got the busy page after 5 s) while
+  another account opens an uncached title page: 13.4 s, against 15.5 s for the same kind of page alone (four TMDB calls at
+  3 s each). `TmdbRateLimiterTest` covers both rules.
 
 ## Security hardening (2026-11-23)
 

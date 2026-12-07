@@ -22,3 +22,21 @@
 - **`TMDB_API_KEY` env var always wins** over the value stored in Admin > Configuration (upstream only read it on first start). Obvious placeholders (`<...>`, `REPLACE_ME`, whitespace) are refused with a warning. To manage the key in the UI instead, remove the variable.
 - **Readable TMDB error page** instead of a raw JSON 500 when TMDB rejects the key or is down.
 - **Runtime image pinned to an exact tag** (`eclipse-temurin:21.0.13.1_2-jre-alpine`, 2026-11-23) instead of the floating `21-jre-alpine`: a rebuild could reuse an old cached copy of a floating tag and miss Java security fixes. Bump the tag deliberately.
+- **Compressed responses and cached static files** (approved 2026-12-07, after a private speed review: pages were 450-780 KB
+  of HTML and every page re-downloaded 0.6-0.9 MB of JS/CSS, because Spring Security's default `no-store` also covered static
+  files). Now:
+  - `server.compression` gzips HTML, CSS, JS, JSON, SVG and the manifest over 1 KB (the 120-title Watchlist: 686 KB to 29 KB; a 150-title list 720 KB to 37 KB).
+    The CSRF token is masked per request (Spring Security 6's default handler), so compressed pages don't leak it (BREACH).
+  - Static files have **content-hashed URLs**: `assets/StaticResources` (the resource chain with a content
+    `VersionResourceResolver`, set in upstream's own `/**` mapping in `RatelogApplication`, which Spring Boot's
+    `spring.web.resources` settings never reach); templates keep
+    plain `href="/x.css"` / `src="/x.js"` and `assets/AssetUrlDialect` (a Thymeleaf post-processor) rewrites them on the way
+    out to `/x-<md5>.css`; CSS `@import` / `url()` are rewritten by Spring's `CssLinkResourceTransformer`.
+    `assets/AssetCacheFilter` gives hashed URLs `Cache-Control: public, max-age=31536000, immutable` (a failed hashed URL is
+    `no-store`). Plain static URLs (images, the manifest, files JS loads by name) get `no-cache` + `Last-Modified`, so they
+    are revalidated (a 304) and never stale.
+  - Pages, JSON and everything personal stay `no-store` (Security's default, untouched); share pages keep their own headers
+    (`/list/{id}/preview.png` public for an hour, `/s/{token}` private no-cache).
+  - Why hashes instead of a short `max-age`: a deploy changes a file's hash, so a returning visitor gets the new file at once
+    and never re-downloads an unchanged one. JS that loads a file by its plain name (`tile-rate.js` `loadOnce`) matches either
+    form, so nothing loads twice.

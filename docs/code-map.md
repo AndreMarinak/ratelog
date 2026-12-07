@@ -59,11 +59,14 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
   of reloading. Used in `title-actions`, `list-header`, `list-progress`, `official-lists`, the rate modals, `follow-button`, `add-to-list-modal`, `list-detail.html`, `tvshow-detail.html`.
 - **`view-swap.js`:** tabs/filters swap a page region in place (Ratings switch, browse bar, `search.html`, `stats.html`, `watchlist.html`, `person.html`, `discover.html`, `ratings-unrated.html`). `S/loader.js` + `fragments/loader` show the spinner.
 - **TtlCache:** `browse/TtlCache.kt` (test `browse/TtlCacheTest`): in-memory expiring cache used by `TmdbBrowseClient`, `TmdbPersonClient`, `TmdbRecommendationsClient`, `GetForYouHandler`, `GetListSuggestionsHandler`.
-- **TMDB clients:** `tmdb/TmdbClient.kt` (core, movie/TV/search), `TmdbRateLimiter.kt` (40 req/s, one instance per client),
+- **TMDB clients:** `tmdb/TmdbClient.kt` (core, movie/TV/search), `TmdbRateLimiter.kt` (one shared 40 req/s budget, per-account slots: pages and `@LazyTmdbRow` rows apart, a per-account share),
   `TmdbError`/`system/TmdbErrorAdvice` (error page `tmdb-error.html`), `TmdbApiKeySeeder`. Feature clients: `browse/TmdbBrowseClient`, `extras/TmdbExtrasClient`, `home/TmdbDiscoverClient`, `person/TmdbPersonClient`, `recommendations/TmdbRecommendationsClient`. Mock `TmdbClient` in tests.
 - **Usage meter:** `usage/` (`ApiUsageMeter` in-memory counters, `ApiUsageInterceptor` on every outside `RestClient`, `TmdbRateLimiter` counts busy refusals, `MdbListClient` counts skipped-while-paused; `ApiUsageService` flushes to `api_usage_daily` each minute / on shutdown, 90-day cleanup; `UsageController` serves `/admin/usage`, `admin/usage.html`, `usage.css`, test `usage/ApiUsageTest`). A new outside `RestClient` must add the interceptor (a test checks).
 - **Security:** `security/SecurityHeaders.kt` (CSP, headers), `RateLimitFilter` + `RequestRateLimiter`, `LoginThrottle(Filter)`,
   `SessionRevalidationFilter`, `ProxyHeadersConfig`, `LogSafe`; chains in `SecurityConfig.kt` (web) and `api/ApiSecurityConfig.kt` (`/api/v1`, bearer tokens). Decisions `security-and-limits`.
+- **Static file URLs and caching:** `assets/AssetUrlDialect` (Thymeleaf post-processor: `<link href="/x.css">` / `<script src="/x.js">`
+  leave as content-hashed `/x-<md5>.css`), `assets/AssetCacheFilter` (year-long cache for hashed URLs); the mapping `assets/StaticResources`
+  (used by `RatelogApplication`) + `server.compression` in `application.yml`. Test `assets/AssetCachingIntegrationTest`. Decision `platform-and-deploy`.
 - **Error pages/advice:** `system/GlobalExceptionHandler`, `NotFoundAdvice` (`not-found.html`), `PageLimits`.
 - **`messages.properties` sections:** one `# Heading (fork)` comment block per feature (Auth, Nav, Movies, Lists, Admin, API access, Statuses and watchlist, Tags, Quick rating, Browse, Discover, Official lists, Seen toggle, List order, Tile rate...). Add new keys in a new/own block at the end; keys with `{0}` use MessageFormat (apostrophe written `''`); add to every `messages_*.properties` language file that has the block.
 - **Test fakes:** `Test/test/InMemory*Repository.kt` (one per repository, e.g. `InMemoryMediaStatusRepository`, `InMemoryCustomListRepository`); mock `TmdbClient` with mockito-kotlin. Add a fake when you add a repository.
@@ -88,7 +91,7 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 
 ## Known awkward spots
 
-- Five TMDB clients each create their own `TmdbRateLimiter` (the 40/s limit is per client, not global).
+- The TMDB clients share one `TmdbRateLimiter` bean; its per-account slots only apply to a web request on the calling thread (worker threads and background jobs take none).
 - `search/SearchController` serves `/` (home) as well as search; the Home dashboard lives in `home/dashboard` with its template as a fragment.
 - Tags have no JS or CSS file of their own (plain forms in `fragments/tags.html`).
 - Rate-modal logic is split across `slider.js`, `rating-mode.js`, `tile-rate.js` and the `rate-*-modal` fragments.

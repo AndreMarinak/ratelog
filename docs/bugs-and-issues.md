@@ -113,6 +113,24 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Watchlist, slow pages and a busy title page** (speed review, 2026-12-07):
+  - The Watchlist read each title separately (its status, title, rating and one or two descriptions: about eight SQL
+    statements per title, 974 for a tab of 120 movies). `GetWatchlistHandler` now loads them per media type in a few batch
+    queries (`findByMovieIdsAndUserId`, `findByTvShowIdsAndUserId`, `findByTmdbIdsAndLangs`): 20 statements per view in
+    all (session and tile marks included), and on a busy test laptop 6.0 s to 0.5 s per view (filtered: 7.3 s to 0.3 s).
+    `GetWatchlistQueryCountTest` checks the number of queries no longer grows with the tab.
+  - No compression and no static caching: every page re-downloaded all its JS and CSS (about 0.9 MB), pages were 0.2-0.7 MB
+    of HTML. Now gzip (the 120-title Watchlist: 686 KB to 29 KB) and content-hashed static URLs cached for a year (a
+    return visit downloads 0 bytes of JS/CSS). Upstream's own `/**` resource mapping meant Spring Boot's
+    `spring.web.resources` settings had no effect, so the chain is set in that mapping (`assets/StaticResources`).
+    Decision in [platform-and-deploy](decisions/platform-and-deploy.md).
+  - Lists (and official lists) loaded every poster at once (150 for a 150-title list); list, ranking and tag posters are now
+    lazy after the first row (`loading="lazy"`, `decoding="async"`, width/height so nothing jumps): about 94 of 150 at 1536 px
+    and 20 on an iPhone 13 before scrolling.
+  - With TMDB slow, a title page's own lazy rows used up the account's 3 TMDB slots, so the page or a search got "TMDB is
+    busy". Rows now have their own slots ([security-and-limits](decisions/security-and-limits.md)). Checked with a TMDB
+    stand-in answering in 3 s: title page and search load while three related rows run (no busy page).
+
 - **The list toolbar was wider than an iPhone** (audit, 2026-12-07): the phone label "Surprise" next to the dice pushed the
   toolbar past 375-430 px, so the Seen tab and Mark seen were cut off on every list (hidden by `overflow-x: clip`, which is why
   the suite didn't catch it). Phones show the dice alone again (`surprise.css`).
