@@ -17,6 +17,8 @@ data class TvDescription(
 
 interface TvDescriptionRepository {
     fun findByTmdbIdAndLang(tmdbId: TmdbId, lang: Lang): TvDescription?
+    /** Fork (2026-12-07, Watchlist speed): the descriptions of [tmdbIds] in any of [langs], one query, oldest row first. */
+    fun findByTmdbIdsAndLangs(tmdbIds: Collection<TmdbId>, langs: Collection<Lang>): List<TvDescription>
     fun findAllByTmdbId(tmdbId: TmdbId): List<TvDescription>
     fun existsAnyByTmdbId(tmdbId: TmdbId): Boolean
     fun saveAll(descriptions: List<TvDescription>)

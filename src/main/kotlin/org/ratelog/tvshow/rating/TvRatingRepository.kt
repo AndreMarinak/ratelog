@@ -157,6 +157,8 @@ data class SeasonRating(
 @Repository
 interface TvRatingRepository {
     fun findByTvShowIdAndUserId(tvShowId: TvShow.Id, userId: User.Id): TvRating?
+    /** Fork (2026-12-07, Watchlist speed): the user's ratings of [tvShowIds] with their seasons in two queries, by show. */
+    fun findByTvShowIdsAndUserId(tvShowIds: Collection<TvShow.Id>, userId: User.Id): Map<TvShow.Id, TvRating>
     /** `offset`: ranked titles to skip (fork, ranking scroll: the Ratings tab loads a page at a time). */
     fun findRankedByUserIdWithFilters(userId: User.Id, genreId: String?, limit: Int, name: String?, ratingCategory: String?, tagId: Tag.Id? = null, offset: Int = 0): List<Pair<Rank, TvRating>>
 

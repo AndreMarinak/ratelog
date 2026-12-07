@@ -28,6 +28,9 @@ interface TvDescriptionDAO : CrudRepository<TvDescriptionEntity, Long> {
     )
     fun findByTmdbIdAndLang(tmdbId: Int, lang: String): TvDescriptionEntity?
 
+    @Query("SELECT * FROM tv_descriptions WHERE tmdb_id IN (:tmdbIds) AND lang IN (:langs) ORDER BY id")
+    fun findByTmdbIdsAndLangs(tmdbIds: Collection<Int>, langs: Collection<String>): List<TvDescriptionEntity>
+
     @Query(
         """
         SELECT * FROM tv_descriptions

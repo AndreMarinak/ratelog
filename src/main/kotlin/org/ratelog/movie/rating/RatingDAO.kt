@@ -45,6 +45,9 @@ data class RatedMovieRow(
 interface RatingDAO : CrudRepository<RatingEntity, Long> {
     fun findFirstByMovieIdAndUserId(movieId: Long, userId: Long): RatingEntity?
 
+    @Query("SELECT * FROM movie_ratings WHERE user_id = :userId AND movie_id IN (:movieIds)")
+    fun findByUserIdAndMovieIds(userId: Long, movieIds: Collection<Long>): List<RatingEntity>
+
     /**
      * Fork (2026-12-06): a new rating, or (when another request saved this title first: a double tap, two tabs, an API
      * retry) an update of that one, on the unique `(user_id, movie_id)` key from V1151. The first rating date stays.

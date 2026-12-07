@@ -60,6 +60,9 @@ data class RatedTvRow(
 interface TvRatingDAO : CrudRepository<TvRatingEntity, Long> {
     fun findFirstByTvShowIdAndUserId(tvShowId: Long, userId: Long): Optional<TvRatingEntity>
 
+    @Query("SELECT * FROM tv_ratings WHERE user_id = :userId AND tv_show_id IN (:tvShowIds)")
+    fun findByUserIdAndTvShowIds(userId: Long, tvShowIds: Collection<Long>): List<TvRatingEntity>
+
     /**
      * Fork (2026-12-06): one TV rating save at a time per user and show, until the transaction ends (works before the
      * show has a rating row, unlike a row lock). Saves only write their own changes, so the next one keeps them.
@@ -159,6 +162,9 @@ interface TvRatingDAO : CrudRepository<TvRatingEntity, Long> {
 @Repository
 interface SeasonRatingDAO : CrudRepository<SeasonRatingEntity, Long> {
     fun findByTvShowIdAndUserId(tvShowId: Long, userId: Long): List<SeasonRatingEntity>
+
+    @Query("SELECT * FROM season_ratings WHERE user_id = :userId AND tv_show_id IN (:tvShowIds)")
+    fun findByUserIdAndTvShowIds(userId: Long, tvShowIds: Collection<Long>): List<SeasonRatingEntity>
 
     /** Fork (2026-12-06): replaces one season's scores and review (its date stays). 0 when the season isn't rated. */
     @Modifying

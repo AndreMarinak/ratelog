@@ -25,6 +25,12 @@ class InMemoryTvRatingRepository(private val tags: InMemoryTagRepository? = null
         store.values.find { it.tvShowId == tvShowId && it.userId == userId }
             ?.let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
 
+    override fun findByTvShowIdsAndUserId(tvShowIds: Collection<TvShow.Id>, userId: User.Id): Map<TvShow.Id, TvRating> {
+        val wanted = tvShowIds.toSet()
+        return store.values.filter { it.userId == userId && it.tvShowId in wanted }
+            .associate { it.tvShowId to it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
+    }
+
     override fun findRankedByUserIdWithFilters(
         userId: User.Id,
         genreId: String?,

@@ -17,6 +17,8 @@ data class MovieDescription(
 
 interface MovieDescriptionRepository {
     fun findByTmdbIdAndLang(tmdbId: TmdbId, lang: Lang): MovieDescription?
+    /** Fork (2026-12-07, Watchlist speed): the descriptions of [tmdbIds] in any of [langs], one query, oldest row first. */
+    fun findByTmdbIdsAndLangs(tmdbIds: Collection<TmdbId>, langs: Collection<Lang>): List<MovieDescription>
     fun findAllByTmdbId(tmdbId: TmdbId): List<MovieDescription>
     fun existsAnyByTmdbId(tmdbId: TmdbId): Boolean
     fun saveAll(descriptions: List<MovieDescription>)

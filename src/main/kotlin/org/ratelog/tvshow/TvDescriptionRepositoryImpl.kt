@@ -14,6 +14,15 @@ class TvDescriptionRepositoryImpl(
     override fun findByTmdbIdAndLang(tmdbId: TmdbId, lang: Lang): TvDescription? =
         tvDescriptionDAO.findByTmdbIdAndLang(tmdbId.value, lang.name)?.toDomain()
 
+    override fun findByTmdbIdsAndLangs(tmdbIds: Collection<TmdbId>, langs: Collection<Lang>): List<TvDescription> {
+        if (tmdbIds.isEmpty() || langs.isEmpty()) return emptyList()
+        val langNames = langs.map { it.name }.distinct()
+        // Ids per `IN (...)` query: far below PostgreSQL's bind-parameter limit.
+        return tmdbIds.map { it.value }.distinct().chunked(1000)
+            .flatMap { tvDescriptionDAO.findByTmdbIdsAndLangs(it, langNames) }
+            .map { it.toDomain() }
+    }
+
     override fun findAllByTmdbId(tmdbId: TmdbId): List<TvDescription> =
         tvDescriptionDAO.findAllByTmdbId(tmdbId.value).map { it.toDomain() }
 

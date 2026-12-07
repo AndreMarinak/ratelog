@@ -19,6 +19,11 @@ class InMemoryRatingRepository(private val tags: InMemoryTagRepository? = null) 
     override fun findByMovieIdAndUserId(movieId: Movie.Id, userId: User.Id): Rating? =
         store.values.find { it.movieId == movieId && it.userId == userId }
 
+    override fun findByMovieIdsAndUserId(movieIds: Collection<Movie.Id>, userId: User.Id): Map<Movie.Id, Rating> {
+        val wanted = movieIds.toSet()
+        return store.values.filter { it.userId == userId && it.movieId in wanted }.associateBy { it.movieId }
+    }
+
     override fun findRankedByUserIdWithFilters(
         userId: User.Id,
         genreId: String?,
