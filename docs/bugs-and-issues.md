@@ -101,6 +101,10 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **A list opened from Official lists went back to Lists** (user, 2026-12-07): official lists always showed "← Lists". Opened
+  from `/lists/official` (any tab) the link now reads "← Official lists" and returns to that tab
+  (`OfficialListBackLinkInterceptor`, same-app Referer only). Other entry points keep "← Lists".
+
 - **Two Stats buttons on the laptop profile** (user, 2026-12-07): the header's Stats icon and the profile's own Stats button showed
   at the same time from 901px. The profile one is now phones-only (`follow.css`); on phones the header icons are hidden.
 
