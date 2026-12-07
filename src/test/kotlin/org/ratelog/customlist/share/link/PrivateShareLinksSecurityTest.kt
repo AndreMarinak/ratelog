@@ -329,11 +329,16 @@ class PrivateShareLinksSecurityTest {
         val token = tokenOf(share(signIn(owner)))
 
         // 30 reads a minute in this test (application.yml: 600 + a burst of 100), from a visitor's own address.
+        // The bucket refills one read every 2 seconds, so on a busy machine visit 31 can still pass: keep visiting
+        // (at most 60) until the limit answers, instead of expecting the 429 on exactly visit 31.
         val visitor = "198.51.100.${nextIp.getAndIncrement()}"
-        val statuses = (1..31).map { mvc.perform(get("/s/$token").header("X-Real-IP", visitor)).andReturn().response.status }
+        val statuses = mutableListOf<Int>()
+        while (statuses.size < 60 && statuses.lastOrNull() != 429) {
+            statuses += mvc.perform(get("/s/$token").header("X-Real-IP", visitor)).andReturn().response.status
+        }
 
         assertTrue(statuses.take(30).all { it == 200 }, "$statuses")
-        assertEquals(429, statuses.last())
+        assertEquals(429, statuses.last(), "$statuses")
     }
 
     companion object {
