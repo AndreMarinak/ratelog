@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.ratelog.MediaType
 import org.ratelog.test.UserFactory
 import org.ratelog.user.User
+import org.ratelog.watchlist.WatchStatus
 import org.ratelog.watchlist.seen.TileActionsView
 import java.time.LocalDate
 import java.util.Locale
@@ -80,6 +81,24 @@ class TileMarksTest {
         assertFalse(marks.detailed(tile(1396, MediaType.tvshow, score = 8.0)), "shows are rated per season")
         assertTrue(marks.detailed(tile(550, score = 9.0, detailed = true)))
         assertEquals(0, repo.detailedQueries)
+    }
+
+    @Test
+    fun `seen is locked for a rated movie and a seen show rated as a whole, not for one rated by season`() {
+        val marks = TileMarks(FakeTileMarksRepository(seasonRated = setOf(1396))) { user }
+        fun show(id: Int, score: Double?, status: WatchStatus?) =
+            TileActionsView.of(id, MediaType.tvshow, status, score != null, LocalDate.parse("2005-03-24"), today, Locale.ENGLISH, score = score, onWatchlist = false)
+
+        assertTrue(marks.seenLocked(tile(603, score = 8.0)), "a rated movie")
+        assertFalse(marks.seenLocked(tile(603)), "an unrated movie")
+        // 2026-12-07: the tile's own view had seenLocked false for every show, so the chooser offered "Mark as not seen".
+        val whole = show(2316, 8.0, WatchStatus.WATCHED)
+        assertFalse(whole.seenLocked)
+        assertTrue(marks.seenLocked(whole), "rated as a whole and Watched")
+        assertTrue(marks.seenLocked(show(2316, 8.0, null)), "rated as a whole, no status (seen)")
+        assertFalse(marks.seenLocked(show(2316, 8.0, WatchStatus.WATCHING)), "not seen: nothing to lock")
+        assertFalse(marks.seenLocked(show(1396, 7.5, WatchStatus.WATCHED)), "rated by season: un-seeing moves it to Watching")
+        assertFalse(marks.seenLocked(show(2316, null, WatchStatus.WATCHED)), "seen, not rated")
     }
 
     @Test

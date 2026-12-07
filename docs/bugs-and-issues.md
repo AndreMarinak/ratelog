@@ -107,6 +107,11 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **A show rated as a whole still offered "Mark as not seen" on its poster** (audit, 2026-12-07): the poster's view never knew
+  a show's score was a whole-show one, so its Seen wasn't locked; the chooser offered "Mark as not seen" (the server then
+  refused it with a toast) and the eye read "Seen (tap to unmark)". `TileMarks.seenLocked()` now locks it from the page's one
+  season-ratings query, like the title page ("You rated it, so it stays seen").
+
 - **A tapped tab or pill looked selected twice** (user, 2026-12-07: "when I click a filter, it kinda has two selected or looks
   like it with orange rings"): after an in-place swap the script puts focus back on the tapped tab, and Safari (which never
   focuses what you tap) drew that as keyboard focus, a ring around the active border. On touch screens a pill's hover look

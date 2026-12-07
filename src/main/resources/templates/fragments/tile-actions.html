@@ -27,7 +27,7 @@
 */-->
 <div th:fragment="actions(a, title)" th:if="${a != null}" class="tile-actions" data-tile-actions
      th:classappend="${a.upcoming} ? 'is-upcoming' : ''"
-     th:with="inList=${tileMarks != null and tileMarks.inList(a)}, saved=${tileSavedHidden != true and tileMarks != null} ? ${tileMarks.saved(a)} : null, seasons=${tileMarks != null and tileMarks.ratedBySeason(a)}, detailed=${a.ratingDetailed or (tileMarks != null and tileMarks.detailed(a)) or seasons}"
+     th:with="inList=${tileMarks != null and tileMarks.inList(a)}, saved=${tileSavedHidden != true and tileMarks != null} ? ${tileMarks.saved(a)} : null, seasons=${tileMarks != null and tileMarks.ratedBySeason(a)}, detailed=${a.ratingDetailed or (tileMarks != null and tileMarks.detailed(a)) or seasons}, locked=${a.seenLocked or (tileMarks != null and tileMarks.seenLocked(a))}"
      th:attr="data-label-seen-off=#{tile.seen.mark},data-label-seen-on=#{tile.seen.on},data-label-seen-locked=#{tile.seen.locked},data-label-add=#{watchlist.quick.add},data-label-remove=#{watchlist.quick.remove},data-title=${title},data-key=${a.type + ':' + a.tmdbId}">
     <!--/* Fork (tile menu): touch screens get this one button instead of the four (tile-actions.css hides it with a
            mouse). It opens the chooser (Watchlist / Seen / Rate / Add to list, tile-actions.js), whose rows use the
@@ -63,15 +63,16 @@
            chooser (touch). */-->
     <div th:unless="${a.upcoming}" class="tile-acts-bottom">
         <a th:replace="~{fragments/tile-actions :: listButton(${a}, ${title}, ${inList})}"></a>
-        <!--/* Seen: not offered on upcoming titles. A rated title is locked on: tapping it only explains why. */-->
+        <!--/* Seen: not offered on upcoming titles. A rated title is locked on: tapping it only explains why. Fork
+               (2026-12-07): `locked` also covers a show rated as a whole (TileMarks.seenLocked), like the title page. */-->
         <form th:if="${a.canToggleSeen}" class="tile-act tile-seen"
-              th:classappend="(${a.seen} ? 'is-on' : '') + (${a.seenLocked} ? ' is-locked' : '')"
+              th:classappend="(${a.seen} ? 'is-on' : '') + (${locked} ? ' is-locked' : '')"
               action="/seen/toggle" method="post" data-tile-act="seen">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
             <input type="hidden" name="tmdbId" th:value="${a.tmdbId}" />
             <input type="hidden" name="type" th:value="${a.type}" />
             <button type="submit"
-                    th:with="label=${a.seenLocked} ? #{tile.seen.locked} : (${a.seen} ? #{tile.seen.on} : #{tile.seen.mark})"
+                    th:with="label=${locked} ? #{tile.seen.locked} : (${a.seen} ? #{tile.seen.on} : #{tile.seen.mark})"
                     th:title="${label}" th:aria-label="${label} + ': ' + ${title}" th:aria-pressed="${a.seen}">
                 <i data-lucide="eye" aria-hidden="true"></i>
                 <!--/* Shown instead of the eye in list tick-off mode (tile-actions.css). */-->

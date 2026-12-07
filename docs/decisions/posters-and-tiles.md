@@ -198,6 +198,9 @@ be able to click the same button instead of another one?"*, so the chooser's See
   "Seen · You rated it, so it stays seen"** (a rated movie: tapping it shows the existing locked message), then Rate and Add to
   list. Not seen: Seen reads "Mark as seen" as before and there is no Watched again row. Flattened into the chooser rather than
   a second menu: the chooser already is a menu, and a nested one would be one more tap.
+  *(2026-12-07: a show rated as a whole gets the locked row too, like its title page, and the eye reads "Seen (you rated it)"
+  with a mouse. The poster's view didn't know a show's score was a whole-show one, so it offered "Mark as not seen", which
+  the server refused; `TileMarks.seenLocked()` tells from the page's one season-ratings query.)*
 - **Watched again saves in place** (`POST /rewatch` with `X-Requested-With: fetch`, JSON): the chooser closes and the toast
   says "Logged a rewatch of Dune." with **Undo** (`POST /rewatch/delete`, deletes that row) and **"Update your rating?"**
   ("Rate it?" when unrated), which opens the poster's own ★: the rating picker, or a show's seasons / a detailed rating's
