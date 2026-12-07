@@ -32,9 +32,11 @@ module.exports = {
     await setTvSeasons(api, TV.tlou, {});
     await setTvSeasons(api, TV.severance, {});
     await setTvSeasons(api, TV.breakingBad, {});
+    // A whole-show score locks Seen like a rated movie (2026-12-06), so the shows the toggles use start without one.
+    for (const id of [TV.severance, TV.breakingBad]) await api.must('DELETE', `/ratings/tv/${id}`, undefined, [204, 404]);
     await setTitle(api, 'tv', TV.breakingBad, { status: 'watching' });
     await setTitle(api, 'tv', TV.severance, { status: 'dropped' });
-    await setTitle(api, 'movie', M.coco, { status: 'watched' });
+    await setTitle(api, 'movie', M.coco, { score: null, status: 'watched' }); // Watched, unrated: Seen's menu can un-see it
     await setTitle(api, 'movie', M.frozen, { score: null, status: 'dropped' });
     for (const id of [M.lionKing, M.insideOut, M.wallE, M.nemo]) await setTitle(api, 'movie', id, { score: null, status: null });
     await setTitle(api, 'movie', M.toyStory, { score: 9.0, status: 'watched' });
