@@ -371,11 +371,16 @@ async function touchChecks(page, label, data, shot) {
     await page.waitForTimeout(400);
     const inside = await tapInside(page, '#addToListModal > div');
     assert(await visible(page, '#addToListModal.visible'), `a tap inside closed it (${inside})`);
-    const stayed = await sameUrl(() => tapAt(page, 30, 60));
+    // Tap the dimmed strip above the sheet. Its height depends on how many lists the account has (65 lists put the
+    // sheet's top at 53px on an iPhone 13), so measure it instead of tapping a fixed point.
+    const top = await page.$eval('#addToListModal > div', (d) => d.getBoundingClientRect().top);
+    assert(top >= 20, `no backdrop left above the sheet (top ${Math.round(top)}px)`);
+    const y = Math.round(top / 2);
+    const stayed = await sameUrl(() => tapAt(page, 30, y));
     assert(stayed, `navigated to ${page.url()}`);
     await page.waitForTimeout(300);
-    assert(!(await page.$('#addToListModal.visible')), 'still open after a tap on the backdrop');
-    return `inside: ${inside}`;
+    assert(!(await page.$('#addToListModal.visible')), `still open after a tap on the backdrop (30, ${y})`);
+    return `inside: ${inside}; backdrop tap at y=${y}`;
   });
 
   const menuCheck = async (name, url, summarySel, openSel, extra) => {

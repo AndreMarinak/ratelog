@@ -52,6 +52,9 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     **Only ever stop processes you started** (by the PID you launched, or `browser.close()`); never kill Chrome / java / node
     by name or command-line pattern: on 2026-11-24 one agent force-stopped every test Chrome on the machine and crashed the
     other agents' and the main session's suite runs.
+    **Copy secrets without printing them:** move a key or token between databases or into an env var in one step whose
+    output goes nowhere (a pipe straight into `psql`, or `$env:X = (...)` with no echo), never by pasting it into a
+    command, and never `SELECT` it to the screen. On 2026-12-07 a failed insert's error message printed the TMDB key.
 15. **Fresh main session per day:** start from a short handoff (what's live, what's queued, open questions) instead of carrying
     a whole long conversation forward.
 16. **What the 2026-12-06 measurement showed** (69 agents + the main session since 2026-11-22): ~60% of the cost is re-reading

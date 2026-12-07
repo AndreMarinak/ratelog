@@ -231,7 +231,9 @@ It seeds its own data through the API like the suite (a `webkittaps <stamp>` tok
 revoked in `finally`; two `webkittaps <stamp> ...` lists, one official and public, deleted at the end; Whiplash, Toy Story,
 Inception, Up, Coco and The Office put back to their earlier rating / status / watchlist state). Output: one `OK` / `FAIL`
 line per check, `results.txt` and screenshots in `tools/uitest/screenshots/webkit-taps-<stamp>/`; exit code 1 on any failure.
-A full run (four devices) takes about 6 minutes. Playwright's browsers come from that `playwright-core` (never `npm ci` for it).
+The add-to-list sheet's backdrop tap is measured (half-way up the dimmed strip above the sheet), because the sheet grows
+with the account's list count: on `ratelog_uitest`'s admin (65 lists) its top sits at 53px on an iPhone 13, so a fixed
+point landed inside it. A full run (four devices) takes about 6 minutes. Playwright's browsers come from that `playwright-core` (never `npm ci` for it).
 
 ## Add a step
 
