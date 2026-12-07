@@ -75,6 +75,9 @@ becomes the average".
   Dropped and Watched are left alone, `MarkWatchedOnRating.wholeShow`). Rating a season still only makes it Watching until
   every aired season is rated. "Rated" everywhere (Seen state, To rate / "Seen, not rated", list progress, Discover's
   hide-rated) means a rated season or a whole-show score. Deleting never touches the status.
+  Fork (2026-12-06): like a rated movie, a seen show rated as a whole (no rated seasons) has its Seen locked by the score:
+  "Mark as not seen" is replaced by "You rated it, so it stays seen" (it used to move the show to Watching with "you rated
+  seasons of it"). Shows rated by season still un-see to Watching.
 - **Feed / profile:** a whole-show rating appears as one entry without a season label, only while no season is rated (once one
   is, the season entries stand for the show).
 - **API:** `PUT` / `DELETE /api/v1/ratings/tv/{tmdbId}` set and delete the whole-show score; `TvRating` gains `scoreSource`

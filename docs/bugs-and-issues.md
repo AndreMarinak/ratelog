@@ -95,6 +95,25 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **"Mark as not seen" on a show rated as a whole moved it to Watching** (found 2026-12-06): the Seen toggle sent every
+  seen, rated show back to Watching, and "rated" includes a whole-show score, so a show with one score and no rated seasons
+  landed in Continue watching with the toast "you rated seasons of it". Fix: a show rated as a whole is like a rated movie
+  (`SeenState.ratedAsWhole`): while it's seen, its Seen is locked by the score (the title page hides "Mark as not seen" and
+  says the rating keeps it seen; the toggle answers "You rated it... Delete the rating to un-see it"). Making it truly not
+  seen would mean deleting the score or changing the seen rule in every query; shows rated by season still go back to
+  Watching. Test: `ToggleSeenHandlerTest`, `ActionsViewTest`.
+- **Rating a title from its poster ★ on the watchlist's To watch tab broke the tile** (found 2026-12-06): `tile-rate.js`
+  dropped the Remove button of any rated, Watched tile (meant for the Seen tab only), so a rewatch lost its Remove; and a
+  title rated before statuses existed (no status, on the watchlist) went from "Want to watch" to "Watched", which the script
+  read as leaving the tab: the tile vanished and the counts moved while it was still on the watchlist. Fix:
+  `applyWatchlistPage` checks the open tab: To watch keeps a tile while it's on the watchlist, Seen while it's seen, other tabs
+  follow the status; Remove is dropped only on the Seen tab.
+- **Titles rated before statuses existed were missing from the Seen tab** (found 2026-12-06): they count as seen everywhere
+  (title pages, tiles, list progress, Stats), but the Seen tab and `GET /api/v1/statuses?status=watched` only listed Watched
+  status rows, and `V1020` (statuses) backfilled none. Fix, without rewriting data: `LegacySeenRepository` (one query: a rating
+  and no status) adds them to the Seen tab, the unfiltered API list and `counts.watched`, as Watched dated by the rating.
+  Test: `GetWatchlistHandlerTest`.
+
 - **The API key icon was off the screen on phones** (user, 2026-12-06: "can I see the token icon on mobile and click it?"):
   on your own profile the header row (name + edit / import / stats / key icons) didn't wrap, because its wrap rule lives in
   `follow.css`, which `profile.html` only loaded on other people's profiles (for the Follow button). On a 390px iPhone the key

@@ -102,13 +102,24 @@
         refreshIcons();
     }
 
-    /** The watchlist page: a rating can move the title to another tab (To watch -> Seen). */
+    /**
+     * The watchlist page: a rating can move the title to another tab (To watch -> Seen, Watching -> Seen). To watch lists
+     * every title on the watchlist (rewatches included) and Seen every seen title, so a tile only leaves those when it left
+     * the watchlist or stopped being seen (fork, 2026-12-06: a rewatch rated from To watch lost its Remove button, and one
+     * rated before statuses existed vanished from the tab). The other tabs follow the status.
+     */
     function applyWatchlistPage(stack, state) {
         const item = stack.closest('.watchlist-item');
         if (!item) return;
-        if (state.previousStatus && state.status && state.previousStatus !== state.status && window.ratelogWatchlist) {
-            window.ratelogWatchlist.moved(item, state.previousStatus, state.status);
-        } else if (state.rated && state.status === 'watched') {
+        const tab = document.querySelector('.watchlist-tabs [aria-current="page"][data-status]');
+        const page = tab ? tab.dataset.status : null;
+        if (!page) return;
+        const stays = page === 'want_to_watch' ? !!state.onWatchlist : page === 'watched' ? !!state.seen : state.status === page;
+        if (!stays) {
+            // Want to watch here means it is still on the watchlist, which To watch's count already includes.
+            const to = state.status === 'want_to_watch' ? null : state.status;
+            if (window.ratelogWatchlist) window.ratelogWatchlist.moved(item, page, to);
+        } else if (page === 'watched' && state.rated) {
             // A rated title stays seen through its rating: the Seen tab offers no Remove for it.
             const remove = item.querySelector('.watchlist-act.is-remove');
             if (remove) remove.closest('form').remove();

@@ -82,6 +82,7 @@ class TitleActionsInterceptor(
                         onWatchlist = onWatchlist,
                         rewatch = rewatches(MediaType.tvshow, show.id),
                         zone = clock.zone,
+                        ratedAsWhole = show.showScore != null && show.seasons.none { it.hasRating },
                     )
                 }
 

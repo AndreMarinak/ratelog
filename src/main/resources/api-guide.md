@@ -91,7 +91,8 @@ watched one (a rewatch). Responses carry `status` and `onWatchlist`.
 
 - `PUT /api/v1/watchlist/{type}/{tmdbId}` adds to the watchlist, `DELETE` removes it (`404` if it was not on it).
 - `PUT /api/v1/statuses/{type}/{tmdbId}` with `{"status": "watching"}`; `DELETE` clears status and watchlist.
-- `GET /api/v1/statuses?status=want_to_watch&type=movie` lists them, with `counts`.
+- `GET /api/v1/statuses?status=want_to_watch&type=movie` lists them, with `counts`. `status=watched` also lists rated
+  titles that have no status (they count as seen).
 - Many at once (max 100, same matching as lists):
 
       POST /api/v1/statuses

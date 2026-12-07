@@ -156,6 +156,36 @@ class ToggleSeenHandlerTest {
         assertEquals(WatchStatus.WATCHING, showStatus())
     }
 
+    private fun rateShowAsWhole() = tvRatings.save(
+        TvRatingFactory.aTvRating(tvShowId = severance, userId = user).withShowScore(org.ratelog.Score(8.0), java.time.Instant.EPOCH),
+    )
+
+    @Test
+    fun `un-seeing a show rated as a whole is locked like a rated movie, not moved to watching`() {
+        rateShowAsWhole()
+        statuses.save(MediaStatus(user, MediaType.tvshow, severance.value, WatchStatus.WATCHED, 1L))
+
+        val result = toggleShow().getOrNull()!!
+
+        assertEquals(ToggleSeenOutcome.LOCKED_BY_RATING, result.outcome, "a whole-show score is like a movie's rating")
+        assertEquals(WatchStatus.WATCHED, showStatus(), "nothing changes: no Continue watching")
+        assertTrue(result.state.seen)
+        assertTrue(result.state.seenLocked)
+        assertEquals(0, result.seenDelta)
+        assertTrue(tvRatings.findByTvShowIdAndUserId(severance, user)?.showScore != null, "the score is never deleted")
+    }
+
+    @Test
+    fun `a show rated as a whole but dropped can still be marked seen`() {
+        rateShowAsWhole()
+        statuses.save(MediaStatus(user, MediaType.tvshow, severance.value, WatchStatus.DROPPED, 1L))
+
+        val result = toggleShow().getOrNull()!!
+
+        assertEquals(ToggleSeenOutcome.MARKED_SEEN, result.outcome)
+        assertEquals(WatchStatus.WATCHED, showStatus())
+    }
+
     @Test
     fun `a show rating with no seasons left does not lock it`() {
         tvRatings.save(TvRatingFactory.aTvRating(tvShowId = severance, userId = user, seasonRatings = emptyList()))

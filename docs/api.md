@@ -531,6 +531,8 @@ is the latest rewatch (ISO instant), `null` with none.
 `counts` respects the `type` filter. `status=want_to_watch` lists everything on the watchlist (newest added first), rewatches
 included: their `status` is `watched` and `seen` is `true`; `counts.want_to_watch` counts them and so does `counts.watched`.
 Without a `status` filter each title is listed once, under its `status`.
+A rated title with no status (rated before statuses existed) counts as seen, so it is listed as `watched` (its `updatedAt` is
+the rating's date) with `status=watched` and without a filter, and `counts.watched` includes it (2026-12-06).
 
 **StatusChange**: `{tmdbId, type, title, year, posterUrl, status, previousStatus, onWatchlist}`. `status` and `previousStatus`
 are the title's status after and before (so `want_to_watch` on a Watched title answers `watched` / `watched`, `onWatchlist: true`).

@@ -35,8 +35,11 @@ class GetWatchlistHandlerTest {
     private val ratings = InMemoryRatingRepository()
     private val shows = InMemoryTvShowRepository()
     private val tvRatings = InMemoryTvRatingRepository()
+    /** Rated titles with no status (the SQL lives in LegacySeenDAO). */
+    private val legacy = mutableListOf<MediaStatus>()
     private val handler = GetWatchlistHandler(
         statuses, movies, movieDescriptions, ratings, shows, InMemoryTvDescriptionRepository(), tvRatings,
+        LegacySeenRepository { who, type -> legacy.filter { it.userId == who && (type == null || it.mediaType == type) } },
     )
 
     private val user = User.Id(1)
@@ -77,6 +80,35 @@ class GetWatchlistHandlerTest {
     @Test
     fun `null status returns every status`() {
         assertEquals(listOf("Severance", "Alien", "Heat"), query(null).items.map { it.title })
+    }
+
+    @Test
+    fun `fork 2026-12-06 - a title rated before statuses existed is on the Seen tab and in its count`() {
+        val coco = movies.save(MovieFactory.aMovie(tmdbId = 354912, originalTitle = "Coco", releaseYear = 2017))
+        ratings.save(org.ratelog.test.RatingFactory.aQuickRating(movieId = coco.id!!, userId = user, score = 9.0))
+        legacy += MediaStatus(user, MediaType.movie, coco.id!!.value, WatchStatus.WATCHED, updatedAtEpochMs = 250)
+
+        val seen = query(WatchStatus.WATCHED)
+        assertEquals(listOf("Coco", "Alien"), seen.items.map { it.title }, "merged with the Watched statuses, newest first")
+        assertEquals(2, seen.counts[WatchStatus.WATCHED])
+        assertEquals(true, seen.items.first().rated)
+        assertEquals(emptyList<String>(), query(WatchStatus.WATCHED, MediaType.tvshow).items.map { it.title }, "the type filter applies")
+
+        val all = query(null).items.associateBy { it.title }
+        assertEquals(WatchStatus.WATCHED, all.getValue("Coco").status, "the API lists it as watched")
+    }
+
+    @Test
+    fun `fork 2026-12-06 - a legacy rated title on the watchlist is listed once, as watched and on the watchlist`() {
+        legacy += MediaStatus(user, MediaType.movie, heat.id!!.value, WatchStatus.WATCHED, updatedAtEpochMs = 50)
+        statuses.delete(user, MediaType.movie, heat.id!!.value)
+        statuses.addToWatchlist(org.ratelog.watchlist.WatchlistEntry(user, MediaType.movie, heat.id!!.value, 100, rewatch = true))
+
+        val all = query(null).items.filter { it.title == "Heat" }
+        assertEquals(1, all.size)
+        assertEquals(WatchStatus.WATCHED, all.single().status)
+        assertEquals(true, all.single().onWatchlist)
+        assertEquals(listOf("Severance", "Heat"), query(WatchStatus.WANT_TO_WATCH).items.map { it.title }, "still on To watch")
     }
 
     @Test

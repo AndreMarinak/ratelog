@@ -25,17 +25,20 @@ class SeenStateReader(
     private val ratingRepository: RatingRepository,
     private val tvRatingRepository: TvRatingRepository,
 ) {
-    fun read(userId: User.Id, mediaType: MediaType, mediaId: Long): SeenState = SeenState(
-        status = mediaStatusRepository.find(userId, mediaType, mediaId)?.status,
-        rated = when (mediaType) {
-            MediaType.movie -> ratingRepository.findByMovieIdAndUserId(Movie.Id(mediaId), userId) != null
-            // Fork: a rated season or a whole-show score.
-            MediaType.tvshow -> tvRatingRepository.findByTvShowIdAndUserId(TvShow.Id(mediaId), userId)
-                ?.isRated == true
-        },
-        isTv = mediaType == MediaType.tvshow,
-        onWatchlist = mediaStatusRepository.findWatchlistEntry(userId, mediaType, mediaId) != null,
-    )
+    fun read(userId: User.Id, mediaType: MediaType, mediaId: Long): SeenState {
+        // Fork: a show is rated by a rated season or a whole-show score.
+        val show = if (mediaType == MediaType.tvshow) tvRatingRepository.findByTvShowIdAndUserId(TvShow.Id(mediaId), userId) else null
+        return SeenState(
+            status = mediaStatusRepository.find(userId, mediaType, mediaId)?.status,
+            rated = when (mediaType) {
+                MediaType.movie -> ratingRepository.findByMovieIdAndUserId(Movie.Id(mediaId), userId) != null
+                MediaType.tvshow -> show?.isRated == true
+            },
+            isTv = mediaType == MediaType.tvshow,
+            onWatchlist = mediaStatusRepository.findWatchlistEntry(userId, mediaType, mediaId) != null,
+            ratedAsWhole = show != null && show.showScore != null && !show.ratedBySeason,
+        )
+    }
 }
 
 data class ToggleSeen(
@@ -55,7 +58,10 @@ enum class ToggleSeenOutcome(val messageKey: String) {
     /** A show with rated seasons: Watched -> Watching (you've clearly started it). */
     UNMARKED_TO_WATCHING("seen.unmarked.watching"),
 
-    /** Rated, so it stays seen: nothing changed. Un-seeing would mean deleting the rating, which this never does. */
+    /**
+     * Rated (a movie, or a show rated as a whole), so it stays seen: nothing changed. Un-seeing would mean deleting the
+     * rating, which this never does.
+     */
     LOCKED_BY_RATING("seen.locked.rated"),
 }
 
@@ -85,7 +91,8 @@ sealed interface ToggleSeenError {
  * - Not seen: sets Watched, replacing Watching / Dropped, and takes it off the watchlist (refused while the title isn't out).
  * - Seen, not rated: clears the status (no status at all, not back to what it was before). A rewatch on the watchlist
  *   stays there, as a title you haven't seen (so seeing it later takes it off).
- * - A rated movie: locked. It stays seen and nothing changes; the caller explains that the rating would have to go.
+ * - A rated movie, or a seen show rated as a whole (fork, 2026-12-06: it went to Watching with "you rated seasons of it"):
+ *   locked. It stays seen and nothing changes; the caller explains that the rating would have to go.
  * - A seen show with rated seasons: back to Watching.
  */
 @Component
@@ -107,6 +114,7 @@ class ToggleSeenHandler(
         when {
             before.seenLocked -> ToggleSeenResult(ToggleSeenOutcome.LOCKED_BY_RATING, before.status, before)
 
+            // A show rated as a whole is locked above, so `rated` here means rated seasons.
             before.seen && before.isTv && before.rated -> {
                 save(command, WatchStatus.WATCHING)
                 // Watching and the watchlist don't mix (the To watch -> Watching move).
