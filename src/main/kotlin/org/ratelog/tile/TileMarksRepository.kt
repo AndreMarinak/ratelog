@@ -9,7 +9,7 @@ data class TileKey(val type: MediaType, val tmdbId: Int)
 
 /** Account-wide marks for poster tiles that the per-page tile queries don't carry. */
 interface TileMarksRepository {
-    /** Every title in at least one of the user's own lists, with the number of those lists (fork, poster ladder). */
+    /** Every title in at least one of the user's own lists or saved official lists, with the number of those lists (fork, poster ladder). */
     fun findListCounts(userId: User.Id): Map<TileKey, Int>
 
     /** TMDB ids of the movies the user rated in detail (all five categories). */

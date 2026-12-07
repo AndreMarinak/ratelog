@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.ratelog.MediaType
+import org.ratelog.customlist.saved.web.ListSavedView
 import org.ratelog.test.UserFactory
 import org.ratelog.watchlist.WatchStatus
 import org.ratelog.watchlist.seen.TileActionsView
@@ -95,6 +96,14 @@ class TileLadderTest {
         assertTrue(TileSavedMarkInterceptor.hides("list-detail", mapOf("isOwner" to true)))
         assertFalse(TileSavedMarkInterceptor.hides("list-detail", mapOf("isOwner" to false)), "someone else's list")
         assertFalse(TileSavedMarkInterceptor.hides("list-detail", emptyMap()))
+        assertTrue(
+            TileSavedMarkInterceptor.hides("list-detail", mapOf("isOwner" to false, "listSaved" to ListSavedView(5, true))),
+            "an official list you saved counts as yours",
+        )
+        assertFalse(
+            TileSavedMarkInterceptor.hides("list-detail", mapOf("isOwner" to false, "listSaved" to ListSavedView(5, false))),
+            "an official list you haven't saved (or unsaved)",
+        )
         assertFalse(TileSavedMarkInterceptor.hides("search", mapOf("isOwner" to true)))
         assertFalse(TileSavedMarkInterceptor.hides(null, emptyMap()))
     }
@@ -132,5 +141,18 @@ class TileLadderTest {
         // The bottom group is positioned (the ☰ overlays the ★'s slot); tick-off mode's check is absolute against the whole
         // poster, so there the group must not be its containing block.
         assertTrue(Regex("""\.list-grid\.is-ticking \.tile-acts-bottom \{\s*position: static;""").containsMatchIn(css), "tick-off check stays top right")
+    }
+
+    @Test
+    fun `list counts are one batched query over your lists plus the official lists you saved`() {
+        val sql = TileMarksDAO::class.java.getMethod("findListCounts", Long::class.javaPrimitiveType)
+            .getAnnotation(org.springframework.data.jdbc.repository.query.Query::class.java).value
+        assertTrue("saved_lists s" in sql && "official_lists o" in sql && "s.user_id = :userId" in sql, "saved official lists count")
+        assertTrue("UNION" in sql, "a list both yours and saved is counted once (UNION, then COUNT DISTINCT)")
+        assertTrue("COUNT(DISTINCT i.list_id)" in sql)
+        val repo = FakeTileMarksRepository(listCounts = mapOf(TileKey(MediaType.movie, 1) to 2))
+        val marks = TileMarks(repo) { user }
+        marks.saved(tile(tmdbId = 1)); marks.saved(tile(tmdbId = 2)); marks.saved(tile(tmdbId = 3))
+        assertEquals(1, repo.listQueries, "one query for all tiles")
     }
 }

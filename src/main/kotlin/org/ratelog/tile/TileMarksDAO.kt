@@ -32,10 +32,16 @@ interface TileMarksDAO : Repository<TileMarksMarker, Long> {
         """
         SELECT i.media_type AS media_type, COALESCE(m.tmdb_id, t.tmdb_id) AS tmdb_id, COUNT(DISTINCT i.list_id) AS lists
         FROM custom_list_items i
-        JOIN custom_lists l ON l.id = i.list_id
         LEFT JOIN movies m ON i.media_type = 'movie' AND m.id = i.media_id
         LEFT JOIN tv t ON i.media_type = 'tvshow' AND t.id = i.media_id
-        WHERE l.user_id = :userId AND COALESCE(m.tmdb_id, t.tmdb_id) IS NOT NULL
+        WHERE i.list_id IN (
+            SELECT l.id FROM custom_lists l WHERE l.user_id = :userId
+            UNION
+            SELECT s.list_id FROM saved_lists s
+            JOIN custom_lists sl ON sl.id = s.list_id AND sl.is_public
+            JOIN official_lists o ON o.list_id = s.list_id
+            WHERE s.user_id = :userId
+        ) AND COALESCE(m.tmdb_id, t.tmdb_id) IS NOT NULL
         GROUP BY i.media_type, COALESCE(m.tmdb_id, t.tmdb_id)
         """
     )

@@ -218,8 +218,8 @@ the watchlist and lists ideas into one ☰ icon.
   (absolute inside `.tile-acts-bottom`, so nothing shifts when it comes or goes). **Upcoming titles** (no ★ or eye) get it
   **top right** instead: the "Upcoming · Dec 18" badge nearly fills the bottom of a 98px phone poster and covered a
   bottom-right ☰ (found by the release gate), so it sits under "⋯" on touch and on the bookmark's spot with a mouse. Title / aria-label say where it is: "On your watchlist",
-  "In 2 of your lists", "On your watchlist and in 1 list" (`tile.saved.*`). Lists means **your own** lists (saved lists of
-  other people don't count), like the list button's tick.
+  "In 2 of your lists", "On your watchlist and in 1 list" (`tile.saved.*`). Lists means **your own** lists **plus the official lists you
+  saved** (see "Saved official lists count as your lists", below); other people's lists don't count, like the list button's tick.
 - **Order** (`tile/TileLadder.kt`): only what the tile actually shows counts, so ★ (rated, released) beats the eye (seen,
   released) beats ☰ (watchlist or ≥1 list). The server renders the ☰ `hidden` unless it is the top rung; a CSS backstop
   (`.tile-actions:has(a.tile-rate.is-on, .tile-seen.is-on) .tile-saved`) keeps the order if a script is late.
@@ -227,7 +227,8 @@ the watchlist and lists ideas into one ☰ icon.
   list suggestions, Recommended for you, official lists and other people's lists, the Ratings tab and To rate (always ★ / eye
   there in practice). One fragment (`fragments/tile-actions :: savedMark`) does it for all of them.
 - **Where ☰ is left out:** the **Watchlist page** (every tile is on it) and **your own list's page** (every tile is in that
-  list): `TileSavedMarkInterceptor` sets `tileSavedHidden` for the `watchlist` view and for `list-detail` when `isOwner`, and
+  list), and the page of an **official list you saved** (same reason): `TileSavedMarkInterceptor` sets `tileSavedHidden` for the
+  `watchlist` view and for `list-detail` when `isOwner` or `listSaved.saved`, and
   the fragment doesn't render the mark. Showing "also on your watchlist" there was considered and dropped: the same icon would
   then mean "saved somewhere else" on one page and "saved" on the others. Home's **Up next** row is your watchlist too, so CSS
   hides it there (`#row-up-next .tile-saved`). List tick-off mode shows only its checks. **Never for signed-out viewers:**
@@ -243,3 +244,18 @@ the watchlist and lists ideas into one ☰ icon.
   type, `IN (tmdbIds)`, e.g. `HomeRepository.findMarks`); the list counts are `TileMarks`' single lazy whole-account query per
   request (`findListCounts`: `COUNT(DISTINCT list_id)` grouped by title, using the `custom_lists(user_id)` and
   `custom_list_items(list_id)` indexes), so a page with 200 tiles costs one extra query at most. No migration was needed.
+
+### Saved official lists count as your lists (2026-12-07)
+
+The user: *"if I save an official list, it doesn't show that I have a movie with the ☰ because technically it's not my list...
+I'm treating saved official lists as I've added it to a list, so I'd want option 2."* So a title in an official list **you've
+saved** gets the ☰ exactly like a title in one of your own lists.
+
+- **Query:** the same single lazy `findListCounts` (still one per request, never per tile): `list_id IN (your own lists UNION
+  the lists in saved_lists for you that are public and official)`, then `COUNT(DISTINCT list_id)`. The `UNION` and the distinct
+  count make a list that is both yours and saved count once. A saved list that stopped being official or public counts for
+  nothing (it is shown nowhere either, see saved lists). Unsaved lists never count; unsaving shows on the next page load
+  (no in-place refresh of other pages' badges; the poster "⋯" list sheet still updates in place as before).
+- **Labels:** unchanged: a saved list is one of "your lists" ("In 2 of your lists", "On your watchlist and in 1 list"). The
+  "⋯" sheet's own count (`data-lists`) stays the lists you can tick, so it can read lower than the ☰ until the next load.
+- **Hidden** on the page of an official list you saved, like on your own list's page.
