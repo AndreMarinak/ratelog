@@ -58,6 +58,13 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     everything tools returned. So: find with Grep and Read only line ranges; don't re-read a file after editing it; keep command
     output short (`-q`, log to a file, `tail`/`grep`); wait for builds with `run_in_background` + one Monitor, not repeated sleep
     polls; never `npm ci` in a worktree (one took 19 minutes): run the main checkout's `tools/uitest/run.js` with `--base`.
+17. **Keep improving this file and the docs** (user, 2026-12-06: keep documentation correct and self-improve on how agents are
+    used).
+    - **After each agent report and each push batch:** ask whether anything wasted time or tokens, broke, or had to be redone.
+      If the lesson will come up again, add or adjust a rule here, dated and with the why. Delete or rewrite rules that no
+      longer hold. Keep the file short: replace rules, don't pile them on.
+    - **Every ~10 pushes,** or after a batch that touched many areas, one Sonnet agent checks `docs/` against the code by
+      grepping, without reading whole files. It fixes stale statements in a docs-only commit and lists what it changed.
 
 ## Documentation: keep it current (required)
 
@@ -101,7 +108,8 @@ the testing afterwards ("prioritize the testing and UI for iphone and laptop, pu
 4. **After the push:** the full walkthrough suite `node tools/uitest/run.js --base http://localhost:PORT` (all suites, 1440 / 390 /
    360; it seeds and cleans up its own data, `--suite home,seen` to narrow it) and any other checks (other widths, unchanged pages).
    A failure there is fixed straight away in a follow-up push and logged in `docs/bugs-and-issues.md`.
-5. Write the update note for the user (2026-12-06). There is ONE file, `../Movies/UPDATES_YYYY-MM-DD_HHMM.md`.
+5. Write the update note for the user (2026-12-06). There is ONE file, `../Movies/H-MMAM/PM_YYYY-MM-DD_UPDATES.md`
+   (e.g. `9-25PM_2026-12-06_UPDATES.md`).
    - Add an entry at its top, condensed and feature by feature: one bullet per feature (bold name, then one line on what it
      does or where it is), then one "Tested:" line.
    - Then rename the file to this push's local time.
