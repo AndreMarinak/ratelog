@@ -15,6 +15,11 @@
         });
     });
 
+    // Fork (2026-12-07): iPhone Safari sends no click for a tap on plain page text (modal.js, `ratelog:tap`).
+    document.addEventListener('ratelog:tap', (event) => {
+        openMenus().forEach((menu) => { if (!menu.contains(event.detail.target)) menu.removeAttribute('open'); });
+    });
+
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
         openMenus().forEach((menu) => {

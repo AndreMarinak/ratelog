@@ -12,9 +12,10 @@
 (() => {
     // --- Menus (Sort, and the rows' "more") ---
     const openMenus = () => document.querySelectorAll('details[data-list-sort][open], details[data-list-order-more][open]');
-    document.addEventListener('click', (event) => {
-        openMenus().forEach((menu) => { if (!menu.contains(event.target)) menu.removeAttribute('open'); });
-    });
+    const closeOutside = (target) => openMenus().forEach((menu) => { if (!menu.contains(target)) menu.removeAttribute('open'); });
+    document.addEventListener('click', (event) => closeOutside(event.target));
+    // Fork (2026-12-07): iPhone Safari sends no click for a tap on plain page text (modal.js, `ratelog:tap`).
+    document.addEventListener('ratelog:tap', (event) => closeOutside(event.detail.target));
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
         openMenus().forEach((menu) => {

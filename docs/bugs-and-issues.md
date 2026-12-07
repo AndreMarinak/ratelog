@@ -11,12 +11,6 @@ Problems found while building and running the fork: what happened, the cause, an
   position being recorded, so Back restores the older one (y≈2). Fix idea: let the click / `pagehide` saves through while
   restoring (only skip the scroll-event saves). Not caused by the poster ladder (it adds no layout to the tiles).
 
-- **Tapping outside a sheet may not close it on an iPhone** (found 2026-12-06 in WebKit, iPhone 13 emulation, building
-  Surprise me; not yet seen on a real device): `modal.js` closes a modal on a click on its backdrop, listened on `document`,
-  but iOS Safari only turns a tap into a click on an element that listens for clicks itself. In WebKit the backdrop got
-  `touchend` and no `click`, even with `cursor: pointer`. Surprise me's sheet has its own listener (`surprise.js`), so it
-  closes; the other sheets (add to list, rate, edit list...) still close with ✕ and Esc. The fix for all: a click listener
-  on each `.modal` in `modal.js`. Also on phones the site header stays above the backdrop, so a tap on it navigates.
 - **`SecurityChainIntegrationTest` can fail at random** (seen once, 2026-11-24, searchyear branch; passed on the re-run):
   "posts still need the CSRF token" got `/login?error=true` when signing in. Likely cause: each test signs in from
   `198.51.100.(nanoTime % 250)`, so two tests can share an address, and the lockout test's wrong passwords then count
@@ -112,6 +106,14 @@ Problems found while building and running the fork: what happened, the cause, an
   the JS-disabled tab, not an app error; until it is found, run the suite under `timeout` and check the log's last line.
 
 ## Fixed
+
+- **Tapping outside didn't close menus and sheets on an iPhone** (found 2026-12-06 in WebKit, confirmed by the 2026-12-07
+  audit): every outside-close listened for `click` on `document`, and iPhone Safari only turns a tap into a click on something
+  clickable, so a tap on a dimmed backdrop or on plain page text did nothing (a tap on a poster closed the menu and opened the
+  title). Backdrops now listen for clicks themselves (`Taps.tappable`: every `.modal`, the poster chooser, the rate picker, the
+  title page's Seen menu), and the `<details>` menus (search / Discover / Watchlist bar menus, list Sort and "⋯") also close on
+  `ratelog:tap`, a tap measured from pointer events. The note that the site header stayed above the backdrop was not
+  reproduced (the backdrop covers it).
 
 - **Tapping the ☰ on an iPhone opened the title page** (audit, 2026-12-07): the poster ladder's ☰ was a plain `<span>`, and
   iPhone Safari sends a tap only to something clickable, so it went to the poster link under it instead of opening the "⋯"

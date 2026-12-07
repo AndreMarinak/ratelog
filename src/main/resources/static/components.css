@@ -210,6 +210,14 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
+  /* Fork (2026-12-07): the backdrop listens for clicks itself (modal.js, so a tap outside closes it on an iPhone); without
+     this a tap on it, or on plain text in the sheet, would flash Safari's grey tap highlight over the whole screen. The
+     sheet's own buttons and links keep theirs. */
+  -webkit-tap-highlight-color: transparent;
+
+  & > * {
+    -webkit-tap-highlight-color: initial;
+  }
 
   &.visible {
     opacity: 1;

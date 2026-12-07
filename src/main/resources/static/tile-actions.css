@@ -648,6 +648,8 @@ body:has(.list-tick-bar) .tile-toast {
   inset: 0;
   z-index: 1099;
   background: rgba(0, 0, 0, 0.55);
+  /* It listens for clicks itself (iPhone taps, modal.js): no grey flash over the screen. */
+  -webkit-tap-highlight-color: transparent;
 
   &[hidden] {
     display: none;
