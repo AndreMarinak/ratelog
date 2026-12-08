@@ -14,6 +14,19 @@
 - **Prefer new files over editing upstream files.** Model data for upstream pages is added with `@ControllerAdvice(assignableTypes = ...)` or interceptors instead of editing upstream controllers; templates get one `th:replace` include line per feature. Keeps upstream merges small.
 - **Parallel development in git worktrees** (`../ratelog-worktrees/<feature>`), one agent per feature, append-only `messages.properties` sections per feature, merged and tested on `master` one at a time.
 - **Browser tests live in the repo (`tools/uitest/`) and seed their own data** (user request 2026-11-23: "make sure this doesn't happen again with testing"). The walkthroughs used to live in a temp scratchpad (a reboot could wipe them) and leaned on leftover data (`/list/17`, titles that had to be rated or unrated, a token file), so they failed on a second run or another database. Now the runner makes its own API token (memory only), snapshots the account's ratings and statuses, seeds lists named `uitest <stamp> ...`, looks everything up by what it created, and at the end deletes those lists, puts every changed rating / status back and revokes the token. Trade-off: restored ratings get a new `createdAt`, so "Recently rated" order can shift after a run on a long-lived database. How to run it: [testing.md](../testing.md).
+- **The full matrix runs on a Linux box, one command from the laptop** (user, 2026-12-07: "We can run full test suites with
+  all things platforms on linux box"). `tools/boxmatrix/matrix.sh` ships the working tree over SSH (no push), builds there and
+  runs every suite in Chrome at 1440 / 1728 / 1536 @1.25 and in WebKit as iPhone 13 mini / 13 / 14 Pro Max, the WebKit tap
+  check and the release gates, in parallel (docs/testing.md "Full matrix on the Linux box"). Why this shape:
+  - **WebKit through a Puppeteer-shaped wrapper** (`tools/uitest/lib/pwcompat.js`) rather than porting the suites to
+    Playwright: about 3,000 lines of suites stay as they are and Chrome keeps running on Puppeteer exactly as before; the
+    wrapper keeps Puppeteer's semantics (any number of page-function arguments, clicks without actionability waits).
+  - **One app and one database per job**, because the suites share the account and its titles (a second suite run on the same
+    account would change titles under the first).
+  - **Started as memory allows**, not all at once: the box also runs other services that can hold most of its memory, and
+    8 jobs need up to about 15 GB, so an out-of-memory kill could hit someone else's process. Browser containers are capped
+    at 3 GB each.
+  - **The release-gate scripts moved into the repo** (`tools/uitest/gates/`) and seed their own data, like the suite.
 
 ## Deployment (Railway)
 

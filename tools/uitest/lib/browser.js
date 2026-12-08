@@ -2,7 +2,7 @@
 // Every suite step gets a `t` (test context) built by makeContext(); see docs/testing.md.
 const fs = require('fs');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
+const puppeteer = () => require('puppeteer-core'); // loaded only for --engine chrome
 
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
@@ -35,14 +35,53 @@ function chromePath() {
 const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const STEP_LIMIT_MS = 300000; // a step attempt longer than this is hung (navigation waits are 90 s)
 
 // Known noise that is not a bug: YouTube has no maxresdefault thumbnail for some trailers (the page falls back to
-// hqdefault), and browsers ask for /favicon.ico on their own.
-const IGNORED = [/maxresdefault/, /favicon\.ico/];
+// hqdefault), browsers ask for /favicon.ico on their own, and YouTube's player script errors when the next step cuts off the
+// trailer video it is streaming from googlevideo.com (WebKit reports the iframe's error as a page error; 2026-12-08).
+const IGNORED = [/maxresdefault/, /favicon\.ico/, /googlevideo\.com\/videoplayback/];
 const ignored = (text) => IGNORED.some((re) => re.test(text));
 
-async function launch() {
-  return puppeteer.launch({ executablePath: chromePath(), headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+// --engine (2026-12-07): `chrome` is Puppeteer + the installed Chrome (the default, unchanged); `webkit` is Playwright's
+// WebKit (Safari's engine, as on every iPhone) through lib/pwcompat.js, so the same suite code runs on it; `pw-chromium` is
+// Playwright's Chromium through the same wrapper (tells a wrapper difference from a WebKit one).
+const ENGINES = ['chrome', 'webkit', 'pw-chromium'];
+
+// Playwright context options per viewport. Phones use Playwright's device descriptors (Safari's visible viewport, touch,
+// scale factor, iOS user agent), so a WebKit phone is shorter than the Chrome one (iPhone 13: 390x664 instead of 390x844).
+const PW_DEVICES = { phone375: 'iPhone 13 Mini', phone390: 'iPhone 13', phone430: 'iPhone 14 Pro Max' };
+function playwrightOptions(vpName, devices) {
+  const vp = VIEWPORTS[vpName];
+  if (PW_DEVICES[vpName]) return { ...devices[PW_DEVICES[vpName]] };
+  const o = { viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor || 1 };
+  if (vp.isMobile) Object.assign(o, { isMobile: true, hasTouch: true, userAgent: PHONE_UA });
+  return o;
+}
+
+let engineInUse = 'chrome';
+
+async function launch(engine = 'chrome') {
+  if (!ENGINES.includes(engine)) throw new Error(`unknown engine ${engine} (known: ${ENGINES.join(', ')})`);
+  engineInUse = engine;
+  if (engine === 'chrome') {
+    return puppeteer().launch({ executablePath: chromePath(), headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  }
+  return require('./pwcompat').launchPlaywright(engine === 'webkit' ? 'webkit' : 'chromium');
+}
+
+/** A fresh browser context for viewport `vpName` (Playwright needs the device when the context is made). */
+async function newContext(browser, vpName) {
+  if (engineInUse === 'chrome') return browser.createBrowserContext();
+  return browser.createBrowserContext(playwrightOptions(vpName, browser._devices));
+}
+
+/** The viewport a page in this engine really has (WebKit phones: the device descriptor's). */
+function viewportFor(vpName) {
+  const vp = VIEWPORTS[vpName];
+  if (engineInUse === 'chrome' || !PW_DEVICES[vpName]) return vp;
+  const d = require('./pwcompat').loadPlaywright().devices[PW_DEVICES[vpName]];
+  return { width: d.viewport.width, height: d.viewport.height, deviceScaleFactor: d.deviceScaleFactor, isMobile: true, hasTouch: true };
 }
 
 class StepError extends Error {}
@@ -51,8 +90,8 @@ class StepError extends Error {}
  * Builds the per-viewport test context. `opts`: { base, outDir, suite, vpName, user, password, report, api, data }.
  */
 async function makeContext(browser, opts) {
-  const vp = VIEWPORTS[opts.vpName];
-  if (!vp) throw new Error(`unknown viewport ${opts.vpName} (known: ${Object.keys(VIEWPORTS).join(', ')})`);
+  if (!VIEWPORTS[opts.vpName]) throw new Error(`unknown viewport ${opts.vpName} (known: ${Object.keys(VIEWPORTS).join(', ')})`);
+  const vp = viewportFor(opts.vpName);
   const page = await browser.newPage();
   await page.setViewport(vp);
   if (vp.isMobile) {
@@ -72,7 +111,11 @@ async function makeContext(browser, opts) {
       const where = (m.location() && m.location().url) || '';
       add(`console: ${m.text()}${where ? ' @ ' + where.replace(BASE, '') : ''}`);
     });
-    p.on('pageerror', (e) => add(`pageerror: ${e.message}`));
+    // The script the error came from (first URL in its stack), so a third-party one (e.g. YouTube's player) shows as such.
+    p.on('pageerror', (e) => {
+      const src = (String(e.stack || '').match(/https?:\/\/[^\s)]+/) || [])[0];
+      add(`pageerror: ${e.message}${src ? ' @ ' + src.replace(BASE, '') : ''}`);
+    });
     p.on('response', (r) => { if (r.status() >= 400) add(`HTTP ${r.status()} ${r.url().replace(BASE, '')}`); });
     p.on('dialog', async (d) => { await d.accept().catch(() => {}); });
   };
@@ -119,11 +162,16 @@ async function makeContext(browser, opts) {
       await p.goto(BASE + url, { waitUntil: 'networkidle2', timeout: 90000 });
     },
 
-    /** Screenshot named <viewport>-<nn>-<name>.png under <out>/<suite>/. Waits for fonts and two frames, not a fixed sleep. */
+    /**
+     * Screenshot named <viewport>-<nn>-<name>.png under <out>/<suite>/. Waits for fonts and two frames, not a fixed sleep.
+     * Each wait is capped at 3 s: in a WebKit page with JavaScript off, animation frames and timers never fire, so the
+     * frame wait never settled and hung the run (2026-12-07).
+     */
     async shot(name, fullPage = false, p = page) {
       shotNo += 1;
-      await p.evaluate(() => document.fonts && document.fonts.ready).catch(() => {});
-      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+      const capped = (pr) => Promise.race([pr.catch(() => {}), sleep(3000)]);
+      await capped(p.evaluate(() => document.fonts && document.fonts.ready));
+      await capped(p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
       await sleep(250); // let a CSS transition (toast / sheet) settle
       const file = `${opts.vpName}-${String(shotNo).padStart(2, '0')}-${name.replace(/[^a-z0-9-]+/gi, '-').slice(0, 50)}.png`;
       await p.screenshot({ path: path.join(outDir, file), fullPage });
@@ -211,7 +259,10 @@ async function makeContext(browser, opts) {
     },
     _lastToast: '',
 
-    /** Runs one step: OK / FAIL line, console + HTTP problems fail it, one retry on a timeout. */
+    /**
+     * Runs one step: OK / FAIL line, console + HTTP problems fail it, one retry on a timeout. A step still running after
+     * STEP_LIMIT_MS is failed as hung (not retried), so one stuck promise costs minutes instead of the whole run (2026-12-07).
+     */
     async step(name, fn, stepOpts = {}) {
       let note;
       let error = null;
@@ -219,8 +270,11 @@ async function makeContext(browser, opts) {
       for (let attempt = 1; attempt <= 2; attempt++) {
         const before = problems.length;
         allow = stepOpts.allow || null;
+        let watchdog;
         try {
-          note = await fn();
+          note = await Promise.race([fn(), new Promise((_, reject) => {
+            watchdog = setTimeout(() => reject(new StepError(`still running after ${STEP_LIMIT_MS / 1000}s (hung)`)), STEP_LIMIT_MS);
+          })]);
           error = null;
           const extra = problems.slice(before);
           if (extra.length) error = new StepError('console/HTTP problems: ' + extra.join(' | '));
@@ -236,6 +290,7 @@ async function makeContext(browser, opts) {
           }
           break;
         } finally {
+          clearTimeout(watchdog);
           allow = null;
         }
       }
@@ -264,4 +319,4 @@ async function makeContext(browser, opts) {
   return t;
 }
 
-module.exports = { VIEWPORTS, launch, makeContext, sleep, StepError, chromePath };
+module.exports = { VIEWPORTS, ENGINES, launch, newContext, makeContext, sleep, StepError, chromePath };

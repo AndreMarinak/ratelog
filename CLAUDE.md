@@ -124,6 +124,7 @@ the testing afterwards ("prioritize the testing and UI for iphone and laptop, pu
 4. **After the push:** the full walkthrough suite `node tools/uitest/run.js --base http://localhost:PORT` (all suites, 1440 / 390 /
    375 = iPhone 13 mini; the user's devices are iPhone 13 and newer and MacBooks from the last 5 years, docs/testing.md; it seeds and cleans up its own data, `--suite home,seen` to narrow it) and any other checks (other widths, unchanged pages).
    A failure there is fixed straight away in a follow-up push and logged in `docs/bugs-and-issues.md`.
+   **Fast way to run step 4:** `tools/boxmatrix/matrix.sh` builds and runs every suite in Chrome (1440 / 1728 / 1536 @1.25) and WebKit (iPhone 13 mini / 13 / 14 Pro Max), the tap check and the release gates on the Linux box in about 10 minutes (docs/testing.md "Full matrix on the Linux box").
 5. Write the update note for the user (2026-12-06). There is ONE file, `../Movies/H-MMAM/PM_YYYY-MM-DD_UPDATES.md`
    (e.g. `9-25PM_2026-12-06_UPDATES.md`).
    - Add an entry at its top, condensed and feature by feature: one bullet per feature (bold name, then one line on what it
