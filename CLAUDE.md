@@ -52,8 +52,10 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     **Only ever stop processes you started** (by the PID you launched, or `browser.close()`); never kill Chrome / java / node
     by name or command-line pattern: on 2026-11-24 one agent force-stopped every test Chrome on the machine and crashed the
     other agents' and the main session's suite runs.
-    **Secrets come from the git-ignored `.env`, never from a database:** the TMDB key is in the main repo's `.env`
-    (`TMDB_API_KEY=...`, user 2026-12-07: keep keys in a local env / git-ignored file). Start a local app with it loaded
+    **Secrets come from the git-ignored `.env`, never from a database:** the main repo's `.env` holds every key and password
+    (user 2026-12-07: "store passwords and keep api in env"): `TMDB_API_KEY` (the test key), `RATELOG_URL`, `RATELOG_TOKEN`
+    (andre, live), `RATELOG_ADMIN_TOKEN` (admin, live), `TMDB_TEST_USERNAME` / `_EMAIL` / `_PASSWORD` (the TMDB test account).
+    Read a value inside a script (`set -a; . .env`); never print one. Start a local app with it loaded
     (`set -a; . C:/Users/amari/Documents/GitHub/ratelog/.env; set +a` before `java -jar`; the app writes it into its own
     database on start). Never copy a key between databases, paste it into a command, `cat` / `SELECT` / echo it: on
     2026-12-07 an agent copying it between databases printed it in a failed insert's error message.
