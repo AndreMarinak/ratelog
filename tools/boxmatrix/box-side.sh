@@ -27,7 +27,7 @@ PG_IMAGE=postgres:18-alpine
 APP_XMX=512m
 JOB_TIMEOUT=3000
 KEEP_RUNS=5
-MAX_PARALLEL=8
+MAX_PARALLEL=6   # the box is shared: more at once raised the load past its 12 threads (2026-12-08)
 # Memory (MB): a job starts only while the estimates of the running jobs fit in what was free at the start minus
 # MEM_RESERVE_MB, and the box still has the job's estimate plus half the reserve free right now. Measured 2026-12-07: a
 # WebKit suite job (app + browser) about 2300, a Chrome one about 1700. Browser containers are capped at CONTAINER_MEM.

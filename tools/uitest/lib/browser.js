@@ -38,8 +38,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const STEP_LIMIT_MS = 300000; // a step attempt longer than this is hung (navigation waits are 90 s)
 
 // Known noise that is not a bug: YouTube has no maxresdefault thumbnail for some trailers (the page falls back to
-// hqdefault), and browsers ask for /favicon.ico on their own.
-const IGNORED = [/maxresdefault/, /favicon\.ico/];
+// hqdefault), browsers ask for /favicon.ico on their own, and YouTube's player script errors when the next step cuts off the
+// trailer video it is streaming from googlevideo.com (WebKit reports the iframe's error as a page error; 2026-12-08).
+const IGNORED = [/maxresdefault/, /favicon\.ico/, /googlevideo\.com\/videoplayback/];
 const ignored = (text) => IGNORED.some((re) => re.test(text));
 
 // --engine (2026-12-07): `chrome` is Puppeteer + the installed Chrome (the default, unchanged); `webkit` is Playwright's

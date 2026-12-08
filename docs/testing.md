@@ -108,7 +108,7 @@ tools/boxmatrix/matrix.sh --jobs webkit-390,gates --suite home,seen   # a subset
 | `taps` | `webkit-taps.js` on its four devices |
 | `gates` | the release gates (`tools/uitest/gates/`, below), one after another |
 
-**Time and memory:** a full run takes about 10 minutes (2026-12-08, three runs: 9.5 to 10.5 minutes; ship 10 s, build with the 1,918 unit tests 1 minute, each suite job 7 to 9 minutes, taps 2, gates 1; six jobs ran at once with 16 GB free, taps and gates started as the first two finished), against about 45 minutes for one suite run of three widths on the laptop. Jobs start longest first, as memory allows: a job starts only while the
+**Time and memory:** a full run takes about 10 minutes (2026-12-08, six runs: 9 to 11 minutes; ship 10 s, build with the 1,918 unit tests 1 minute, each suite job 7 to 9 minutes, taps 2, gates 1; six jobs at once, taps and gates as the first ones finish), against about 45 minutes for one suite run of three widths on the laptop. Jobs start longest first, at most 6 at once (the box is shared), as memory allows: a job starts only while the
 estimates of the running jobs (WebKit about 2.4 GB for app + browser, Chrome about 1.8 GB) fit in what was free at the start
 minus a reserve, and the box still has room right now, so other services on the box are never squeezed. Each browser
 container is capped at 3 GB.
@@ -154,7 +154,7 @@ Every suite must pass on a fresh database, on a database full of leftover data, 
 - **Steps never use fixed list ids or "whatever is in the database".** A title id is fine only if `reset()` put that title in
   the state the step expects. Dates move: the "upcoming" movie is taken from TMDB's coming-soon row at run time, not hard-coded.
 - Known noise is ignored centrally (`lib/browser.js` `IGNORED`): YouTube's missing `maxresdefault` thumbnails and
-  `favicon.ico`. Any other console error, page error or HTTP 4xx/5xx fails the step it happened in; a step that expects one
+  `favicon.ico`, and YouTube's player erroring on the trailer video (`googlevideo.com`) when the next step navigates away. Any other console error, page error or HTTP 4xx/5xx fails the step it happened in; a step that expects one
   passes `{ allow: /regex/ }`.
 
 ## Suites
@@ -181,6 +181,21 @@ user) and `secfix` (security headers / rate-limit / lockout checks). Several of 
 does not create yet.
 
 ## Status
+
+Full matrix on the Linux box (2026-12-08, `feat/boxmatrix` on master `f64d847a`): seven end-to-end runs. Build 1 minute, 1,918
+unit tests, 0 failures every time; Chrome 1440 / 1728 / 1536 130 steps each, WebKit 375 / 390 / 430 132 each, taps 47, gates 82.
+- Run 1: every WebKit job hung in `backnav`'s no-JS step until its time limit (fixed, [bugs-and-issues.md](bugs-and-issues.md#fixed)).
+- Run 2 (11m10s): Chrome, taps and gates all passed; WebKit failed on a wrapper gap (`overridePermissions`, fixed) and on the
+  `title` trailer check at 430, which fails the same way in Chrome (a fixed `< 260` px threshold; now a shape check).
+- Run 3 (9m27s): 914/915. One WebKit 390 page error, "NetworkError: A network error occurred.", in the step right after the
+  YouTube trailer player; the step's own checks passed and it did not come back. Page errors now name their source script.
+- Runs 4 (9m18s) and 5 (9m36s): the box lost TMDB for a few minutes ("No route to host", `ERR_NETWORK_CHANGED`: it is on
+  Wi-Fi), failing 6 and 1 TMDB-dependent steps; and once `listsuggest/win1536` "reload keeps the open grid" could not click
+  the 22nd tile (also retried once in run 2; a timing flake at 1536x730).
+- Run 6 (box part 9.5 minutes): 914/915; the one failure was that page error again (WebKit 430), now traced by its source to
+  YouTube's player (`googlevideo.com/videoplayback`: the trailer video cut off by the next step's navigation; WebKit reports
+  an iframe's errors as page errors, Puppeteer's Chrome doesn't). Ignored as known noise; parallelism capped at 6 (shared box).
+- **Run 7 (10m44s): all passed, 915/915 in 8 jobs, no retries** (build 59 s; suite jobs 7 to 8 minutes, taps 2, gates 1).
 
 iPhone taps (2026-12-07, `feat/b1taps` on master `0c94050`, fresh `ratelog_b1taps` database, port 8251): new WebKit tap
 check (`tools/uitest/webkit-taps.js`, above) **all passed** in WebKit iPhone 13, 13 mini (375) and 14 Pro Max (430) (14
