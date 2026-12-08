@@ -14,12 +14,13 @@ Use your own port and database so nothing else is disturbed:
 docker compose up -d postgres
 docker exec ratelog-postgres createdb -U postgres ratelog_mytest      # once
 mvn -B -ntp -DskipTests package                                         # clean package if Kotlin changed
-TMDB_API_KEY=... POSTGRES_DB=ratelog_mytest PORT=8125 java -jar target/ratelog-1.0-SNAPSHOT.jar
+set -a; . ./.env; set +a                                                # TMDB_API_KEY from the git-ignored .env
+POSTGRES_DB=ratelog_mytest PORT=8125 java -jar target/ratelog-1.0-SNAPSHOT.jar
 ```
 
-- The suites need a TMDB key (home rows, Discover, title pages). On this laptop it can be read from an existing test database:
-  `export TMDB_API_KEY="$(docker exec ratelog-postgres psql -U postgres -d ratelog_uitest -Atc "select value from general_config where key='tmdb_api_key'")"`
-  (pass it only through the environment; never print it).
+- The suites need a TMDB key (home rows, Discover, title pages). It lives in the main repo's git-ignored `.env`
+  (`TMDB_API_KEY=...`; agents in a worktree load `C:/Users/amari/Documents/GitHub/ratelog/.env`). The app writes it into its
+  database on start. Never copy it between databases or print it (2026-12-07: copying it printed it in an error).
 - A fresh database gets the default `admin` / `admin` login, which is what the suite uses.
 - Sign-in limits (2026-12-06): the suite signs in from one address, so it never meets the username-wide ceiling (50 failed
   sign-ins) or the slow-down (failures from *other* addresses). A test that wants to check them sends its own

@@ -52,9 +52,11 @@ Feature quality and the test rules below are never traded for tokens. These cut 
     **Only ever stop processes you started** (by the PID you launched, or `browser.close()`); never kill Chrome / java / node
     by name or command-line pattern: on 2026-11-24 one agent force-stopped every test Chrome on the machine and crashed the
     other agents' and the main session's suite runs.
-    **Copy secrets without printing them:** move a key or token between databases or into an env var in one step whose
-    output goes nowhere (a pipe straight into `psql`, or `$env:X = (...)` with no echo), never by pasting it into a
-    command, and never `SELECT` it to the screen. On 2026-12-07 a failed insert's error message printed the TMDB key.
+    **Secrets come from the git-ignored `.env`, never from a database:** the TMDB key is in the main repo's `.env`
+    (`TMDB_API_KEY=...`, user 2026-12-07: keep keys in a local env / git-ignored file). Start a local app with it loaded
+    (`set -a; . C:/Users/amari/Documents/GitHub/ratelog/.env; set +a` before `java -jar`; the app writes it into its own
+    database on start). Never copy a key between databases, paste it into a command, `cat` / `SELECT` / echo it: on
+    2026-12-07 an agent copying it between databases printed it in a failed insert's error message.
 15. **Fresh main session per day:** start from a short handoff (what's live, what's queued, open questions) instead of carrying
     a whole long conversation forward.
 16. **What the 2026-12-06 measurement showed** (69 agents + the main session since 2026-11-22): ~60% of the cost is re-reading
@@ -103,7 +105,8 @@ agent branches). Before every commit and push, check each file below and update 
 - `mvn -B -ntp test`: unit tests only, no DB needed (handlers tested with `src/test/kotlin/org/ratelog/test/InMemory*Repository` fakes and mockito-kotlin mocks of `TmdbClient`).
 - Use `mvn -B -ntp clean package` after merging branches: incremental Kotlin compiles keep stale classes (`NoSuchMethodError` in tests).
 - Run locally: `docker compose up -d postgres`, then `mvn -DskipTests package` and `POSTGRES_DB=<db> PORT=8085 java -jar target/ratelog-1.0-SNAPSHOT.jar`. Default login `admin` / `admin`. Use a separate database and port per agent.
-- TMDB key: set `TMDB_API_KEY` env var (v3 "API Key") on first start, or Admin > Configuration. Detail pages and title lookups need it.
+- TMDB key: the `TMDB_API_KEY` env var (v3 "API Key"), which wins over Admin > Configuration on every start. Locally it's in the
+  git-ignored `.env` at the repo root (see rule 14). Unit tests don't need it; the browser suite and the gates do.
 
 ## Before every push (the user's rule: "don't compromise on tests")
 
