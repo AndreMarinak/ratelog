@@ -216,15 +216,15 @@ class StatsCalculatorTest {
     }
 
     @Test
-    fun `highest rated - score, then newest, at most ten, movies and shows together`() {
-        val movies = (1..12).map { StatsFixtures.movie(it, if (it <= 2) 9.5 else 5.0 + it * 0.1, "2026-01-%02dT12:00".format(it)) }
+    fun `highest rated - score, then newest, at most twelve, movies and shows together`() {
+        val movies = (1..14).map { StatsFixtures.movie(it, if (it <= 2) 9.5 else 5.0 + it * 0.1, "2026-01-%02dT12:00".format(it)) }
         val s = source(movies = movies, shows = listOf(StatsFixtures.show(99, showScore = 10.0, showAt = "2026-02-01T12:00")))
         val top = calc(s, StatsPeriod.Year(2026)).top
 
-        assertEquals(10, top.size)
+        assertEquals(12, top.size)
         assertEquals(MediaType.tvshow to 99, top[0].type to top[0].tmdbId)
         // Movies 1 and 2 tie at 9.5: the newer rating first.
-        assertEquals(listOf(2, 1, 12, 11), top.drop(1).take(4).map { it.tmdbId })
+        assertEquals(listOf(2, 1, 14, 13), top.drop(1).take(4).map { it.tmdbId })
     }
 
     @Test

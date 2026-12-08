@@ -121,7 +121,8 @@ data class Stats(
 
 /** Pure counting, so the rules (year boundaries, the TV rule, buckets) are tested without a database. */
 object StatsCalculator {
-    const val TOP_LIMIT = 10
+    /** 12 splits evenly at every width: 6 across on laptops, 4 on tablets, 3 on phones (user, 2026-12-07). */
+    const val TOP_LIMIT = 12
     const val GENRE_VERDICT_MIN = 3
     const val REWATCHED_LIMIT = 5
 

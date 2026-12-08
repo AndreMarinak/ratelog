@@ -43,9 +43,11 @@ on hold. Code: `org.ratelog.stats` (`StatsDAO`, `StatsRepository`, `StatsCalcula
 - **Top genres** (8 rows; a title counts in each genre; movie and TV genre ids stay separate, as TMDB has them) with your
   average, plus a one-liner "Most generous with X (★ 9.1), harshest on Y (★ 7.5)" among genres with at least 3 rated titles.
   **Decades** by release year, oldest first.
-- **Your highest rated:** the period's 10 best (score, then the most recent), as the app's usual poster tiles with the quick
+- **Your highest rated:** the period's 12 best (score, then the most recent), as the app's usual poster tiles with the quick
   actions (the ★ chip shows the period score; for a show rated by season that is the average of the seasons rated that
-  year), "#1 · 1994" under each. Two rows of five on desktop, three per row on phones.
+  year), "#1 · 1994" under each. 12 because it splits evenly at every width: two rows of six on laptops (1100px and up), three
+  rows of four on tablets, four rows of three on phones, full width like the cards above (2026-12-07; it was 10 in rows of
+  five capped at 960px, which on a laptop left a gap like a missing column and a lone poster on phones).
 - **Empty year:** "Nothing rated or marked seen in 2024 yet." with links to the newest year that has data and to All time.
 - **Charts are CSS bars, drawn server-side** (the CSP allows no chart libraries from CDNs): inline percentage heights /
   widths, count labels above the vertical bars (phones can't hover; native `title` tooltips with a mouse). Every chart is

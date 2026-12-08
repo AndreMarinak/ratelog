@@ -384,10 +384,16 @@
     gap: 10px;
   }
 
-  /* Ten posters as two rows of five. */
+  /* Twelve posters: three rows of four on tablets, two rows of six on laptops, full width like the cards above
+     (user, 2026-12-07: five columns capped at 960px left a gap that looked like a missing column). */
   .stats-top-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    max-width: 960px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .stats-top-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
