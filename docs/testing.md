@@ -52,6 +52,7 @@ node tools/uitest/run.js --base http://localhost:8125 --suite home,seen --viewpo
 | `--viewports` | `desktop,phone390,phone375` | `desktop` 1440x900, `laptop` 1280x720, `mac16` 1728x1000, `phone390` 390x844 @3x touch, `phone375` 375x812 @3x (iPhone 13 mini), `phone430` 430x932 @3x (Pro Max), `phone360` 360x740 @2x |
 | `--out` | `tools/uitest/screenshots/<stamp>/` | screenshots, one folder per suite, `<viewport>-<nn>-<name>.png` (failures: `...-FAIL-<step>.png`) |
 | `--user`, `--password` | `admin` / `admin` (or `UITEST_USER`, `UITEST_PASSWORD`) | the account the suite logs in as |
+| `--engine` | `chrome` | `chrome`: Puppeteer + the installed Chrome. `webkit`: Playwright's WebKit (Safari's engine) running the same suite code through `lib/pwcompat.js`; phones use Playwright's device descriptors (`phone375` = `iPhone 13 Mini`, `phone390` = `iPhone 13`, `phone430` = `iPhone 14 Pro Max`: Safari's visible height, e.g. 390x664, touch, @3x, iOS user agent). Needs `playwright-core` (`PLAYWRIGHT_CORE=<path>` or `NODE_PATH`) and an app started with `SESSION_COOKIE_SECURE=false`. `pw-chromium`: Playwright's Chromium through the same wrapper, to tell a wrapper difference from a WebKit one |
 
 **Devices to support (user, 2026-12-07): "iPhone 13+ and newer and any MacBooks from past 5 years".**
 - **iPhones:** 375 (13 mini) to 430/440 (Pro Max) wide.
@@ -196,12 +197,13 @@ Last verification (2026-11-23, master `7addbcf`, fresh `ratelog_uitests` databas
 full runs in a row, both **247/247** (home 58, seen 50, tilerate 54, title 21, recs 25, backnav 39), no retries, nothing
 skipped; each run's cleanup left the account with no ratings, statuses or `uitest` lists (the next run's snapshot read 0).
 
-## Safari (iPhone): not in the suite, checked before every push (`tools/uitest/webkit-taps.js` for taps)
+## Safari (iPhone): `--engine webkit`, the full matrix, and the release gate
 
-The suite drives Chrome; its phone viewports emulate an iPhone's size, touch and user agent, not Safari's layout engine. On
-2026-11-24 a WebKit-only layout bug (the poster "⋯" 12px from the corner, see [bugs-and-issues.md](bugs-and-issues.md#fixed))
-passed every check here and reached the user's iPhone. Until the suite gets a WebKit pass, check layout changes to posters,
-sheets and sticky bars in WebKit too: Playwright's WebKit with `devices['iPhone 13']` measures the same boxes (log in from Node
+The suite's default engine is Chrome; its phone viewports emulate an iPhone's size, touch and user agent, not Safari's layout
+engine. On 2026-11-24 a WebKit-only layout bug (the poster "⋯" 12px from the corner, see [bugs-and-issues.md](bugs-and-issues.md#fixed))
+passed every check here and reached the user's iPhone. Since 2026-12-07 the same suite runs in WebKit too (`--engine webkit`,
+above), and the full matrix on the Linux box runs it at 375 / 390 / 430 on every run. Before a push, still check layout
+changes to posters, sheets and sticky bars in WebKit: Playwright's WebKit with `devices['iPhone 13']` measures the same boxes (log in from Node
 and hand WebKit the session cookie with `addCookies`: WebKit on Windows drops the app's Secure cookie over plain http; or start
 the app with `SESSION_COOKIE_SECURE=false` to sign in through the page). Playwright's WebKit on Windows reports every cookie as
 `SameSite=None`, the session cookie too, so check SameSite in Chromium (2026-12-06).

@@ -2,7 +2,7 @@
 // Every suite step gets a `t` (test context) built by makeContext(); see docs/testing.md.
 const fs = require('fs');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
+const puppeteer = () => require('puppeteer-core'); // loaded only for --engine chrome
 
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
@@ -41,8 +41,45 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IGNORED = [/maxresdefault/, /favicon\.ico/];
 const ignored = (text) => IGNORED.some((re) => re.test(text));
 
-async function launch() {
-  return puppeteer.launch({ executablePath: chromePath(), headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+// --engine (2026-12-07): `chrome` is Puppeteer + the installed Chrome (the default, unchanged); `webkit` is Playwright's
+// WebKit (Safari's engine, as on every iPhone) through lib/pwcompat.js, so the same suite code runs on it; `pw-chromium` is
+// Playwright's Chromium through the same wrapper (tells a wrapper difference from a WebKit one).
+const ENGINES = ['chrome', 'webkit', 'pw-chromium'];
+
+// Playwright context options per viewport. Phones use Playwright's device descriptors (Safari's visible viewport, touch,
+// scale factor, iOS user agent), so a WebKit phone is shorter than the Chrome one (iPhone 13: 390x664 instead of 390x844).
+const PW_DEVICES = { phone375: 'iPhone 13 Mini', phone390: 'iPhone 13', phone430: 'iPhone 14 Pro Max' };
+function playwrightOptions(vpName, devices) {
+  const vp = VIEWPORTS[vpName];
+  if (PW_DEVICES[vpName]) return { ...devices[PW_DEVICES[vpName]] };
+  const o = { viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor || 1 };
+  if (vp.isMobile) Object.assign(o, { isMobile: true, hasTouch: true, userAgent: PHONE_UA });
+  return o;
+}
+
+let engineInUse = 'chrome';
+
+async function launch(engine = 'chrome') {
+  if (!ENGINES.includes(engine)) throw new Error(`unknown engine ${engine} (known: ${ENGINES.join(', ')})`);
+  engineInUse = engine;
+  if (engine === 'chrome') {
+    return puppeteer().launch({ executablePath: chromePath(), headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  }
+  return require('./pwcompat').launchPlaywright(engine === 'webkit' ? 'webkit' : 'chromium');
+}
+
+/** A fresh browser context for viewport `vpName` (Playwright needs the device when the context is made). */
+async function newContext(browser, vpName) {
+  if (engineInUse === 'chrome') return browser.createBrowserContext();
+  return browser.createBrowserContext(playwrightOptions(vpName, browser._devices));
+}
+
+/** The viewport a page in this engine really has (WebKit phones: the device descriptor's). */
+function viewportFor(vpName) {
+  const vp = VIEWPORTS[vpName];
+  if (engineInUse === 'chrome' || !PW_DEVICES[vpName]) return vp;
+  const d = require('./pwcompat').loadPlaywright().devices[PW_DEVICES[vpName]];
+  return { width: d.viewport.width, height: d.viewport.height, deviceScaleFactor: d.deviceScaleFactor, isMobile: true, hasTouch: true };
 }
 
 class StepError extends Error {}
@@ -51,8 +88,8 @@ class StepError extends Error {}
  * Builds the per-viewport test context. `opts`: { base, outDir, suite, vpName, user, password, report, api, data }.
  */
 async function makeContext(browser, opts) {
-  const vp = VIEWPORTS[opts.vpName];
-  if (!vp) throw new Error(`unknown viewport ${opts.vpName} (known: ${Object.keys(VIEWPORTS).join(', ')})`);
+  if (!VIEWPORTS[opts.vpName]) throw new Error(`unknown viewport ${opts.vpName} (known: ${Object.keys(VIEWPORTS).join(', ')})`);
+  const vp = viewportFor(opts.vpName);
   const page = await browser.newPage();
   await page.setViewport(vp);
   if (vp.isMobile) {
@@ -264,4 +301,4 @@ async function makeContext(browser, opts) {
   return t;
 }
 
-module.exports = { VIEWPORTS, launch, makeContext, sleep, StepError, chromePath };
+module.exports = { VIEWPORTS, ENGINES, launch, newContext, makeContext, sleep, StepError, chromePath };
