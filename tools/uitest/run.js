@@ -9,7 +9,7 @@
 // NODE_PATH); the app must then run with SESSION_COOKIE_SECURE=false (WebKit drops the Secure cookie over plain http).
 const fs = require('fs');
 const path = require('path');
-const { launch, newContext, makeContext, VIEWPORTS, ENGINES } = require('./lib/browser');
+const { launch, newContext, makeContext, sleep, VIEWPORTS, ENGINES } = require('./lib/browser');
 const { createToken, revokeTokens, makeApi, snapshot, restore, deleteLists } = require('./lib/api');
 
 // Run order; a name only counts once its suites/<name>.js exists.
@@ -61,10 +61,20 @@ function stamp() {
   fs.mkdirSync(out, { recursive: true });
   console.log(`Ratelog walkthrough ${prefix} against ${args.base}; suites ${suiteNames.join(',')}; viewports ${vps.join(',')}; engine ${args.engine}; screenshots ${out}`);
 
-  const browser = await launch(args.engine);
+  let browser = await launch(args.engine);
   const ctxOpts = { base: args.base, outDir: out, user: args.user, password: args.password };
   const adminCtx = await newContext(browser, 'desktop');
-  const admin = await makeContext(adminCtx, { ...ctxOpts, suite: 'setup', vpName: 'desktop' });
+  let admin = await makeContext(adminCtx, { ...ctxOpts, suite: 'setup', vpName: 'desktop' });
+  // A browser that crashed or was closed is replaced before the next suite (and before cleanup), with a signed-in admin
+  // page for the token, so one crash fails its own step instead of every later suite (2026-12-07).
+  async function ensureBrowser() {
+    if (browser.connected !== false) return;
+    console.log('the browser closed or crashed: starting a new one');
+    browser = await launch(args.engine);
+    admin = await makeContext(await newContext(browser, 'desktop'), { ...ctxOpts, suite: 'setup', vpName: 'desktop' });
+    await admin.login();
+  }
+  const closeBrowser = () => Promise.race([browser.close().catch(() => {}), sleep(20000)]);
   const summary = [];
   let api = null;
   let before = null;
@@ -78,11 +88,11 @@ function stamp() {
       if (api) notes.push(`${await deleteLists(api, prefix)} lists deleted`);
       if (api && before) notes.push(`${await restore(api, before)} titles restored`);
     } catch (e) { notes.push(`CLEANUP FAILED: ${e.message}`); }
-    try { notes.push(`${await revokeTokens(admin, prefix)} token revoked`); } catch (e) { notes.push(`TOKEN REVOKE FAILED: ${e.message}`); }
+    try { await ensureBrowser(); notes.push(`${await revokeTokens(admin, prefix)} token revoked`); } catch (e) { notes.push(`TOKEN REVOKE FAILED: ${e.message}`); }
     console.log(`cleanup: ${notes.join(', ')}`);
     return notes.every((n) => !/FAILED/.test(n));
   }
-  process.on('SIGINT', async () => { console.log('\ninterrupted: cleaning up'); await cleanup(); await browser.close().catch(() => {}); process.exit(130); });
+  process.on('SIGINT', async () => { console.log('\ninterrupted: cleaning up'); await cleanup(); await closeBrowser(); process.exit(130); });
 
   let failed = 0;
   let cleanOk = false;
@@ -113,6 +123,7 @@ function stamp() {
             results.push({ ok: false });
             continue;
           }
+          await ensureBrowser();
           const bctx = await newContext(browser, vpName);
           const t = await makeContext(bctx, { ...ctxOpts, suite: name, vpName, api, data: { ...data, prefix, shared: env.shared } });
           try { await suite.run(t); } catch (e) {
@@ -133,7 +144,7 @@ function stamp() {
     failed += 1;
   } finally {
     cleanOk = await cleanup();
-    await browser.close().catch(() => {});
+    await closeBrowser();
   }
   console.log('\n' + summary.join('\n'));
   console.log(failed || !cleanOk ? `FAILED (${failed} failing steps${cleanOk ? '' : ', cleanup incomplete'})` : 'ALL PASSED');

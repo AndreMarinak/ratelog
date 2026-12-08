@@ -6,7 +6,7 @@ The decisions live in topic files under `docs/decisions/`. Find files in [code-m
 
 ## Topics
 
-- [Product, conventions and deploy](decisions/platform-and-deploy.md): why this is a Ratelog fork, migration numbering (`V1000+`), worktrees and tests, and the Railway deployment settings, including gzip and content-hashed, year-long cached static files (2026-12-07).
+- [Product, conventions and deploy](decisions/platform-and-deploy.md): why this is a Ratelog fork, migration numbering (`V1000+`), worktrees and tests, the full test matrix on a Linux box (2026-12-07), and the Railway deployment settings, including gzip and content-hashed, year-long cached static files (2026-12-07).
 - [API and external data](decisions/api-and-external-data.md): the `/api/v1` security chain, tokens, batch import and title matching, plus the MDBList scores and the Rotten Tomatoes link.
 - [Security and limits](decisions/security-and-limits.md): the 2026-12-07 per-account TMDB slots (lazy rows apart from pages, a per-account share of the budget), the 2026-12-07 API token safety pass (a new password revokes tokens, admin revoke-all, assistant rules in the guide, request body cap, official names locked, password to create a token, one reading of a username for the sign-in lock), the 2026-12-06 limits pass (one TMDB budget, no TMDB calls in transactions, sign-in lock per account and address with known devices, client address strategy, per-account API limits, list item cap) and the 2026-11-23 hardening pass (sessions, sign-in throttling, rate limits, import limits, headers, cookies, pinned dependencies).
 - [Ratings](decisions/ratings.md): quick ratings, tags, the Ratings tab and its filters, TV ratings by season, movie ratings saving in place, and ratings loading as you scroll.

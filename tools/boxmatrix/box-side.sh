@@ -8,7 +8,8 @@
 #
 # The run dir is <box dir>/runs/<id> with the source unpacked in <run dir>/src. Optional settings in <box dir>/box.conf
 # (shell variables, kept on the box): MVN, M2_REPO, ENV_FILE (holds TMDB_API_KEY), NAME_PREFIX, PORT_FROM, PG_PORT_FROM,
-# PW_IMAGE, PG_IMAGE, APP_XMX, JOB_TIMEOUT, KEEP_RUNS.
+# PW_IMAGE, PG_IMAGE, APP_XMX, JOB_TIMEOUT, KEEP_RUNS, MAX_PARALLEL, MEM_RESERVE_MB, MEM_WEBKIT_MB, MEM_CHROME_MB,
+# MEM_OTHER_MB, CONTAINER_MEM.
 set -u
 RUN="$(cd "$1" && pwd)"; shift
 SRC="$RUN/src"
@@ -23,9 +24,18 @@ PORT_FROM=8300
 PG_PORT_FROM=5600
 PW_IMAGE=mcr.microsoft.com/playwright:v1.62.1-noble
 PG_IMAGE=postgres:18-alpine
-APP_XMX=640m
+APP_XMX=512m
 JOB_TIMEOUT=3000
 KEEP_RUNS=5
+MAX_PARALLEL=8
+# Memory (MB): a job starts only while the estimates of the running jobs fit in what was free at the start minus
+# MEM_RESERVE_MB, and the box still has the job's estimate plus half the reserve free right now. Measured 2026-12-07: a
+# WebKit suite job (app + browser) about 2300, a Chrome one about 1700. Browser containers are capped at CONTAINER_MEM.
+MEM_RESERVE_MB=3000
+MEM_WEBKIT_MB=2400
+MEM_CHROME_MB=1800
+MEM_OTHER_MB=2000
+CONTAINER_MEM=3g
 # shellcheck disable=SC1091
 [ -f "$BOX_DIR/box.conf" ] && . "$BOX_DIR/box.conf"
 
@@ -42,14 +52,14 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# name | kind | what it runs
+# name | kind | what it runs; started in this order (the longest first) as memory allows
 ALL_JOBS="
-chrome-1440|suite|--engine chrome --viewports desktop
-chrome-1728|suite|--engine chrome --viewports mac16
-chrome-1536|suite|--engine chrome --viewports win1536
 webkit-375|suite|--engine webkit --viewports phone375
 webkit-390|suite|--engine webkit --viewports phone390
 webkit-430|suite|--engine webkit --viewports phone430
+chrome-1440|suite|--engine chrome --viewports desktop
+chrome-1728|suite|--engine chrome --viewports mac16
+chrome-1536|suite|--engine chrome --viewports win1536
 taps|taps|--devices ip13,ip375,ip430,laptop
 gates|gates|official-back official-grid asset-sweep
 "
@@ -184,7 +194,7 @@ run_job() {
     esac
     local cname="${NAME_PREFIX}${name}-$RUN_ID"
     echo "$cname" > "$dir/container"
-    timeout "$JOB_TIMEOUT" docker run --rm --name "$cname" --network host --shm-size=1g \
+    timeout "$JOB_TIMEOUT" docker run --rm --name "$cname" --network host --shm-size=1g --memory "$CONTAINER_MEM" \
       --user "$(id -u):$(id -g)" -e HOME=/tmp -e NODE_PATH=/deps/node_modules \
       -v "$SRC:/src:ro" -v "$DEPS:/deps:ro" -v "$dir/out:/out" "$PW_IMAGE" \
       bash -c "export CHROME_PATH=\$(ls -d /ms-playwright/chromium-*/chrome-linux*/chrome | head -1); $cmd" > "$dir/test.log" 2>&1
@@ -201,17 +211,41 @@ run_job() {
   log "done $name: $(python3 "$SRC/tools/boxmatrix/summary.py" --one "$dir")"
 }
 
-for line in "${JOBS[@]}"; do
-  IFS='|' read -r name kind what <<< "$line"
-  mkdir -p "$RUN/jobs/$name"
-  echo "$kind" > "$RUN/jobs/$name/kind"
-  echo "$what" > "$RUN/jobs/$name/what"
-  free_port "$PORT_FROM" > "$RUN/jobs/$name/port"   # a function with a redirect runs in this shell, so TAKEN grows
-  log "start $name on :$(cat "$RUN/jobs/$name/port") ($what)"
-  run_job "$name" "$kind" "$what" &
-  PIDS+=($!)
+mem_avail() { awk '/^MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; }
+est_mb() { case "$1" in webkit-*) echo "$MEM_WEBKIT_MB" ;; chrome-*) echo "$MEM_CHROME_MB" ;; *) echo "$MEM_OTHER_MB" ;; esac; }
+BUDGET=$(( $(mem_avail) - MEM_RESERVE_MB ))
+log "memory: $(mem_avail) MB free, $BUDGET MB for jobs; at most $MAX_PARALLEL at once"
+declare -A EST=()   # pid -> memory estimate of a running job
+USED=0
+QUEUE=("${JOBS[@]}")
+WAITED=0
+while [ ${#QUEUE[@]} -gt 0 ] || [ ${#EST[@]} -gt 0 ]; do
+  for pid in "${!EST[@]}"; do   # reap finished jobs
+    if ! kill -0 "$pid" 2>/dev/null; then wait "$pid" 2>/dev/null; USED=$((USED - EST[$pid])); unset "EST[$pid]"; fi
+  done
+  if [ ${#QUEUE[@]} -gt 0 ]; then
+    IFS='|' read -r name kind what <<< "${QUEUE[0]}"
+    need=$(est_mb "$name")
+    if [ ${#EST[@]} -eq 0 ] || { [ ${#EST[@]} -lt "$MAX_PARALLEL" ] && [ $((USED + need)) -le "$BUDGET" ] \
+        && [ "$(mem_avail)" -ge $((need + MEM_RESERVE_MB / 2)) ]; }; then
+      mkdir -p "$RUN/jobs/$name"
+      echo "$kind" > "$RUN/jobs/$name/kind"
+      echo "$what" > "$RUN/jobs/$name/what"
+      free_port "$PORT_FROM" > "$RUN/jobs/$name/port"   # a function with a redirect runs in this shell, so TAKEN grows
+      log "start $name on :$(cat "$RUN/jobs/$name/port") ($what)$( [ $WAITED -gt 0 ] && echo ", after waiting ${WAITED}s for memory")"
+      run_job "$name" "$kind" "$what" &
+      PIDS+=($!)
+      EST[$!]=$need
+      USED=$((USED + need))
+      QUEUE=("${QUEUE[@]:1}")
+      WAITED=0
+      sleep 2
+      continue
+    fi
+  fi
+  sleep 5
+  [ ${#QUEUE[@]} -gt 0 ] && WAITED=$((WAITED + 5))
 done
-for p in "${PIDS[@]}"; do wait "$p"; done
 
 # ---------- 4. summary ----------
 echo

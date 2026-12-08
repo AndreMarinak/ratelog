@@ -107,6 +107,13 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **The suite hung for 50 minutes in WebKit on the no-JavaScript step** (box matrix, 2026-12-07; test tooling, not the app):
+  `t.shot()` waited for two animation frames with `page.evaluate(() => new Promise(r => requestAnimationFrame(...)))`. In a
+  WebKit page with JavaScript off, animation frames and timers never fire (Chrome still runs them), so the promise never
+  settled; at the job's time limit Docker's stop signal made Playwright close the browser and every later suite failed with
+  "browser has been closed". Fix: the waits in `t.shot()` are capped at 3 s, every step attempt is failed as hung after 5
+  minutes, `run.js` starts a new browser when one died (before the next suite and before cleanup) and caps `browser.close()`.
+
 - **A show rated as a whole still offered "Mark as not seen" on its poster** (audit, 2026-12-07): the poster's view never knew
   a show's score was a whole-show one, so its Seen wasn't locked; the chooser offered "Mark as not seen" (the server then
   refused it with a toast) and the eye read "Seen (tap to unmark)". `TileMarks.seenLocked()` now locks it from the page's one

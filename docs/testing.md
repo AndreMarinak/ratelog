@@ -3,8 +3,10 @@
 Two layers:
 
 1. **Unit tests** (`mvn -B -ntp test`, no database): handlers with the in-memory fakes. See CLAUDE.md "Build and test".
-2. **Browser walkthroughs** (`tools/uitest/`): Puppeteer drives a real Chrome against a running app, at desktop and phone
-   widths, and checks that each screen works end to end with no console errors, no failed requests and no sideways scroll.
+2. **Browser walkthroughs** (`tools/uitest/`): Puppeteer drives a real Chrome (or Playwright's WebKit, `--engine webkit`)
+   against a running app, at desktop and phone widths, and checks that each screen works end to end with no console errors,
+   no failed requests and no sideways scroll. Plus the WebKit tap check and the release gates, and the full matrix that runs
+   all of them on the Linux box (below).
 
 ## Run the app for tests
 
@@ -74,6 +76,65 @@ every token mid-run broke a running suite on 2026-12-07; prefer deleting by name
 `docker exec ratelog-postgres psql -U postgres -d <test db> -c "delete from api_tokens where user_id=1;"`. Check scripts must
 revoke every token they create, even when they fail (`finally`).
 
+## Full matrix on the Linux box (`tools/boxmatrix/`, 2026-12-07)
+
+User, 2026-12-07: "We can run full test suites with all things platforms on linux box." One command from the laptop (Git
+Bash, or any bash with `ssh`, `git`, `tar`, `gzip`) builds and tests the working tree on a Linux box over SSH, every browser and
+width in parallel, and leaves nothing running there:
+
+```bash
+export RATELOG_BOX=<ssh host> RATELOG_BOX_DIR=<folder on the box, relative to its home>   # values: the private notes
+tools/boxmatrix/matrix.sh                                     # jar with all unit tests, then every job
+tools/boxmatrix/matrix.sh --skip-tests                        # the jar with -DskipTests
+tools/boxmatrix/matrix.sh --jobs webkit-390,gates --suite home,seen   # a subset (--suite narrows the suite jobs)
+```
+
+1. **Ships** the working tree as `git add -A` would see it (tracked and new files, LF line endings, ignored files left out;
+   your own index is untouched) with `git archive | gzip | ssh` to `<box dir>/runs/<id>/src`. Nothing is pushed anywhere.
+2. **Builds and runs on the box:** `box-side.sh`, started with `nohup` and a 70-minute limit (no SSH session stays open),
+   builds the jar (`mvn clean package`, all unit tests unless `--skip-tests`; a failed build stops the run), then starts the
+   jobs. Each job gets **its own app** (own port, `SESSION_COOKIE_SECURE=false` for WebKit, the TMDB key from the box's env
+   file) and **its own fresh database** (one Postgres container, one database per job, `admin` / `admin`), because the suites
+   share the account and its titles. Browsers run in Playwright's Docker image (Chrome and WebKit with their libraries;
+   nothing installed on the box).
+3. **Follows** the box's log every 15 seconds and prints each job's result as it finishes, then the summary table. Ctrl-C
+   stops the run on the box, which cleans up.
+4. **Fetches** the logs and screenshots and exits non-zero on any failure (a failed build, step, crash or timeout).
+
+| Job | Runs |
+|---|---|
+| `webkit-375` / `webkit-390` / `webkit-430` | every suite in WebKit (`--engine webkit`) as `iPhone 13 Mini` / `iPhone 13` / `iPhone 14 Pro Max` |
+| `chrome-1440` / `chrome-1728` / `chrome-1536` | every suite in Chrome: `desktop` 1440x900 (MacBook Air), `mac16` 1728x1000 (16-inch MacBook Pro), `win1536` 1536x730 @1.25 (the user's Windows laptop) |
+| `taps` | `webkit-taps.js` on its four devices |
+| `gates` | the release gates (`tools/uitest/gates/`, below), one after another |
+
+**Time and memory:** a full run takes about 10 minutes (2026-12-08, three runs: 9.5 to 10.5 minutes; ship 10 s, build with the 1,918 unit tests 1 minute, each suite job 7 to 9 minutes, taps 2, gates 1; six jobs ran at once with 16 GB free, taps and gates started as the first two finished), against about 45 minutes for one suite run of three widths on the laptop. Jobs start longest first, as memory allows: a job starts only while the
+estimates of the running jobs (WebKit about 2.4 GB for app + browser, Chrome about 1.8 GB) fit in what was free at the start
+minus a reserve, and the box still has room right now, so other services on the box are never squeezed. Each browser
+container is capped at 3 GB.
+
+**Results** land in `tools/uitest/screenshots/box-<id>/` on the laptop: `summary.txt`, `matrix.log`, `build.log`, and per job
+`jobs/<job>/test.log` (the runner's own output), `jobs/<job>/app.log`, the failure screenshots (`*FAIL*.png`) and all tap /
+gate screenshots (`--fetch all`: every screenshot; `--fetch none`: nothing). The box keeps its last 5 runs in
+`<box dir>/runs/`.
+
+**Reading a failure:** the table lists each failing step as `<suite/viewport>: <step>` under its job. The full line (reason,
+retry) is in `jobs/<job>/test.log`, its screenshot in `jobs/<job>/out/<suite>/<viewport>-NN-FAIL-<step>.png`. A step that
+fails in a WebKit job but passes in Chrome at a similar width is a Safari difference: rerun it with `--engine pw-chromium`
+(same wrapper, Chromium) to rule out the wrapper, then treat it as an iPhone bug. A job with `exit N` and no failing step
+crashed or hit its time limit: read the end of its `test.log` and `app.log`.
+
+**Box setup:** Docker, Java 21, Python 3, Maven, `ss` and `curl`; an env file with `TMDB_API_KEY` (mode 600, never printed).
+Optional `<box dir>/box.conf` (shell variables, kept on the box): `MVN`, `M2_REPO`, `ENV_FILE` (default `<box dir>/.env`),
+`NAME_PREFIX` (container names), `PORT_FROM` / `PG_PORT_FROM` (first ports tried; busy ones are skipped), `MAX_PARALLEL`,
+`MEM_RESERVE_MB`, `MEM_WEBKIT_MB`, `MEM_CHROME_MB`, `CONTAINER_MEM`, `APP_XMX`, `JOB_TIMEOUT` (default 3000 s), `KEEP_RUNS`. The first
+run installs `puppeteer-core` (the version in `tools/uitest/package.json`) and `playwright-core` (the image's version) into
+`<box dir>/deps` with the image's npm.
+
+**Cleanup**, also on Ctrl-C, a stop signal or the time limit: apps stopped by their PIDs, containers removed by name (with
+their volumes), the Postgres container and with it every job database, and the build output. The Kotlin compile daemon is
+off for these builds (it stayed behind holding 3 GB). Nothing else on the box is touched.
+
 ## The self-seeding rule
 
 Every suite must pass on a fresh database, on a database full of leftover data, and on a second run in a row. So:
@@ -103,7 +164,7 @@ Every suite must pass on a fresh database, on a database full of leftover data, 
 | `home` | home rows, poster sharpness, row scroll, bookmark in place, header search (`/`), search Year menu (a decade keeps the menu open and filters the results, an exact year, "Type a year" with an invalid then a valid year, in place, one Back leaves), person page "Show appearances" switch (in place, Acting count grows, "Self" roles, tabs keep it), Discover rows / grid / load more / `/browse` redirect, title page actions + rate modal, add / remove from a list in place, official list mark (through the category dialog since 2026-12-06) / Lists tab / Discover row / unmark, Lists tab, list page back link + progress + tabs in place, phone bottom nav + menu sheet, nav links, Ratings tab switch + filters, tags hidden | two lists (Toy Story rated, Inside Out + WALL-E unseen; one public for the official step) |
 | `seen` | Upcoming badge (home, search, title page, list), home / Discover / search tiles Seen + Watchlist in place, Lion King's four actions, Seen -> "Rate it?" -> Skip, Watchlist on a seen title (no confirm, stays seen; 2026-11-24), quick rating from the nudge + locked Seen, Rate / Add to list sheets, follow bell (upcoming movie, returning vs ended show), TV Watching / Seen, /watchlist Remove + Undo, Seen / Watching move tiles, rewatch log (2026-11-24): Seen's menu on a seen title (Watched again in place, toast Undo; a rated movie's menu explains; Severance un-seen through "Mark as not seen"), To watch's Watched again (logs it, leaves To watch, Undo puts both back, Remove keeps it seen), counts read from the API before and after, list tick-off mode across tab swaps | watchlist (Up, Dune: Part Two, The Bear, The Last of Us, the upcoming movie), show statuses, Coco Watched, two lists Its reset clears Coco's rating and the whole-show scores of Severance and Breaking Bad (a whole-show score locks Seen, 2026-12-06). |
 | `tilerate` | tile star picker (sheet on phones), every copy updates, tiles fit their actions, Coming soon tiles have no star, add to list from a tile, edit / delete a quick rating from search, detailed rating -> title page edit modal, `?rate=detailed`, TV tile score links to seasons, Discover grid, watchlist rows + rating from the star, list page rate in place + progress, tick-off "Rate it?" prompt moving, ranking cards, To rate view, no-JS star link; **poster ladder** (2026-12-07): every poster shows at most one of ★ / eye / ☰ and the right one for its state, search (one title per rung, the ☰ label "On your watchlist", "In N of your lists", "On your watchlist and in N lists"), Home's trending row and Discover with titles seeded at run time, no ☰ in Home's Up next row, on your own list's posters or the watchlist, ☰ appearing and going in place from the poster's watchlist toggle and the list sheet | Matrix 8.5, Interstellar 9, Heat detailed, Toy Story + Inception seen unrated, The Bear S1 8, watchlist titles, a 10-title list, a one-title list and an empty "ladder" list (the ladder steps re-seed Matrix, Toy Story, Pulp Fiction, Dune: Part Two, Severance and Fight Club, and put run-time trending / Discover movies in each state) |
-| `title` | trailer thumbnail size on a movie and a show (fills the column on desktop, HD image or fallback; compact on phones), trailer modal, movie Rate modal in place (quick create, quick edit, detailed edit with bars, delete; panel score, Seen, toast, no reload), `?rate=edit` saving in place with the URL replaced, Delete rating in the movie editor in place (confirmation, API says gone, create mode has no delete), Delete rating for a TV season, 404 pages instead of a JSON 500 | The Incredibles rated 7.5, Breaking Bad season 1 rated 9, Parasite unrated with no status |
+| `title` | trailer thumbnail size on a movie and a show (fills the column on desktop, HD image or fallback; on phones a compact button: at most 60px tall and under 70% of the width), trailer modal, movie Rate modal in place (quick create, quick edit, detailed edit with bars, delete; panel score, Seen, toast, no reload), `?rate=edit` saving in place with the URL replaced, Delete rating in the movie editor in place (confirmation, API says gone, create mode has no delete), Delete rating for a TV season, 404 pages instead of a JSON 500 | The Incredibles rated 7.5, Breaking Bad season 1 rated 9, Parasite unrated with no status |
 | `recs` | series row and More like this: skeleton in the first HTML, lazy rows, order and current tile, poster sizes, Seen on a series tile and the page Seen button move the progress (desktop), bookmark in place + Seen hides it next visit (desktop), no series row for a film outside a collection, the upcoming movie's series entry, TV rows after the seasons, phone rows scroll inside | the Toy Story films unseen |
 | `backnav` | back link on title pages: Home for a direct open, Discover grid (URL + scroll restored), Discover row -> related -> related with the previous-title step, reload keeps it, browser Back restores the row, Search results, a list's name (tab + scroll kept), each page's own label, pending state from a title, no-JS Referer link, long names on one line | a 20-title Disney list with six titles unseen |
 | `sharelinks` | official list categories and share links (2026-12-06): `/lists/official` Series tab and All in place (URL replaced, no history entries), Discover's "Movie series in order" row, the Share button on a list (share sheet stubbed: URL, title, "3 movies · Ratelog"; without one: "Link copied"), and as a **signed-out visitor** (a fresh browser context, `t.newVisitor()`): the shared list read-only (Log in bar, no signed-in controls, ranks, lazy CDN posters, every card to `/login?next=`), its Open Graph tags and 1200x630 preview PNG, the visitor's Share, hidden / ordinary lists, a title page, Lists and Discover going to the login page, tap a title -> log in -> back on the list, `/lists/official` read-only with tabs and Share of the open tab; **private share links** (2026-12-07): the owner's Share on a private list makes a `/s/{token}` link and shows "Link sharing: On" in the menu, a visitor sees it read-only ("A list by ...", cards to `/login?next=/s/...`, `/list/{id}` still to the login page), New link kills the old link and Turn off the new one (both show the "turned off" page) | an official public "... Movies in Order" list (Series), a hidden official list, an ordinary public list, a private list (its link is turned off on reset) |
@@ -237,6 +298,28 @@ line per check, `results.txt` and screenshots in `tools/uitest/screenshots/webki
 The add-to-list sheet's backdrop tap is measured (half-way up the dimmed strip above the sheet), because the sheet grows
 with the account's list count: on `ratelog_uitest`'s admin (65 lists) its top sits at 53px on an iPhone 13, so a fixed
 point landed inside it. A full run (four devices) takes about 6 minutes. Playwright's browsers come from that `playwright-core` (never `npm ci` for it).
+
+### Release-gate checks (`tools/uitest/gates/`, 2026-12-07)
+
+The Playwright scripts that gated the 2026-12-07 releases, kept as reusable checks (they lived in a scratchpad that gets
+wiped). Each runs the laptop (Chrome 1536x730 @1.25) and WebKit iPhones, **seeds its own data** through the API (a
+`<gate> <stamp>` token made with the account password and revoked in `finally`; lists named `<gate> <stamp> ...`, deleted at
+the end), so it passes on a fresh database. Output: `[gate/device] OK|FAIL step` lines like the suite, `== gate: N/M passed`,
+`results.txt` and screenshots in `--out` (default `tools/uitest/screenshots/<gate>-<stamp>/`), exit code 1 on any failure.
+Shared plumbing: `lib/gate.js`.
+
+| Gate | Checks | Seeds |
+|---|---|---|
+| `official-back` | localized (English) titles on a list page, signed out and on a private `/s/` link; "← Official lists" from an official card kept through Mark seen, Done, a reload, Edit order and Edit list → Save, and back to the same tab; signed-out official cards are plain links; a control character before the user name never signs in. Laptop + iPhone 13 | an official public list (category `best`), a private list with a share link |
+| `official-grid` | Official lists' Sections \| Grid switch: Sections by default, Grid shows every official list, no sideways overflow, a reload keeps it, "← Official lists" leads back to the grid, no switch on a category tab, plain links signed out. Laptop, iPhone 13, 13 mini, laptop signed out | two official public lists (`best`, `genres`) |
+| `asset-sweep` | the login page is gzipped and links content-hashed files, a hashed file is cached a year, its plain URL still served (revalidated); 11 main pages on the laptop and iPhone 13 load only hashed JS / CSS, no static file fails, no console / CSP errors | one list (for `/list/{id}`) |
+
+```bash
+# app started with SESSION_COOKIE_SECURE=false (WebKit)
+PLAYWRIGHT_CORE=<path to playwright-core> timeout 900 node tools/uitest/gates/official-grid.js --base http://localhost:8251 [--out dir]
+```
+
+All three take about a minute together on the box.
 
 ## Add a step
 

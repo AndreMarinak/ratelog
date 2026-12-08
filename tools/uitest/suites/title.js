@@ -47,7 +47,9 @@ module.exports = {
         } else if (w >= 700) {
           assert(r.trailer <= 720 && r.trailer >= 300, `${tag}: not tablet size`);
         } else {
-          assert(r.trailer < 260, `${tag}: phone should keep the compact button`);
+          // The compact button grows with the screen (205 / 220 / 260 px at 375 / 390 / 430), so check its shape, not a
+          // fixed width: a short button, not a 16:9 thumbnail (2026-12-07: `< 260` failed at 430 in Chrome and WebKit).
+          assert(r.height <= 60 && r.trailer < w * 0.7, `${tag}: phone should keep the compact button`);
         }
         return tag;
       });

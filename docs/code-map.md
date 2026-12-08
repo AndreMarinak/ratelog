@@ -17,6 +17,10 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
 - **Migrations:** `src/main/resources/db/migration/V*.sql`. **Tests:** Test mirrors K package for package; fakes in `Test/test/`.
 - **Run one test class:** `C:/Users/amari/tools/apache-maven-3.9.11/bin/mvn -B -ntp test -Dtest=ToggleSeenHandlerTest` (no DB needed;
   after merging use `clean package`). Browser suites: `node tools/uitest/run.js --base http://localhost:PORT --suite seen`.
+- **Browser test tooling:** `tools/uitest/run.js` (runner, `--engine chrome|webkit`), `tools/uitest/lib/` (`browser.js` steps
+  and helpers, `api.js` seeding / snapshot, `pwcompat.js` the Puppeteer-shaped Playwright wrapper for WebKit, `gate.js` the
+  gates' plumbing), `suites/`, `webkit-taps.js`, `gates/` (release gates); `tools/boxmatrix/` (`matrix.sh` laptop side,
+  `box-side.sh`, `summary.py`) runs all of it on the Linux box. See [testing.md](testing.md).
 - API controllers are separate from the HTML ones and live under `K/api/<area>/Api*Controller.kt`, reusing the same handlers.
 
 ## Feature areas

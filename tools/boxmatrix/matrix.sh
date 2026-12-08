@@ -57,7 +57,7 @@ echo "shipped in $(since "$T0")"
 
 # ---------- 2. start ----------
 # `cd` on its own: in `cd x && nohup ... &` the whole list goes to the background and its shell keeps the SSH session open.
-"${SSH[@]}" "cd '$RUN' || exit 1; nohup timeout -k 120 $TOTAL_LIMIT bash src/tools/boxmatrix/box-side.sh . ${REMOTE_ARGS[*]} > matrix.log 2>&1 < /dev/null & echo \$! > '$RUN/matrix.pid'" \
+"${SSH[@]}" "cd '$RUN' || exit 1; nohup timeout -k 120 $TOTAL_LIMIT bash src/tools/boxmatrix/box-side.sh . ${REMOTE_ARGS[*]} > matrix.log 2>&1 < /dev/null & echo \$! > matrix.pid" \
   || { echo "could not start the run"; exit 2; }
 
 STOPPED=0

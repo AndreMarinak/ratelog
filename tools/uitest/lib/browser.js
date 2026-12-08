@@ -35,6 +35,7 @@ function chromePath() {
 const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const STEP_LIMIT_MS = 300000; // a step attempt longer than this is hung (navigation waits are 90 s)
 
 // Known noise that is not a bug: YouTube has no maxresdefault thumbnail for some trailers (the page falls back to
 // hqdefault), and browsers ask for /favicon.ico on their own.
@@ -109,7 +110,11 @@ async function makeContext(browser, opts) {
       const where = (m.location() && m.location().url) || '';
       add(`console: ${m.text()}${where ? ' @ ' + where.replace(BASE, '') : ''}`);
     });
-    p.on('pageerror', (e) => add(`pageerror: ${e.message}`));
+    // The script the error came from (first URL in its stack), so a third-party one (e.g. YouTube's player) shows as such.
+    p.on('pageerror', (e) => {
+      const src = (String(e.stack || '').match(/https?:\/\/[^\s)]+/) || [])[0];
+      add(`pageerror: ${e.message}${src ? ' @ ' + src.replace(BASE, '') : ''}`);
+    });
     p.on('response', (r) => { if (r.status() >= 400) add(`HTTP ${r.status()} ${r.url().replace(BASE, '')}`); });
     p.on('dialog', async (d) => { await d.accept().catch(() => {}); });
   };
@@ -156,11 +161,16 @@ async function makeContext(browser, opts) {
       await p.goto(BASE + url, { waitUntil: 'networkidle2', timeout: 90000 });
     },
 
-    /** Screenshot named <viewport>-<nn>-<name>.png under <out>/<suite>/. Waits for fonts and two frames, not a fixed sleep. */
+    /**
+     * Screenshot named <viewport>-<nn>-<name>.png under <out>/<suite>/. Waits for fonts and two frames, not a fixed sleep.
+     * Each wait is capped at 3 s: in a WebKit page with JavaScript off, animation frames and timers never fire, so the
+     * frame wait never settled and hung the run (2026-12-07).
+     */
     async shot(name, fullPage = false, p = page) {
       shotNo += 1;
-      await p.evaluate(() => document.fonts && document.fonts.ready).catch(() => {});
-      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+      const capped = (pr) => Promise.race([pr.catch(() => {}), sleep(3000)]);
+      await capped(p.evaluate(() => document.fonts && document.fonts.ready));
+      await capped(p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
       await sleep(250); // let a CSS transition (toast / sheet) settle
       const file = `${opts.vpName}-${String(shotNo).padStart(2, '0')}-${name.replace(/[^a-z0-9-]+/gi, '-').slice(0, 50)}.png`;
       await p.screenshot({ path: path.join(outDir, file), fullPage });
@@ -248,7 +258,10 @@ async function makeContext(browser, opts) {
     },
     _lastToast: '',
 
-    /** Runs one step: OK / FAIL line, console + HTTP problems fail it, one retry on a timeout. */
+    /**
+     * Runs one step: OK / FAIL line, console + HTTP problems fail it, one retry on a timeout. A step still running after
+     * STEP_LIMIT_MS is failed as hung (not retried), so one stuck promise costs minutes instead of the whole run (2026-12-07).
+     */
     async step(name, fn, stepOpts = {}) {
       let note;
       let error = null;
@@ -256,8 +269,11 @@ async function makeContext(browser, opts) {
       for (let attempt = 1; attempt <= 2; attempt++) {
         const before = problems.length;
         allow = stepOpts.allow || null;
+        let watchdog;
         try {
-          note = await fn();
+          note = await Promise.race([fn(), new Promise((_, reject) => {
+            watchdog = setTimeout(() => reject(new StepError(`still running after ${STEP_LIMIT_MS / 1000}s (hung)`)), STEP_LIMIT_MS);
+          })]);
           error = null;
           const extra = problems.slice(before);
           if (extra.length) error = new StepError('console/HTTP problems: ' + extra.join(' | '));
@@ -273,6 +289,7 @@ async function makeContext(browser, opts) {
           }
           break;
         } finally {
+          clearTimeout(watchdog);
           allow = null;
         }
       }

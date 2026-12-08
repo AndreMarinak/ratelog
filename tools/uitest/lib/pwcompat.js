@@ -63,6 +63,11 @@ class Context {
   constructor(ctx, browser, opts) { this._c = ctx; this._browser = browser; this._opts = opts; }
   async newPage() { return new Page(await this._c.newPage(), this); }
   browser() { return this._browser; }
+  /** Puppeteer's overridePermissions: each permission granted on its own; ones this engine doesn't offer are skipped. */
+  async overridePermissions(origin, permissions) {
+    for (const p of permissions) await this._c.grantPermissions([p], { origin }).catch(() => {});
+  }
+  clearPermissionOverrides() { return this._c.clearPermissions(); }
   close() { return this._c.close(); }
 }
 
@@ -182,6 +187,7 @@ class Browser {
     const o = opts || {};
     return new Context(await this._b.newContext(o), this, o);
   }
+  get connected() { return this._b.isConnected(); }
   close() { return this._b.close(); }
 }
 
