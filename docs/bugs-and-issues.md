@@ -4,6 +4,20 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **iPhone: tapping a movie tile felt slow, or as if the tap didn't register** (reported by the user 2026-12-08 ~10 PM, on
+  list pages and other pages; checked, **not reproduced**; the user: "could have been my device"). Live at the time: 80
+  requests, median 0.19 s, max 0.47 s, none over 1 s; signed-in API (Home, Discover, title) 0.2-0.4 s. On master in WebKit
+  (iPhone 13, touch), 10/10 first taps on list-page tiles opened the title page in 0.3-0.6 s (laptop Chrome 0.2-0.3 s). List
+  tiles have no `:hover` rule that shows anything on a touch screen (iOS Safari spends the first tap on hover when one does);
+  three such rules exist outside `@media (hover: hover)` (Discover's old `.browse-bookmark-btn`, Home's `.home-quick`,
+  `.list-suggest-dismiss`), but the last two are already visible on touch screens. Limits: Playwright's WebKit is not iOS
+  Safari, and signed-in HTML pages on live can't be timed from here. Things that would make a tap feel dead: a title page
+  makes 2-3 TMDB calls in a row with no cache for details (`movieDetails`, translations the first time, watch providers), so
+  a slow TMDB is a slow tap; the loading bar waits 400 ms, and whether it shows under the status bar in the home-screen app
+  is unchecked. If it comes back, note the page, the time, Wi-Fi or cellular, and Safari or the home-screen app.
+- **A push can show a 502 for a few seconds** (2026-12-08, 1:35 PM push): one `/api/health` 502 "Application failed to respond"
+  right after the push, healthy 15 s later, even though `railway.toml` has a health check. Likely Railway's switch-over to the
+  new deployment; harmless so far. Check the deploy log if it lasts longer.
 - **Suggestions grid: Back can return to the top after a quick tap following a reload** (found 2026-12-07 by the suite, step
   `listsuggest` "reload keeps the open grid...", intermittent: failed once at 375, then passed at 375 and failed at 430):
   `list-suggest.js` `restoreScroll()` sets `restoring` for 950 ms and `saveGrid()` ignores everything meanwhile, the
@@ -107,6 +121,15 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Test processes left running after a run** (2026-12-07/08, tooling): an agent reported its cleanup but left its app running
+  on port 8261 for a day, and Maven builds on the Linux box leave a Kotlin build daemon behind. Found and stopped by PID. After
+  any run, list your own java/node processes and containers and stop each by PID or name (never by pattern).
+- **The iPhone tap check's add-to-list step tapped inside the sheet** (2026-12-07, `webkit-taps.js`): it tapped a fixed point
+  to close the sheet, but with 65 lists the sheet reaches 53 px from the top, so the tap landed on the sheet. It now measures
+  the sheet and taps halfway up the strip above it (docs/testing.md, WebKit tap check).
+- **`PrivateShareLinksSecurityTest` could miss the 429 under load** (2026-12-07): it made a fixed number of visits and expected
+  the last to be limited, but a slow machine let the rate window roll over. It now keeps visiting until the 429 (at most 60)
+  and checks that the first 30 were 200.
 - **The suite hung for 50 minutes in WebKit on the no-JavaScript step** (box matrix, 2026-12-07; test tooling, not the app):
   `t.shot()` waited for two animation frames with `page.evaluate(() => new Promise(r => requestAnimationFrame(...)))`. In a
   WebKit page with JavaScript off, animation frames and timers never fire (Chrome still runs them), so the promise never
