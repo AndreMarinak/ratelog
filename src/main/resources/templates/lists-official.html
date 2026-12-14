@@ -44,15 +44,20 @@
             </a>
         </nav>
 
-        <!--/* All only: Sections | Grid (?view=grid), applied in place like the tabs. */-->
-        <nav th:if="${officialPage.isAll}" class="official-view-switch" th:aria-label="#{official.view.aria}" data-view-links="view">
-            <a th:href="${officialPage.sectionsHref}" class="official-view-opt" data-view-opt="sections"
-               th:classappend="${officialPage.allGrid} ? '' : 'active'" th:aria-current="${officialPage.allGrid} ? null : 'true'"
-               th:text="#{official.view.sections}">Sections</a>
-            <a th:href="${officialPage.gridHref}" class="official-view-opt" data-view-opt="grid"
-               th:classappend="${officialPage.allGrid} ? 'active' : ''" th:aria-current="${officialPage.allGrid} ? 'true' : null"
-               th:text="#{official.view.grid}">Grid</a>
-        </nav>
+        <!--/* Fork (2026-12-13): the search box narrows the lists on this tab by name as you type (list-search.js);
+               on All it shares its line with the Sections | Grid switch, which is applied in place like the tabs. */-->
+        <div class="official-browse-row">
+            <th:block th:replace="~{fragments/list-search :: box('lists', 'list.search.lists')}"></th:block>
+            <nav th:if="${officialPage.isAll}" class="official-view-switch" th:aria-label="#{official.view.aria}" data-view-links="view">
+                <a th:href="${officialPage.sectionsHref}" class="official-view-opt" data-view-opt="sections"
+                   th:classappend="${officialPage.allGrid} ? '' : 'active'" th:aria-current="${officialPage.allGrid} ? null : 'true'"
+                   th:text="#{official.view.sections}">Sections</a>
+                <a th:href="${officialPage.gridHref}" class="official-view-opt" data-view-opt="grid"
+                   th:classappend="${officialPage.allGrid} ? 'active' : ''" th:aria-current="${officialPage.allGrid} ? 'true' : null"
+                   th:text="#{official.view.grid}">Grid</a>
+            </nav>
+        </div>
+        <th:block th:replace="~{fragments/list-search :: none('lists', 'list.search.lists.none')}"></th:block>
 
         <!--/* All: the Saved row, then one row per category ("See all" opens its tab in place). */-->
         <div th:if="${officialPage.showRows}" class="official-rows" data-saved-refresh="#official-saved">

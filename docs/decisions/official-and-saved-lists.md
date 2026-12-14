@@ -294,3 +294,10 @@ the original title; everything else reads the stored translation. Code: `customl
   of list titles that have none: at most 100 per type per run, re-checked before saving, at the background TMDB pace, and
   it stops at once without a TMDB key. Once every list title has its translations a run is two queries and no TMDB call.
 
+## A search box on the Official lists page (2026-12-13)
+
+The box that narrows the official lists by name sits under the category tabs, sharing its line with the Sections | Grid
+switch on the All tab. It filters the cards that are on the page, in the browser, as you type. The decision, what it
+looks like and the one limit (a Sections row shows at most 20 cards per category) are written once, with the in-list
+box, in [lists.md](lists.md#two-search-boxes-one-for-the-lists-one-inside-a-list-2026-12-13).
+

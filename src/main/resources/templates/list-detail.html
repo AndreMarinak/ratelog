@@ -26,6 +26,13 @@
 
         <div th:text="#{list.empty}" th:if="${#lists.isEmpty(list.items)}" class="empty-state"></div>
 
+        <!--/* Fork (2026-12-13): narrows the titles in this list as you type (list-search.js); not while the order is
+               being edited, where the grid is replaced by the editor. */-->
+        <th:block th:if="${!#lists.isEmpty(list.items) and listOrder?.reordering != true}">
+            <th:block th:replace="~{fragments/list-search :: box('titles', 'list.search.titles')}"></th:block>
+            <th:block th:replace="~{fragments/list-search :: none('titles', 'list.search.titles.none')}"></th:block>
+        </th:block>
+
         <!--/* Fork: each card is wrapped so the Seen / Watchlist quick actions sit beside the link; `is-ticking` is tick-off mode (list-tick.js). */-->
         <div class="list-grid" th:unless="${listOrder?.reordering == true}" th:classappend="${listProgress != null and listProgress.tick} ? 'is-ticking' : ''">
             <div th:each="item, iterStat : ${list.items}" th:if="${listProgress == null or listProgress.shows(item.id.value)}"

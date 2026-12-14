@@ -236,3 +236,38 @@ random from what the page shows right now and shows it in a small sheet.
 - Code: `org.ratelog.surprise` (`SurprisePicker`, `SurpriseTitleLoader`, `fromlist/`, `fromwatchlist/`),
   `fragments/surprise.html`, `surprise.css`, `surprise.js`; one include line in `list-progress :: summary`, the title row and
   the assets line in `watchlist.html`, the assets line in `list-detail.html`.
+
+## Two search boxes: one for the lists, one inside a list (2026-12-13)
+
+User, 2026-12-13: *"add a searchbar for lists 2 dfifereent ways. If im looking through all offical lists, I want serach
+bar to narrow down the offical lists. I also want one within a list too, apply to offical and non offical"* — two
+different boxes, both asked for.
+
+- **Where they are.** `/lists/official` gets a box under the category tabs that narrows **which lists** are shown, by
+  list name; `/list/{id}` gets one above the grid that narrows **the titles** in the list. The list page is the same
+  template for official lists and for your own, so one box covers both ("apply to offical and non offical").
+- **Narrowing happens in the browser, as you type** (`static/list-search.js`), with no button and no request: the cards
+  and the posters are already on the page, so a server round trip per keystroke would only add waiting and load. The
+  same way the browse bar's "Find a service" box works, and the same folding (case, accents and punctuation ignored).
+- **What it looks like** is the browse bar's box (`.bb-more-search`: search icon on the left, a 40px field, "No ...
+  matches." in italics underneath) plus the header search's ✕, which the user asked for there on 2026-11-24 ("doesn't
+  make it easily able to click the x on that search at the top"). Nothing new was invented: on a phone the box takes the
+  full width and 44px of height, and iPhone Safari's own clear glyph is hidden so there is one ✕, not two.
+- **Nothing found says so** ("No list matches." / "Nothing in this list matches.") instead of an empty page, and
+  clearing the box — the ✕, Escape, or deleting the text — puts everything back.
+- **Hidden without JavaScript.** A filter box that cannot filter would be a lie, so the markup ships `hidden` and the
+  script shows it. Everything else on both pages still works without JS.
+- **The text survives an in-place swap**: the All / Not seen / Seen tabs, Sort, Sections | Grid and in-place saves
+  re-render the region, and the box is inside it, so the script keeps the text per box and re-applies it on
+  `view:swapped` / `inplace:swapped`.
+- **It narrows what is on the page, nothing more.** On a category tab, in the All view's Grid and inside a list that is
+  every list or title there is. In the All view's **Sections**, a category row shows at most
+  `OfficialListsRowView.ROW_LIMIT` (20) cards, so with more than 20 lists in one category the box would not see the
+  rest; the tab or the Grid does. Left as it is while no category is near 20 — the smaller choice over changing how the
+  page loads; revisit by raising the row limit or filtering on the server if a category grows past it.
+
+## Known gap: the in-list box is on `/list/{id}` only (2026-12-13)
+
+Public share views (`list-shared.html`, `/s/{token}`) have no box: the ask named official lists and your own lists, both
+of which are the signed-in list page. Easy to add later with the same fragment.
+
