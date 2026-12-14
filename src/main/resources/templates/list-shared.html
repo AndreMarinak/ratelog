@@ -45,6 +45,13 @@
 
     <div th:if="${#lists.isEmpty(sharedList.items)}" class="empty-state" th:text="#{list.empty}"></div>
 
+    <!--/* Fork (user, 2026-12-13): the same box as on /list/{id}, narrowing the titles on this page. It only hides
+           some of what the page already shows, so it tells a visitor nothing new (decisions/lists.md). */-->
+    <th:block th:unless="${#lists.isEmpty(sharedList.items)}">
+        <th:block th:replace="~{fragments/list-search :: box('titles', 'list.search.titles')}"></th:block>
+        <th:block th:replace="~{fragments/list-search :: none('titles', 'list.search.titles.none')}"></th:block>
+    </th:block>
+
     <div class="list-grid shared-grid" th:unless="${#lists.isEmpty(sharedList.items)}">
         <div th:each="item : ${sharedList.items}" class="list-item">
             <a th:href="${item.href}" class="list-card" th:title="${sharedList.signedIn} ? ${item.title} : #{share.item.title(${item.title})}">

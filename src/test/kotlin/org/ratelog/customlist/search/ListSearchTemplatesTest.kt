@@ -105,6 +105,22 @@ class ListSearchTemplatesTest {
         val detail = resource("/templates/list-detail.html")
         assertTrue(detail.contains("list-search :: box('titles', 'list.search.titles')"), "list page has no box")
         assertTrue(detail.contains("list-search :: none('titles', 'list.search.titles.none')"), "list page has no message")
+        // The public share view gets the same box (user, 2026-12-13: "Yes should appear on public share bc its jsut
+        // filtering wahts on that list so if they can view it ye"): it only hides part of what the page already shows.
+        val shared = resource("/templates/list-shared.html")
+        assertTrue(shared.contains("list-search :: box('titles', 'list.search.titles')"), "share view has no box")
+        assertTrue(shared.contains("list-search :: none('titles', 'list.search.titles.none')"), "share view has no message")
+    }
+
+    @Test
+    fun `the share view stays read-only around the box`() {
+        val shared = resource("/templates/list-shared.html")
+        // Nothing was added to the page but the box and its message: the grid is still the same read-only markup.
+        assertFalse(shared.contains("data-inplace"), "the share view gained an in-place form")
+        assertFalse(shared.contains("list-search :: box('lists'"), "the share view gained the list-of-lists box")
+        // The script filters the markup the share view renders (.list-grid > .list-item, the title span).
+        assertTrue(shared.contains("class=\"list-grid shared-grid\""), shared.substringAfter("list-grid").take(80))
+        assertTrue(shared.contains("class=\"list-item\""), "share items are no longer .list-item")
     }
 
     @Test

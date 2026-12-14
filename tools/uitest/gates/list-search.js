@@ -3,6 +3,7 @@
 // within a list too, apply to offical and non offical"): the two search boxes.
 //   /lists/official  - narrows the official lists by name (Sections rows and the Grid), empty rows go, "No list matches."
 //   /list/{id}       - narrows the titles in the list, on an official list and on an ordinary one
+//   /s/{token} and a shared official list, signed out - the same box, over what the page already shows (2026-12-13)
 // Checks: narrows as you type, says so plainly when nothing matches, the ✕ puts everything back, the text survives a
 // tab swap, the box fits the screen (no sideways scroll) and is big enough to type in and to clear with a thumb.
 // Laptop (Chrome 1440x900 and the user's 1536x730 @1.25) and iPhone 13 (WebKit). Seeds its own lists, deletes them after.
@@ -19,6 +20,8 @@ runGate('list-search', async (g) => {
   const comedy = await g.api.list('Comedy picks for a very long rainy afternoon with friends', [['movie', 862], ['movie', 14160]]);
   await g.api.call('PATCH', `/lists/${comedy.id}`, { isOfficial: true, isPublic: true, officialCategory: 'genres' });
   const mine = await g.api.list('My own shelf', [['movie', 13], ['movie', 862], ['movie', 14160]]);
+  // The owner's secret link to that list: the public share view, signed out (user, 2026-12-13).
+  const sharePath = new URL((await g.api.call('POST', `/lists/${mine.id}/share-link`)).shareLink).pathname;
 
   // The titles come from the API, never from whatever is in the database (rule 7).
   const titlesOf = async (id) => (await g.api.call('GET', `/lists/${id}`)).items.map((i) => i.title);
@@ -178,7 +181,53 @@ runGate('list-search', async (g) => {
     await p.context().close();
   }
 
+  // The public share view: not signed in, the same box over what the page already shows.
+  async function runShared(dev, label) {
+    const p = await g.device(dev);
+    const errors = g.watch(p, []);
+    const touch = dev !== 'laptop' && dev !== 'laptop1440';
+    const tap = (loc) => (touch ? loc.tap() : loc.click());
+    const items = () => p.$$eval('.list-grid > .list-item:not([hidden])', (els) => els.map((e) => e.querySelector('.list-card h3 > span').textContent.trim()));
+
+    for (const [which, path, word, count] of [['secret link', sharePath, mineWord, mineTitles.length],
+      ['shared official list', `/list/${heist.id}`, officialWord, officialTitles.length]]) {
+      await p.goto(base + path);
+      check(label, `the ${which} opens signed out`, (await p.locator('.shared-head').count()) === 1 && (await p.locator('.share-public-bar').count()) === 1);
+      const box = p.locator('[data-list-search="titles"]');
+      const input = box.locator('.list-search-input');
+      await box.waitFor({ state: 'visible' });
+      check(label, `the ${which} has the same box`, await input.getAttribute('placeholder') === 'Find in this list');
+      const bb = await input.boundingBox();
+      const vp = p.viewportSize();
+      check(label, `the box fits the ${which}`, bb.height >= 38 && bb.width >= 200 && bb.x >= 0 && bb.x + bb.width <= vp.width + 1,
+        `${Math.round(bb.width)}x${Math.round(bb.height)} at x=${Math.round(bb.x)} of ${vp.width}`);
+      check(label, `the ${which} starts with every title`, (await items()).length === count, `${(await items()).length} of ${count}`);
+      await input.fill(word);
+      await p.waitForTimeout(150);
+      const left = await items();
+      check(label, `typing narrows the ${which}`, left.length === 1 && left[0].toLowerCase().includes(word.toLowerCase()), `${word} -> ${left.join(' | ')}`);
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(label, `no sideways scroll on the ${which}`, overflow <= 0, `${overflow}px`);
+      await g.shot(p, `${label}-${which.replace(/ /g, '-')}-filtered.png`);
+      await input.fill(NOISE);
+      await p.waitForTimeout(150);
+      const none = p.locator('[data-list-search-none="titles"]');
+      check(label, `the ${which} says when nothing matches`, await none.isVisible() && (await items()).length === 0, (await none.textContent() || '').trim());
+      await g.shot(p, `${label}-${which.replace(/ /g, '-')}-nothing-found.png`);
+      await tap(box.locator('.list-search-clear'));
+      await p.waitForTimeout(150);
+      check(label, `clearing puts the ${which} back`, (await items()).length === count && !(await none.isVisible()));
+      // Nothing else changed on the page: no in-place saves, no Save toggle, no poster actions, no second box.
+      check(label, `the ${which} is still read-only`,
+        (await p.locator('[data-inplace], .list-save, .tile-actions, [data-list-search="lists"]').count()) === 0);
+    }
+    check(label, 'no console or CSP errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await p.context().close();
+  }
+
   await run('laptop1440', 'laptop1440');
   await run('laptop', 'laptop1536');
   await run('iphone13', 'iphone13');
+  await runShared('laptop1440', 'laptop1440-shared');
+  await runShared('iphone13', 'iphone13-shared');
 });

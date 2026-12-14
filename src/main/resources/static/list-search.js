@@ -14,6 +14,8 @@
     // `wrap`: a saveable official card sits in .list-tile-wrap (the Save toggle beside the link) - hide the wrapper.
     // `group`: the All view's category rows; a row whose cards are all hidden is hidden too.
     lists: { root: '.official-view', item: '.list-tile', name: '.list-tile-name', wrap: '.list-tile-wrap', group: '.official-row' },
+    // `root` on a list page is its swapped region; the public share view (/s/{token}, a shared official list) has no
+    // such region and only the one grid, so the whole page stands in for it there.
     titles: { root: '#listRegion', item: '.list-grid > .list-item', name: '.list-card h3 > span:not(.year)' },
   };
 

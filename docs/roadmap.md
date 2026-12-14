@@ -231,7 +231,8 @@ usage meter `V1155` (`api_usage_daily`). Next free: `V1156`.
 - [x] **44. Search boxes for lists** (asked by the user 2026-12-13: "add a searchbar for lists 2 dfifereent ways. If im
   looking through all offical lists, I want serach bar to narrow down the offical lists. I also want one within a list
   too, apply to offical and non offical"): a box on `/lists/official` that narrows which official lists are shown by
-  name, and one on `/list/{id}` - official lists and your own alike - that narrows the titles in the list. Narrows as you
+  name, and one on `/list/{id}` - official lists and your own alike, and on public share views since 2026-12-13 ("filtering
+  wahts on that list") - that narrows the titles in the list. Narrows as you
   type in the browser, says "No list matches." / "Nothing in this list matches." when nothing does, and the ✕ or Escape
   puts everything back. Same box as the browse bar's "Find a service"; no migration, no new endpoint. Details in
   [decisions/lists.md](decisions/lists.md#two-search-boxes-one-for-the-lists-one-inside-a-list-2026-12-13).

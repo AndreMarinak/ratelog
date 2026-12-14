@@ -266,8 +266,23 @@ different boxes, both asked for.
   rest; the tab or the Grid does. Left as it is while no category is near 20 — the smaller choice over changing how the
   page loads; revisit by raising the row limit or filtering on the server if a category grows past it.
 
-## Known gap: the in-list box is on `/list/{id}` only (2026-12-13)
+## Known gap: the in-list box is on `/list/{id}` only (2026-12-13) *(Superseded by "The share view gets the box too")*
 
-Public share views (`list-shared.html`, `/s/{token}`) have no box: the ask named official lists and your own lists, both
-of which are the signed-in list page. Easy to add later with the same fragment.
+Public share views (`list-shared.html`, `/s/{token}`) had no box at first: the ask named official lists and your own
+lists, both of which are the signed-in list page.
+
+## The share view gets the box too (2026-12-13)
+
+Asked whether the in-list box should be on public share views, the user: *"Yes should appear on public share bc its
+jsut filtering wahts on that list so if they can view it ye"*.
+
+- **Why it is safe here**: filtering shows nothing the page is not already showing. Someone holding the link can
+  already see every title on that list; the box only hides some of them, in their own browser. Nothing is asked of the
+  server, so no rule about what a visitor may read is involved. (A box over *which lists* exist would be a different
+  question, and the share view has none.)
+- **Exactly the same box**: the same `fragments/list-search` include, the same words, ✕ and Escape, the same "Nothing in
+  this list matches." The share view keeps its own `.list-grid` markup, so `list-search.js` needs no change: where a list
+  page has `#listRegion`, the share view has only the one grid and the whole page stands in for it.
+- **Nothing else on the page changed**: no sign-in prompt, no Save, no poster actions, no list-of-lists box. The gate
+  checks that too, signed out, on a secret `/s/{token}` link and on a shared official list.
 
