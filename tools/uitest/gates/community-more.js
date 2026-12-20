@@ -86,21 +86,19 @@ runGate('community-more', async (g) => {
 
       // ---- auto-load while scrolling
       let seen = (await items(p)).length;
-      let jumps = 0;
-      const trail = [];
+      // Only this script scrolls, and only downwards: any move up is a jump (a reload to the top, a layout shift).
+      await p.evaluate(() => { window.__ups = []; let last = window.scrollY; window.addEventListener('scroll', () => { if (window.scrollY < last - 2) window.__ups.push(last + '->' + window.scrollY); last = window.scrollY; }); });
       for (let step = 0; step < 8; step++) {
-        const y = await p.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); return window.scrollY; });
+        await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await sleep(1800);
-        const y2 = await p.evaluate(() => window.scrollY);
-        trail.push(`${y}->${y2}`);
-        if (Math.abs(y2 - y) > 2) jumps += 1;
         const n = (await items(p)).length;
         if (n === seen && !(await p.locator('a[data-append-auto]').count())) break;
         seen = n;
       }
       const all = await items(p);
       check(label, 'it loaded the rest without a tap', all.length >= 25 && (await p.locator('a[data-append-auto]').count()) === 0, `${all.length} items`);
-      check(label, 'the scroll position never jumped', jumps === 0, `${jumps} jumps: ${trail.join(' ')}`);
+      const ups = await p.evaluate(() => window.__ups);
+      check(label, 'the scroll position never jumped', ups.length === 0, ups.join(' '));
       check(label, 'no duplicate items', new Set(all).size === all.length, `${new Set(all).size} unique of ${all.length}`);
       check(label, 'no runaway requests', fetches.length <= 4 && new Set(fetches).size === fetches.length, `${fetches.length}: ${fetches.map((u) => u.split('?')[1]).join(' ')}`);
       const url = new URL(p.url());
@@ -135,7 +133,9 @@ runGate('community-more', async (g) => {
       check(label, 'the link is a plain /community?limit=20 link', /\/community\?limit=20$/.test(href), href);
       await link.scrollIntoViewIfNeeded();
       await q.evaluate(() => window.scrollBy(0, 120));
+      await sleep(1000);
       const before = await q.evaluate(() => window.scrollY);
+      check(label, 'scrolled down to the link', before > 100, String(before));
       const n0 = (await items(q)).length;
       await link.click();
       await q.waitForFunction((n) => document.querySelectorAll('#communityItems > div').length > n, n0);
