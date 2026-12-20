@@ -28,6 +28,11 @@ data class Rating(
     val createdAt: Instant,
     val score: Score? = null,
     val review: Review?,
+    /**
+     * Fork (2026-12-19, V1156): hidden from everyone but its owner (Community feed, profile, People counts). It still
+     * counts everywhere for the owner.
+     */
+    val isPrivate: Boolean = false,
 ) {
     data class Id(val value: Long)
 
@@ -59,7 +64,7 @@ data class Rating(
     fun rankingScore(category: RatingCategory?): Score? = if (category == null) score else categories?.get(category)
 
     companion object {
-        fun create(movieId: Movie.Id, userId: User.Id, input: RatingInput, review: Review?, now: Instant) = Rating(
+        fun create(movieId: Movie.Id, userId: User.Id, input: RatingInput, review: Review?, now: Instant, isPrivate: Boolean = false) = Rating(
             id = null,
             movieId = movieId,
             userId = userId,
@@ -71,6 +76,7 @@ data class Rating(
             createdAt = now,
             score = input.score,
             review = review,
+            isPrivate = isPrivate,
         )
     }
 }

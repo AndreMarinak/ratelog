@@ -26,6 +26,8 @@ data class UpdateSeasonRating(
     val reviewTitle: String?,
     val reviewText: String?,
     val score: Double? = null,
+    /** Fork (2026-12-19): the show's privacy (it covers every season): true / false sets it, null keeps it. */
+    val isPrivate: Boolean? = null,
 )
 
 @Component
@@ -57,7 +59,7 @@ class UpdateSeasonRatingHandler(
 
         val review = parseReview(command.reviewTitle, command.reviewText).bind()
 
-        tvRating.updateSeasonRating(
+        tvRating.withPrivacy(command.isPrivate).updateSeasonRating(
             seasonNumber = command.seasonNumber,
             input = input,
             review = review,

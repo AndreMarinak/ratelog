@@ -316,6 +316,49 @@ button.tile-rate-danger {
 }
 
 /* "Ask to rate after Seen" (localStorage). */
+/* Fork (2026-12-19): private ratings. "Private" under the scores; on a rated title it saves at once (tile-rate.js). */
+.tile-rate-private-form {
+  margin: 10px 0 0;
+}
+
+.tile-rate-private {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--text);
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex: 0 0 auto;
+    accent-color: var(--accent);
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    color: var(--text-soft);
+  }
+}
+
+.tile-rate-private-label {
+  font-weight: 700;
+}
+
+.tile-rate-private-hint {
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tile-rate-ask {
   display: flex;
   align-items: center;

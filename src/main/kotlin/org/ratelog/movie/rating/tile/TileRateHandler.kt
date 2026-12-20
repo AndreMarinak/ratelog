@@ -29,6 +29,8 @@ data class TileRate(
     /** Local id (movies.id): the controller saves the title locally first, like the tile's other actions. */
     val movieId: Movie.Id,
     val score: Double?,
+    /** Fork (2026-12-19): the picker's Private box; null keeps the rating's privacy (a new rating is public). */
+    val isPrivate: Boolean? = null,
 )
 
 enum class TileRateOutcome {
@@ -108,6 +110,7 @@ class TileRateHandler(
                 reviewTitle = null,
                 reviewText = null,
                 score = score,
+                isPrivate = command.isPrivate,
             ),
         ).mapLeft { error ->
             when (error) {
@@ -133,6 +136,7 @@ class TileRateHandler(
                 reviewTitle = reviewTitle,
                 reviewText = reviewText,
                 score = score,
+                isPrivate = command.isPrivate,
             ),
         ).mapLeft { error ->
             when (error) {

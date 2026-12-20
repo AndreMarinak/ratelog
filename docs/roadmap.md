@@ -13,7 +13,8 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
 `V1146` (`official_lists.category`; `V1147` unused), security limits pass `V1148–1149` (`V1148` case-insensitive unique
 usernames, created only when no clash exists), rating integrity fixes `V1151–1152` (`V1151` merges duplicate ratings and
 adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`), private share links `V1153–1154` (`V1153` `list_share_links`),
-usage meter `V1155` (`api_usage_daily`). Next free: `V1156`.
+usage meter `V1155` (`api_usage_daily`), private ratings `V1156` (`is_private` on `movie_ratings` and `tv_ratings`).
+Next free: `V1157`.
 
 ## Build now (in suggested order)
 
@@ -236,6 +237,14 @@ usage meter `V1155` (`api_usage_daily`). Next free: `V1156`.
   type in the browser, says "No list matches." / "Nothing in this list matches." when nothing does, and the ✕ or Escape
   puts everything back. Same box as the browse bar's "Find a service"; no migration, no new endpoint. Details in
   [decisions/lists.md](decisions/lists.md#two-search-boxes-one-for-the-lists-one-inside-a-list-2026-12-13).
+- [x] **45. Private ratings** (asked by the user 2026-12-19: "Allow checkbox for rating to be private"): a **Private** box
+  where you rate (the movie modal, quick and detailed; the season and whole-show modals; the poster ★ picker), unticked by
+  default. A private rating still counts everywhere for you (your ★ on posters, Stats, For you, list progress, Seen) with a
+  small lock on it, and no one else sees it: not in followers' Activity, not on your profile as others see it, not in People
+  counts, not through the API. The feed is read live, so flipping it hides or shows it at once; on a rated title the
+  picker's box flips it right away. One flag per title (a show's covers every season). API: `isPrivate` on rating reads
+  and PUTs, `PATCH /api/v1/ratings/{movie|tv}/{tmdbId}`. Migration `V1156`. Details and the audit of every place a rating
+  reaches another account in [decisions/ratings.md](decisions/ratings.md#private-ratings-2026-12-19).
 
 ## Fixes and housekeeping done
 
@@ -333,6 +342,8 @@ Gap research against Letterboxd, the TV trackers and the discovery apps (ranked)
 - [ ] Dependabot or Renovate for Maven and the Docker images, so patch releases arrive as pull requests.
 - [ ] Send the TMDB key as a header (v4 "API Read Access Token" as `Authorization: Bearer`) instead of in the URL.
 - [ ] Per-episode progress for TV
+- [ ] **"Make all new ratings private"** (idea, 2026-12-19, from private ratings #45): an account setting that ticks the
+  Private box by default for new ratings (and the Letterboxd import). Not asked for yet.
 
 ## Out of scope
 

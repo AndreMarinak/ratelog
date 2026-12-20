@@ -14,8 +14,10 @@ data class TvRatingChanges(
     val savedSeasons: List<SeasonRating>,
     /** The whole-show score (or its date) was set, changed or removed. */
     val showScoreChanged: Boolean,
+    /** Fork (2026-12-19): the show's privacy was changed (a new rating: made private). */
+    val privacyChanged: Boolean = false,
 ) {
-    val isEmpty: Boolean get() = deletedSeasons.isEmpty() && savedSeasons.isEmpty() && !showScoreChanged
+    val isEmpty: Boolean get() = deletedSeasons.isEmpty() && savedSeasons.isEmpty() && !showScoreChanged && !privacyChanged
 
     companion object {
         fun of(rating: TvRating): TvRatingChanges {
@@ -27,6 +29,7 @@ data class TvRatingChanges(
                 savedSeasons = now.values.filter { read[it.seasonNumber] != it },
                 showScoreChanged = if (before == null) rating.showScore != null
                     else before.showScore != rating.showScore || before.showRatedAt != rating.showRatedAt,
+                privacyChanged = if (before == null) rating.isPrivate else before.isPrivate != rating.isPrivate,
             )
         }
     }

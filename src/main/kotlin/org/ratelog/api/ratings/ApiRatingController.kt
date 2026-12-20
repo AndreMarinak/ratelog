@@ -30,6 +30,8 @@ import org.ratelog.movie.rating.delete.DeleteRatingHandler
 import org.ratelog.movie.rating.update.UpdateRating
 import org.ratelog.movie.rating.update.UpdateRatingHandler
 import org.ratelog.movie.rating.update.UpdateRatingHandlerError
+import org.ratelog.ratings.privacy.SetRatingPrivacy
+import org.ratelog.ratings.privacy.SetRatingPrivacyHandler
 import org.ratelog.tmdb.TmdbError
 import org.ratelog.tvshow.TvShow
 import org.ratelog.tvshow.TvShowRepository
@@ -55,6 +57,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -66,6 +69,8 @@ import kotlin.math.roundToLong
 /**
  * Body of a PUT: `score` alone (quick rating) or all five categories (detailed rating).
  * Review fields that are left out keep the saved review; an empty string clears that field.
+ * Fork (2026-12-19): `isPrivate` makes the rating private (true) or visible to others (false); left out it keeps the
+ * saved value (a new rating is visible). On a season it is the show's one flag, for every season.
  */
 data class RatingRequest(
     val score: Double? = null,
@@ -76,6 +81,12 @@ data class RatingRequest(
     val screenplay: Double? = null,
     val reviewTitle: String? = null,
     val reviewText: String? = null,
+    val isPrivate: Boolean? = null,
+)
+
+/** Fork (2026-12-19): body of `PATCH /api/v1/ratings/{movie|tv}/{tmdbId}`: only the privacy, the scores stay. */
+data class RatingPrivacyRequest(
+    val isPrivate: Boolean? = null,
 )
 
 data class CategoriesDto(
@@ -100,6 +111,8 @@ data class MovieRatingDto(
     val reviewText: String?,
     val createdAt: String,
     val url: String,
+    /** Fork (2026-12-19): only you see this rating (left out of others' Community feed, your profile, People counts). */
+    val isPrivate: Boolean = false,
 )
 
 data class SeasonRatingDto(
@@ -127,11 +140,14 @@ data class TvRatingDto(
     val showScore: Double?,
     val seasons: List<SeasonRatingDto>,
     val url: String,
+    /** Fork (2026-12-19): the show's rating is private: its whole-show score and every season. */
+    val isPrivate: Boolean = false,
 )
 
-/** Body of `PUT /api/v1/ratings/tv/{tmdbId}`: one 0-10 score for the whole show. */
+/** Body of `PUT /api/v1/ratings/tv/{tmdbId}`: one 0-10 score for the whole show (`isPrivate` as in [RatingRequest]). */
 data class ShowRatingRequest(
     val score: Double? = null,
+    val isPrivate: Boolean? = null,
 )
 
 /** A list left out by the `type` filter is omitted. */
@@ -141,7 +157,10 @@ data class RatingsResponse(
     val tv: List<TvRatingDto>?,
 )
 
-/** Rate movies and TV seasons, quick (one score) or detailed (five categories). */
+/**
+ * Rate movies and TV seasons, quick (one score) or detailed (five categories). Every read is the token user's own
+ * ratings: no `/api/v1` endpoint returns another account's rating (fork, 2026-12-19, private ratings audit).
+ */
 @RestController
 @RequestMapping("/api/v1/ratings")
 class ApiRatingController(
@@ -157,6 +176,7 @@ class ApiRatingController(
     private val deleteSeasonRatingHandler: DeleteSeasonRatingHandler,
     private val rateShowHandler: RateShowHandler,
     private val deleteShowRatingHandler: DeleteShowRatingHandler,
+    private val setRatingPrivacyHandler: SetRatingPrivacyHandler,
 ) {
     /** The user's ratings, highest score first. */
     @GetMapping
@@ -202,6 +222,7 @@ class ApiRatingController(
                     reviewTitle = body.reviewTitle?.takeIf { it.isNotBlank() },
                     reviewText = body.reviewText?.takeIf { it.isNotBlank() },
                     score = body.score,
+                    isPrivate = body.isPrivate,
                 )
             ).fold(
                 // Fork (2026-12-06): another request rated it a moment ago (an API retry, a double tap): update that one.
@@ -223,6 +244,7 @@ class ApiRatingController(
                     reviewTitle = reviewTitle(body, existing.review),
                     reviewText = reviewText(body, existing.review),
                     score = body.score,
+                    isPrivate = body.isPrivate,
                 )
             ).onLeft { throw it.toApiException() }
         }
@@ -236,6 +258,26 @@ class ApiRatingController(
         deleteRatingHandler.handle(DeleteRating(Movie.Id(media.id), user.id!!))
             .onLeft { throw notRated(MediaType.movie, tmdbId) }
         return ResponseEntity.noContent().build()
+    }
+
+    /** Fork (2026-12-19): make your rating private or visible to others; the scores stay. 404 when not rated. */
+    @PatchMapping("/movie/{tmdbId}")
+    fun setMoviePrivacy(@CurrentUser user: User, @PathVariable tmdbId: Int, @RequestBody body: RatingPrivacyRequest): MovieRatingDto {
+        val wanted = body.isPrivate ?: throw invalidPrivacy()
+        val media = localOrNotRated(tmdbId, MediaType.movie, user)
+        setRatingPrivacyHandler.handle(SetRatingPrivacy(user.id!!, MediaType.movie, media.id, wanted))
+            .onLeft { throw notRated(MediaType.movie, tmdbId) }
+        return ratingRepository.findByMovieIdAndUserId(Movie.Id(media.id), user.id)!!.toDto(media)
+    }
+
+    /** Fork (2026-12-19): the show's privacy (whole-show score and every season); the scores stay. 404 when not rated. */
+    @PatchMapping("/tv/{tmdbId}")
+    fun setShowPrivacy(@CurrentUser user: User, @PathVariable tmdbId: Int, @RequestBody body: RatingPrivacyRequest): TvRatingDto {
+        val wanted = body.isPrivate ?: throw invalidPrivacy()
+        val media = localOrNotRated(tmdbId, MediaType.tvshow, user)
+        setRatingPrivacyHandler.handle(SetRatingPrivacy(user.id!!, MediaType.tvshow, media.id, wanted))
+            .onLeft { throw notRated(MediaType.tvshow, tmdbId) }
+        return tvRatingRepository.findByTvShowIdAndUserId(TvShow.Id(media.id), user.id)!!.toDto(media)
     }
 
     @GetMapping("/tv/{tmdbId}")
@@ -254,7 +296,7 @@ class ApiRatingController(
         val score = body.score ?: throw badRequest("invalid_score", "score is required (0 to 10)")
         if (score !in 0.0..10.0) throw invalidScore()
         val media = ensureLocal(tmdbId, MediaType.tvshow, user)
-        val result = rateShowHandler.handle(RateShow(TvShow.Id(media.id), user.id!!, score)).getOrElse { error ->
+        val result = rateShowHandler.handle(RateShow(TvShow.Id(media.id), user.id!!, score, body.isPrivate)).getOrElse { error ->
             throw when (error) {
                 RateShowHandlerError.InvalidScore -> invalidScore()
                 RateShowHandlerError.TvShowNotFound -> notFound("TMDB has no tv with id $tmdbId")
@@ -307,6 +349,7 @@ class ApiRatingController(
                     reviewTitle = body.reviewTitle?.takeIf { it.isNotBlank() },
                     reviewText = body.reviewText?.takeIf { it.isNotBlank() },
                     score = body.score.toScore(),
+                    isPrivate = body.isPrivate,
                 )
             ).onLeft { throw it.toApiException() }
         } else {
@@ -323,6 +366,7 @@ class ApiRatingController(
                     reviewTitle = reviewTitle(body, existing.review),
                     reviewText = reviewText(body, existing.review),
                     score = body.score,
+                    isPrivate = body.isPrivate,
                 )
             ).onLeft { throw it.toApiException() }
         }
@@ -417,6 +461,8 @@ class ApiRatingController(
 
     private fun invalidScore() = badRequest("invalid_score", "Scores must be numbers from 0 to 10")
 
+    private fun invalidPrivacy() = badRequest("invalid_parameter", "isPrivate (true or false) is required")
+
     private fun invalidCombination() = badRequest(
         "invalid_rating",
         "Send either \"score\" alone (quick rating) or all five of directing, cinematography, acting, soundtrack " +
@@ -448,6 +494,7 @@ private fun Rating.toDto(media: LocalMedia) = MovieRatingDto(
     reviewText = review?.text?.value,
     createdAt = createdAt.toString(),
     url = "/movie/${media.tmdbId}",
+    isPrivate = isPrivate,
 )
 
 private fun TvRating.toDto(media: LocalMedia) = TvRatingDto(
@@ -461,6 +508,7 @@ private fun TvRating.toDto(media: LocalMedia) = TvRatingDto(
     showScore = showScore?.value?.round2(),
     seasons = seasonRatings.sortedBy { it.seasonNumber.value }.map { it.toDto() },
     url = "/tv/${media.tmdbId}",
+    isPrivate = isPrivate,
 )
 
 private fun SeasonRating.toDto() = SeasonRatingDto(

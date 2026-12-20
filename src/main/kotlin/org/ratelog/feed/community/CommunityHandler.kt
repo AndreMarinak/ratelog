@@ -34,8 +34,9 @@ class CommunityHandler(
         val followedIds = followedUsers.mapNotNull { it.id }
         val userIds = followedIds + query.userId
 
-        val items = feedRepository.findAll(userIds, query.lang, query.limit)
-        val totalCount = feedRepository.count(userIds)
+        // Fork (2026-12-19): the viewer sees their own private ratings, never anyone else's.
+        val items = feedRepository.findAll(userIds, query.userId, query.lang, query.limit)
+        val totalCount = feedRepository.count(userIds, query.userId)
 
         FeedResult(followedUsers, items, totalCount > query.limit)
     }

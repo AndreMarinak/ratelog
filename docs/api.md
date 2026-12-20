@@ -358,9 +358,11 @@ seasons when at least one is rated, else its whole-show score. Scores go from 0 
 | GET | `/api/v1/ratings/movie/{tmdbId}` | | `MovieRating` |
 | PUT | `/api/v1/ratings/movie/{tmdbId}` | `RatingBody` | `201` (new) or `200` (replaced) with `MovieRating` |
 | DELETE | `/api/v1/ratings/movie/{tmdbId}` | | `204` |
+| PATCH | `/api/v1/ratings/movie/{tmdbId}` | `{"isPrivate": true}` | `200` with `MovieRating`: only the privacy changes (fork, 2026-12-19). `400 invalid_parameter` without `isPrivate`, `404` when you haven't rated it |
 | GET | `/api/v1/ratings/tv/{tmdbId}` | | `TvRating` (rated by season, as a whole, or both) |
 | PUT | `/api/v1/ratings/tv/{tmdbId}` | `{"score": 8}` (0-10) | `201` (no whole-show score before) or `200` (changed) with `TvRating`. While seasons are rated it is stored but `score` stays their average |
 | DELETE | `/api/v1/ratings/tv/{tmdbId}` | | `204`. Deletes only the whole-show score (season ratings stay); `404` when there is none |
+| PATCH | `/api/v1/ratings/tv/{tmdbId}` | `{"isPrivate": true}` | `200` with `TvRating`: the show's privacy, for the whole-show score and every season; the scores stay. `404` when not rated |
 | PUT | `/api/v1/ratings/tv/{tmdbId}/seasons/{season}` | `RatingBody` | `201` (new season) or `200` (replaced) with the whole `TvRating` |
 | DELETE | `/api/v1/ratings/tv/{tmdbId}/seasons/{season}` | | `204`. Deleting the last rated season removes the show's rating, unless it has a whole-show score (that is its score again) |
 
@@ -370,11 +372,20 @@ Optional `reviewTitle` (up to 100 characters) and `reviewText` (up to 5000).
 - PUT replaces the scores, so it also switches a rating between quick and detailed.
 - On a PUT that replaces a rating, review fields you leave out keep their saved value. Send `""` to clear one.
 - PUT saves the title from TMDB first if Ratelog doesn't have it yet (same as adding it to a list). `season` must be between 1 and the show's last season.
+- Optional `isPrivate` (fork, 2026-12-19; also on the whole-show `PUT /tv/{tmdbId}` body): `true` makes the rating private,
+  `false` visible to others; left out, it keeps its saved value (a new rating is visible). A show has one flag for its
+  whole-show score and every season, so `isPrivate` on a season PUT sets the whole show's.
 
-**MovieRating**: `{tmdbId, type: "movie", title, year, posterUrl, mode: "quick" | "detailed", score, categories, reviewTitle, reviewText, createdAt, url}`.
+**Private ratings** (fork, 2026-12-19): a private rating counts everywhere for you (scores, stats, recommendations, list
+progress) but no one else sees it: not in followers' Activity, not on your profile as others see it, not in People counts.
+Every `/api/v1` read is the token user's own data, so another account's token never returns your ratings (it gets `404` /
+an empty list). Make an existing rating private or visible with `PATCH` (above) or a PUT with `isPrivate`.
+
+**MovieRating**: `{tmdbId, type: "movie", title, year, posterUrl, mode: "quick" | "detailed", score, categories, reviewTitle, reviewText, createdAt, url, isPrivate}`.
 `categories` is `{directing, cinematography, acting, soundtrack, screenplay}`, or `null` for a quick rating.
 
-**TvRating**: `{tmdbId, type: "tv", title, year, posterUrl, score, scoreSource, showScore, seasons: [{season, mode, score, categories, reviewTitle, reviewText, createdAt}], url}`.
+**TvRating**: `{tmdbId, type: "tv", title, year, posterUrl, score, scoreSource, showScore, seasons: [{season, mode, score, categories, reviewTitle, reviewText, createdAt}], url, isPrivate}`.
+`isPrivate` (both) is `true` for a private rating (only you see it).
 `scoreSource` is `"seasons"` (`score` is the average of `seasons`) or `"show"` (`score` is the whole-show score, `seasons` is empty).
 `showScore` is the whole-show score, or `null`; it is kept while seasons are rated (unused) and becomes `score` again when every
 season rating is deleted. Rating a show as a whole marks it Watched, like rating a movie (a Dropped show stays Dropped).

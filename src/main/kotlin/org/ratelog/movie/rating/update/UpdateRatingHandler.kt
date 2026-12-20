@@ -23,6 +23,8 @@ data class UpdateRating(
     val reviewTitle: String?,
     val reviewText: String?,
     val score: Double? = null,
+    /** Fork (2026-12-19): make the rating private (true) or public (false); null keeps it (a new rating is public). */
+    val isPrivate: Boolean? = null,
 )
 
 @Component
@@ -51,7 +53,7 @@ class UpdateRatingHandler(
         val review = parseReview(command.reviewTitle, command.reviewText).bind()
 
         rating.withScores(input)
-            .copy(review = review)
+            .copy(review = review, isPrivate = command.isPrivate ?: rating.isPrivate)
             .let(ratingRepository::save)
     }
 

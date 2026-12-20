@@ -102,6 +102,12 @@ A show's score is the average of its rated seasons when there are any, else its 
 `DELETE /api/v1/ratings/tv/{tmdbId}/seasons/{season}`, and `DELETE /api/v1/ratings/tv/{tmdbId}` (whole-show score only).
 Rating a title also marks it Watched.
 
+Private ratings: add `"isPrivate": true` to any rating PUT to hide the rating from everyone else (followers' Activity, the
+profile others see, People counts); it still counts for the user. Left out, a PUT keeps the saved setting (new ratings are
+visible). A show has one setting for the whole show and every season. Change only the setting with
+`PATCH /api/v1/ratings/movie/{tmdbId}` or `/tv/{tmdbId}` and `{"isPrivate": true}` (or `false`). Reads return `isPrivate`.
+Only make a rating private (or visible) when the user asks.
+
 ## Job 4: watchlist and statuses
 
 Statuses: `want_to_watch`, `watching`, `watched`, `dropped`. The watchlist is separate: any title can be on it, even a

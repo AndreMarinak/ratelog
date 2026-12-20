@@ -28,6 +28,8 @@ data class MovieDetailResponse(
     val reviewText: String?,
     val isFollowed: Boolean,
     val hasRating: Boolean,
+    /** Fork (2026-12-19): your rating is private (the lock, the rate modal's Private box). */
+    val privateRating: Boolean = false,
 )
 
 @Controller
@@ -81,5 +83,6 @@ class DetailMovieController(
             reviewText = result.reviewText,
             isFollowed = result.isFollowed,
             hasRating = result.isRated,
+            privateRating = result.privateRating,
         )
 }

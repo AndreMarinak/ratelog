@@ -20,6 +20,8 @@ class FakeTileMarksRepository(
     var seasonRated: Set<Int> = emptySet(),
     /** List counts per title; a title only in [listed] counts as in one list. */
     var listCounts: Map<TileKey, Int> = emptyMap(),
+    /** Fork (2026-12-19): the viewer's private ratings. */
+    var privateRatings: Set<TileKey> = emptySet(),
 ) : TileMarksRepository {
     var listQueries = 0
     var detailedQueries = 0
@@ -42,6 +44,11 @@ class FakeTileMarksRepository(
     override fun findSeasonRatedShows(userId: User.Id): Set<Int> {
         failure?.let { throw it }
         return seasonRated
+    }
+
+    override fun findPrivateRatings(userId: User.Id): Set<TileKey> {
+        failure?.let { throw it }
+        return privateRatings
     }
 }
 
