@@ -57,7 +57,8 @@ better". So big photos are shrunk, never refused for their file size. Roadmap it
 - **Where it shows:** the profile header (80 px) and its posts, Community > People and the Activity feed (40 px), the
   people search dropdown, Admin > Users, and the header: on the laptop the profile link shows your picture (26 px) instead
   of the person icon; on a phone the menu sheet's Profile item does (the top bar has no room for one more icon). Not on list
-  cards ("by andre"): a tile has no room, and signed-out share views never show pictures (below). Without a picture
+  cards ("by andre"): a tile has no room. Since 2026-12-20 a secret share link shows its owner's picture beside "A list
+  by andre" ([below](#the-owners-picture-on-a-share-link-2026-12-20)). Without a picture
   everything looks as before: the initial in the clay gradient circle, and the person icon in the header.
 - **Shrunk twice: in the browser, then on the server.** With JS (`avatar-upload.js`) the browser decodes the photo, turns it
   upright by its EXIF orientation, shrinks it to 512 px on the long side on a canvas and uploads a JPEG of a few dozen KB, so
@@ -91,9 +92,36 @@ better". So big photos are shrunk, never refused for their file size. Roadmap it
   gets a new URL; a stale or missing `v` gets the current picture with `no-cache` and an ETag (`304` when unchanged). Always
   `image/jpeg` with `X-Content-Type-Options: nosniff`. CSP needs no change (`img-src 'self'`).
 - **Who can see a picture: any signed-in account**, the same as profiles (every profile and the People list are open to all
-  accounts on the instance). Signed out, `/avatar/...` goes to the login page like every other page, so share links (`/s/...`,
-  shared official lists) never show or leak a picture; they keep "A list by andre" as text. `private` caching keeps shared
-  proxies from storing them.
+  accounts on the instance). Signed out, `/avatar/...` goes to the login page like every other page. `private` caching keeps
+  shared proxies from storing them. *(Share links: superseded 2026-12-20 by [the owner's picture on a share
+  link](#the-owners-picture-on-a-share-link-2026-12-20), served through the link's own URL; `/avatar/...` itself is
+  unchanged.)*
 - **API:** `GET /api/v1/me` has `avatarUrl` (the web URL, or null); `PUT /api/v1/me/avatar` with the image as the raw body
   (JPEG or PNG by its bytes, up to the API's 1 MB body cap, so an assistant should send a reasonably sized file),
   `GET /api/v1/me/avatar` (the stored JPEG) and `DELETE /api/v1/me/avatar` (`204`). See [api.md](../api.md#profile-pictures).
+
+## The owner's picture on a share link (2026-12-20)
+
+Asked by the user on 2026-12-20: "I want to be able to see prof picture of person on shared list even if im not logged in".
+
+- **Where:** a list opened through its owner's secret link (`/s/{token}`, `list-shared.html`) shows the owner's picture
+  (28 px, `.avatar.xs`) before "A list by andre", for signed-out and signed-in visitors alike; the owner's initial when they
+  have none (`fragments/avatar :: photo`).
+- **Not on a shared official list's page.** That page names no owner at all (official lists read as the site's:
+  [official-and-saved-lists](official-and-saved-lists.md#standing-decisions)), signed in or out, so a picture there would
+  show a person the page otherwise hides. If the user wants official lists credited to a person, that is a decision to
+  change first; the picture would then come from a URL scoped the same way (for example `/list/{id}/owner-avatar`, open only
+  while the list is public and official).
+- **Served through the link, not `/avatar/{id}`** (`GET /s/{token}/avatar?v=<version>`, `ShareLinkPageController`): opening
+  `/avatar/{id}` to everyone would let anyone collect every account's picture by counting ids. The link's URL serves only
+  that list owner's picture, from the database, and only while the link is on; it takes no user id, so nothing in it can
+  ask for anyone else's. A turned-off, replaced, unknown or malformed link, or an owner without a picture, gets an empty
+  `404`. The answer is the same as `/avatar`'s (`AvatarImageController.serve`): the stored JPEG, `image/jpeg`, `nosniff`,
+  `private, max-age=31536000, immutable` for the current version (a new picture gets a new `?v=`), a stale `v` revalidated
+  by ETag; plus `X-Robots-Tag: noindex, nofollow` like the link's page.
+- **Accepted trade-off of the year-long cache:** after the owner turns a link off or makes a new one, a browser that already
+  loaded the picture through the old link may keep that copy in its own cache; the server stops serving it at once, and the
+  old link's page is a `404` that shows no picture. The same holds for a picture the owner later removes or changes. Nothing
+  outside that one browser can fetch it, and the cache is `private` (no shared proxy keeps it).
+- **No extra lookups:** the page reads the owner's picture version with one primary-key query (`AvatarRepository.version`);
+  still no TMDB or MDBList call. The CSP is unchanged (`img-src 'self'`).

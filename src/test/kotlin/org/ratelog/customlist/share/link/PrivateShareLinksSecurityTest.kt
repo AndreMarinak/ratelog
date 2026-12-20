@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -15,6 +16,9 @@ import org.ratelog.ListName
 import org.ratelog.Role
 import org.ratelog.SecurityConfig
 import org.ratelog.WebConfig
+import org.ratelog.avatar.AvatarImages
+import org.ratelog.avatar.AvatarTestImages
+import org.ratelog.avatar.serve.AvatarImageController
 import org.ratelog.config.GeneralConfigRepository
 import org.ratelog.customlist.CustomList
 import org.ratelog.customlist.getlistdetail.GetListDetailController
@@ -28,6 +32,7 @@ import org.ratelog.extras.mdblist.MdbListClient
 import org.ratelog.security.RateLimitConfig
 import org.ratelog.system.FeatureFlagsAdvice
 import org.ratelog.system.RememberMeKeyProvider
+import org.ratelog.test.InMemoryAvatarRepository
 import org.ratelog.test.InMemoryCustomListRepository
 import org.ratelog.test.InMemoryGeneralConfigRepository
 import org.ratelog.test.InMemoryListShareLinkRepository
@@ -109,8 +114,10 @@ class PrivateShareLinksSecurityTest {
         @Bean fun listDetailController(handler: GetListDetailHandler, page: SharedListPage) = GetListDetailController(handler, page)
         @Bean fun shareLinkPageController(
             links: InMemoryListShareLinkRepository, page: SharedListPage, lists: InMemorySharedListRepository,
-            posters: RecordingPosterImages, meta: ShareMetaFactory, messages: MessageSource,
-        ) = ShareLinkPageController(links, page, lists, SharePreviewImages(posters), meta, messages)
+            posters: RecordingPosterImages, meta: ShareMetaFactory, messages: MessageSource, avatars: InMemoryAvatarRepository,
+        ) = ShareLinkPageController(links, page, lists, SharePreviewImages(posters), meta, messages, avatars)
+        @Bean fun avatarRepository() = InMemoryAvatarRepository()
+        @Bean fun avatarImageController(avatars: InMemoryAvatarRepository) = AvatarImageController(avatars)
         @Bean fun shareLinkController(handler: ShareLinkHandler, meta: ShareMetaFactory, messages: MessageSource) =
             ShareLinkController(handler, meta, messages)
         @Bean fun loginPage() = LoginPage()
@@ -145,6 +152,7 @@ class PrivateShareLinksSecurityTest {
     @Autowired lateinit var tmdb: TmdbClient
     @Autowired lateinit var mdbList: MdbListClient
     @Autowired lateinit var listDetailHandler: GetListDetailHandler
+    @Autowired lateinit var avatars: InMemoryAvatarRepository
     private lateinit var mvc: MockMvc
 
     /** Each test is its own visitor and its own accounts (the rate limiter is shared by the context). */
@@ -339,6 +347,125 @@ class PrivateShareLinksSecurityTest {
 
         assertTrue(statuses.take(30).all { it == 200 }, "$statuses")
         assertEquals(429, statuses.last(), "$statuses")
+    }
+
+    // --- The owner's picture through the link (user, 2026-12-20) ---
+
+    /** Gives [user] a stored picture (a distinct colour each, so their bytes differ) and returns its version. */
+    private fun givePicture(user: User, rgb: Int): String {
+        val image = AvatarImages.process(AvatarTestImages.jpeg(AvatarTestImages.twoTone(300, 300).apply {
+            createGraphics().run { color = AvatarTestImages.color(rgb); fillRect(0, 0, 150, 300); dispose() }
+        })).fold({ error("not processed: $it") }, { it })
+        avatars.save(user.id!!, image)
+        return image.version
+    }
+
+    private fun assertEmpty404(response: MockHttpServletResponse, what: String) {
+        assertEquals(404, response.status, "$what: status")
+        assertTrue(response.contentAsByteArray.isEmpty(), "$what: no body")
+        assertNull(response.contentType?.takeIf { it.startsWith("image/") }, "$what: no image")
+    }
+
+    @Test
+    fun `signed out, the link shows the owner's picture from the link's own URL - a nosniff JPEG cached a year`() {
+        val version = givePicture(owner, 0x3366CC)
+        val token = tokenOf(share(signIn(owner)))
+
+        val html = anonymous("/s/$token").contentAsString
+        val src = "/s/$token/avatar?v=$version"
+        assertTrue(html.contains("""class="avatar avatar-photo xs" src="$src""""), "the picture beside the name")
+        assertTrue(html.contains("A list by andre$suffix"))
+        assertFalse(html.contains("/avatar/${owner.id!!.value}"), "never the signed-in-only URL with the owner's id")
+
+        val picture = anonymous(src)
+        assertEquals(200, picture.status)
+        assertEquals("image/jpeg", picture.contentType)
+        assertEquals("nosniff", picture.getHeader("X-Content-Type-Options"))
+        assertEquals("noindex, nofollow", picture.getHeader("X-Robots-Tag"))
+        val cache = picture.getHeader("Cache-Control")!!
+        assertTrue(cache.contains("max-age=31536000") && cache.contains("private") && cache.contains("immutable"), cache)
+        assertTrue(avatars.find(owner.id!!)!!.bytes.contentEquals(picture.contentAsByteArray))
+        assertEquals(200, run(head(src)).status, "HEAD too")
+
+        // A stale version gets the current picture, revalidated; a matching ETag a 304.
+        val stale = anonymous("/s/$token/avatar?v=0000000000000000")
+        assertEquals(200, stale.status)
+        assertTrue(stale.getHeader("Cache-Control")!!.contains("no-cache"), stale.getHeader("Cache-Control"))
+        assertEquals(304, run(get("/s/$token/avatar").header("If-None-Match", "\"$version\"")).status)
+
+        // The ordinary picture URL still needs a login.
+        val direct = anonymous("/avatar/${owner.id!!.value}?v=$version")
+        assertEquals(302, direct.status)
+        assertEquals("/login", direct.redirectedUrl)
+        verifyNoInteractions(tmdb, mdbList, listDetailHandler)
+    }
+
+    @Test
+    fun `an owner with no picture shows the initial and the link's picture URL is an empty 404`() {
+        val token = tokenOf(share(signIn(owner)))
+
+        val html = anonymous("/s/$token").contentAsString
+        assertTrue(Regex("""<span class="avatar xs" aria-hidden="true">A</span>""").containsMatchIn(html), "the initial")
+        assertFalse(html.contains("/s/$token/avatar"))
+        assertEmpty404(anonymous("/s/$token/avatar"), "no picture")
+    }
+
+    @Test
+    fun `signed in, someone else sees the owner's picture through the link too`() {
+        val version = givePicture(owner, 0x22AA55)
+        val token = tokenOf(share(signIn(owner)))
+        val other = signIn(account("friend$suffix"))
+
+        val html = run(get("/s/$token"), other).contentAsString
+        assertTrue(html.contains("""src="/s/$token/avatar?v=$version""""), "the same scoped URL")
+        assertEquals(200, run(get("/s/$token/avatar").param("v", version), other).status)
+    }
+
+    @Test
+    fun `turning the link off or making a new one stops the old link's picture at once`() {
+        val version = givePicture(owner, 0xCC3333)
+        val session = signIn(owner)
+        val first = tokenOf(share(session))
+        assertEquals(200, anonymous("/s/$first/avatar?v=$version").status)
+
+        run(post("/list/${listId.value}/share-link/new").param("_csrf", csrf(session)), session)
+        assertEmpty404(anonymous("/s/$first/avatar?v=$version"), "the old link after New link")
+        val second = tokenOf(share(session))
+        assertEquals(200, anonymous("/s/$second/avatar?v=$version").status, "the new link's picture")
+
+        run(post("/list/${listId.value}/share-link/off").param("_csrf", csrf(session)), session)
+        assertEmpty404(anonymous("/s/$second/avatar?v=$version"), "after Turn off")
+        assertEmpty404(anonymous("/s/$second/avatar"), "after Turn off, no version")
+    }
+
+    @Test
+    fun `unknown and malformed links, and other people's pictures, are never served`() {
+        givePicture(owner, 0x8844CC)
+        val stranger = account("stranger$suffix")
+        givePicture(stranger, 0x11CCCC)
+        val token = tokenOf(share(signIn(owner)))
+
+        assertEmpty404(anonymous("/s/${ShareLinkToken.generate()}/avatar"), "unknown token")
+        assertEmpty404(anonymous("/s/abc/avatar"), "malformed token")
+        assertEmpty404(anonymous("/s/${token}x/avatar"), "too long")
+
+        // Only the owner's picture, whatever is added to the URL: there is nothing to pick another account with.
+        val ownerBytes = avatars.find(owner.id!!)!!.bytes
+        listOf("?user=${stranger.id!!.value}", "?userId=${stranger.id!!.value}", "?id=${stranger.id!!.value}").forEach { query ->
+            val response = anonymous("/s/$token/avatar$query")
+            assertEquals(200, response.status, query)
+            assertTrue(ownerBytes.contentEquals(response.contentAsByteArray), "$query: still the owner's picture")
+            assertFalse(avatars.find(stranger.id!!)!!.bytes.contentEquals(response.contentAsByteArray), query)
+        }
+        // Other shapes aren't open: the login page, as before.
+        listOf(
+            "/s/$token/avatar/${stranger.id!!.value}", "/avatar/${stranger.id!!.value}", "/avatar/999999",
+            "/list/${listId.value}/avatar", "/list/${listId.value}/owner-avatar",
+        ).forEach { path ->
+            val response = anonymous(path)
+            assertEquals(302, response.status, path)
+            assertEquals("/login", response.redirectedUrl, path)
+        }
     }
 
     companion object {

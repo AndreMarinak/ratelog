@@ -257,7 +257,8 @@ module.exports = {
       const v = await t.newVisitor();
       try {
         await t.go(secret, v);
-        const by = await v.$eval('.shared-owner', (e) => e.textContent.trim());
+        // The text after the owner's picture or initial (2026-12-20).
+        const by = await v.$eval('.shared-owner > span:last-child', (e) => e.textContent.trim());
         assert(/^A list by /.test(by), `owner line "${by}"`);
         assert(await v.$('.share-public-bar .share-login'), 'no Log in bar');
         assert(!(await v.$('.list-actions, .tile-seen, .tile-rate, form')), 'signed-in controls on the visitor page');

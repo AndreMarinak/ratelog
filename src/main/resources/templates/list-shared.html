@@ -6,7 +6,8 @@
        goes to the login page, which comes back here after signing in. `sharedList` is a SharedListView.
        Private share links (2026-12-07): the same page opens a list through its owner's secret link /s/{token}, with
        "A list by {owner}" (never ratings, seen marks or anything else about them); a signed-in visitor (not the owner)
-       gets the app's own header, and the titles open their pages. */-->
+       gets the app's own header, and the titles open their pages. The owner's picture (2026-12-20) sits before "A list
+       by", from /s/{token}/avatar (only while the link is on); an official list's page names no owner, so it has none. */-->
 <head th:replace="~{fragments/head :: head(${sharedList.name})}"></head>
 <body th:class="${sharedList.signedIn} ? null : 'is-shared-page'">
 <link rel="stylesheet" href="/home.css">
@@ -34,7 +35,10 @@
                 <i data-lucide="badge-check" aria-hidden="true"></i>
                 <span th:text="#{lists.official.badge}">Official</span>
             </span>
-            <span th:if="${sharedList.ownerName != null}" class="shared-owner" th:text="#{share.link.by(${sharedList.ownerName})}">A list by andre</span>
+            <!--/* Fork (2026-12-20): the owner's picture (or initial), through the link's own /s/{token}/avatar URL. */-->
+            <span th:if="${sharedList.ownerName != null}" class="shared-owner"><th:block
+                  th:replace="~{fragments/avatar :: photo(${sharedList.ownerAvatarUrl}, ${sharedList.ownerName}, 'xs')}"></th:block><span
+                  th:text="#{share.link.by(${sharedList.ownerName})}">A list by andre</span></span>
             <span class="shared-count" th:text="${sharedList.countText}">30 movies</span>
         </div>
         <p th:unless="${sharedList.signedIn}" class="shared-note">

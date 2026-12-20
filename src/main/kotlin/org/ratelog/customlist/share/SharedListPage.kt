@@ -36,6 +36,11 @@ data class SharedListView(
     val ownerName: String? = null,
     /** A signed-in visitor of a secret link: the app's own header instead of "Log in", and titles open their pages. */
     val signedIn: Boolean = false,
+    /**
+     * The owner's picture beside "A list by andre" (2026-12-20): the link's own `/s/{token}/avatar?v=` URL, null when
+     * the owner has none (the initial shows) or the page isn't a secret link's.
+     */
+    val ownerAvatarUrl: String? = null,
 )
 
 /**
@@ -67,14 +72,16 @@ class SharedListPage(
      * page, plus "A list by {owner}" (user: "I like 'A list by andre', and can include the list name and order and
      * details of the list. Not rating or seen marks."). Signed in (someone other than the owner), the app's header and
      * title links. Stored data only, like the official page. False when the list is gone. Titles are named in the
-     * signed-in viewer's metadata language ([viewerLang]), else in the owner's (2026-12-07).
+     * signed-in viewer's metadata language ([viewerLang]), else in the owner's (2026-12-07). [ownerAvatarUrl]: the
+     * owner's picture through the link ([SharePaths.linkAvatar], 2026-12-20), or null for the initial.
      */
-    fun renderLink(target: ShareLinkTarget, signedIn: Boolean, model: Model, viewerLang: Lang? = null): Boolean {
+    fun renderLink(target: ShareLinkTarget, signedIn: Boolean, model: Model, viewerLang: Lang? = null, ownerAvatarUrl: String? = null): Boolean {
         val header = lists.header(target.listId) ?: return false
         val items = lists.items(target.listId, viewerLang?.takeIf { signedIn } ?: header.ownerLang)
         val movies = items.count { it.mediaType == "movie" }
         val token = target.token
-        model.addAttribute("sharedList", view(header, items, self = SharePaths.link(token), ownerName = target.ownerName, signedIn = signedIn))
+        val view = view(header, items, self = SharePaths.link(token), ownerName = target.ownerName, signedIn = signedIn)
+        model.addAttribute("sharedList", view.copy(ownerAvatarUrl = ownerAvatarUrl))
         model.addAttribute("shareMeta", meta.forLink(token, header.name, movies, items.size - movies, previewVersion(header.name, items)))
         return true
     }
