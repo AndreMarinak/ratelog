@@ -18,7 +18,7 @@
                     <div th:each="item : ${feed}">
                         <div class="flex gap separate">
                             <div class="flex gap">
-                                <div class="avatar sm" th:text="${#strings.toUpperCase(#strings.substring(item.username, 0, 1))}">U</div>
+                                <th:block th:replace="~{fragments/avatar :: avatar(null, ${item.username}, 'sm')}"></th:block>
                                 <div>
                                     <span class="username" th:text="${item.username}"></span>
                                     <br>

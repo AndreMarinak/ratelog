@@ -288,3 +288,17 @@ opens and what it doesn't:
 - **Limits:** visitors count against the anonymous request limit per address (reads 600 a minute + 100 burst), so guessing
   128-bit tokens is hopeless; the preview image goes through the same two-at-a-time renderer and cache as official lists.
 - `LoginNext` already accepts `/s/{token}` as a same-app path: `/login?next=/s/...` comes back to the link after signing in.
+
+## Profile picture uploads (2026-12-19)
+
+The only image upload. Full design in [community-and-accounts](community-and-accounts.md#profile-pictures-2026-12-19); the
+security side in short:
+
+- **Nothing from the browser is trusted.** The type is read from the file's first bytes (JPEG or PNG; SVG, GIF, HEIC, WebP and
+  anything else refused before a decoder runs), the pixel size from its header (over 8,000 px on a side refused before
+  decoding), and what is stored is always the server's own 256 px JPEG re-encoding, so no uploaded byte is ever served back
+  (no polyglot files, no scripts in SVG, no EXIF / GPS). Served as `image/jpeg` with `nosniff`.
+- **Bounded memory and work:** the existing 2 MB multipart limit (1 MB on the API), only the centred square decoded and
+  subsampled to about 1,000 px, at most 2 at a time (then "Busy"), no image cache.
+- **Your own picture only:** the account comes from the session (CSRF-checked form or fetch) or the API token; there is no
+  user field to change someone else's. Pictures need a sign-in to view, like profiles; share links never show them.

@@ -13,7 +13,8 @@ accounts and roles `V1130–1139`, TV whole-show rating `V1140` (`tv_ratings.sho
 `V1146` (`official_lists.category`; `V1147` unused), security limits pass `V1148–1149` (`V1148` case-insensitive unique
 usernames, created only when no clash exists), rating integrity fixes `V1151–1152` (`V1151` merges duplicate ratings and
 adds unique keys on `movie_ratings`, `tv_ratings`, `season_ratings`), private share links `V1153–1154` (`V1153` `list_share_links`),
-usage meter `V1155` (`api_usage_daily`). Next free: `V1156`.
+usage meter `V1155` (`api_usage_daily`), private ratings `V1156` (reserved, in progress on its own branch), profile pictures
+`V1157` (`user_avatars`). Next free: `V1158`.
 
 ## Build now (in suggested order)
 
@@ -236,6 +237,13 @@ usage meter `V1155` (`api_usage_daily`). Next free: `V1156`.
   type in the browser, says "No list matches." / "Nothing in this list matches." when nothing does, and the ✕ or Escape
   puts everything back. Same box as the browse bar's "Find a service"; no migration, no new endpoint. Details in
   [decisions/lists.md](decisions/lists.md#two-search-boxes-one-for-the-lists-one-inside-a-list-2026-12-13).
+- [x] **45. Profile pictures** (asked by the user 2026-12-19: "I want to be able to upload profile pictures, limit photo size
+  or we auto size it down is better"): tap your picture (or initial) on your profile to choose a photo or remove it. Any
+  photo works: the browser shrinks it to 512 px before upload (iPhone HEIC included) and the server stores its own 256 px
+  square JPEG (EXIF and GPS stripped), in Postgres (`user_avatars`, migration `V1157`). Shown on profiles, Community
+  (People and Activity), the people search, Admin > Users and the header (laptop link, phone menu); initials otherwise. API:
+  `avatarUrl` on `GET /api/v1/me`, `PUT` / `GET` / `DELETE /api/v1/me/avatar`. Details in
+  [decisions/community-and-accounts.md](decisions/community-and-accounts.md#profile-pictures-2026-12-19).
 
 ## Fixes and housekeeping done
 

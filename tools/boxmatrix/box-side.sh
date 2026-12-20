@@ -61,7 +61,7 @@ chrome-1440|suite|--engine chrome --viewports desktop
 chrome-1728|suite|--engine chrome --viewports mac16
 chrome-1536|suite|--engine chrome --viewports win1536
 taps|taps|--devices ip13,ip375,ip430,laptop
-gates|gates|official-back official-grid list-search asset-sweep
+gates|gates|official-back official-grid list-search asset-sweep avatars
 "
 JOBS=()
 while IFS= read -r line; do
@@ -190,7 +190,9 @@ run_job() {
     case "$kind" in
       suite) cmd="node /src/tools/uitest/run.js --base http://127.0.0.1:$port $what ${SUITE:+--suite $SUITE} --out /out" ;;
       taps) cmd="node /src/tools/uitest/webkit-taps.js --base http://127.0.0.1:$port $what --out /out" ;;
-      gates) cmd="rc=0; for g in $what; do node /src/tools/uitest/gates/\$g.js --base http://127.0.0.1:$port --out /out/\$g || rc=1; done; exit \$rc" ;;
+      # `--jobs gates --suite avatars` runs only the gates named in --suite (2026-12-19).
+      gates) local gates="$what"; [ -n "$SUITE" ] && gates="${SUITE//,/ }"
+        cmd="rc=0; for g in $gates; do node /src/tools/uitest/gates/\$g.js --base http://127.0.0.1:$port --out /out/\$g || rc=1; done; exit \$rc" ;;
     esac
     local cname="${NAME_PREFIX}${name}-$RUN_ID"
     echo "$cname" > "$dir/container"
@@ -232,7 +234,7 @@ while [ ${#QUEUE[@]} -gt 0 ] || [ ${#EST[@]} -gt 0 ]; do
       echo "$kind" > "$RUN/jobs/$name/kind"
       echo "$what" > "$RUN/jobs/$name/what"
       free_port "$PORT_FROM" > "$RUN/jobs/$name/port"   # a function with a redirect runs in this shell, so TAKEN grows
-      log "start $name on :$(cat "$RUN/jobs/$name/port") ($what)$( [ $WAITED -gt 0 ] && echo ", after waiting ${WAITED}s for memory")"
+      log "start $name on :$(cat "$RUN/jobs/$name/port") ($what${SUITE:+; --suite $SUITE})$( [ $WAITED -gt 0 ] && echo ", after waiting ${WAITED}s for memory")"
       run_job "$name" "$kind" "$what" &
       PIDS+=($!)
       EST[$!]=$need

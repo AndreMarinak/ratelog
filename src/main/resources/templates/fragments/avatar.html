@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+  Fork (profile pictures, 2026-12-19): a person's round picture, or their initial when they have none (the look from before
+  pictures). `userId` may be null where a view only has the name (the Community feed): the picture is then found by
+  username. `cls` adds classes (`sm`, `xs`). The model's `avatars` (avatar/web/AvatarLookup) gives the URL; without it
+  (error pages) the initial shows. `data-avatar-user` lets avatar-upload.js swap your own pictures in place.
+  Styles: `.avatar` in components.css.
+*/-->
+<th:block th:fragment="avatar(userId, name, cls)"
+          th:with="pic=${avatars != null ? avatars.url(userId, name) : null},
+                   uid=${avatars != null ? avatars.idOf(userId, name) : userId}">
+<img th:if="${pic != null}" class="avatar avatar-photo" th:classappend="${cls}" th:src="${pic}" alt="" width="256" height="256"
+     decoding="async" th:attr="data-avatar-user=${uid}"><span th:unless="${pic != null}" class="avatar" th:classappend="${cls}" aria-hidden="true"
+     th:attr="data-avatar-user=${uid}" th:text="${name != null and !#strings.isEmpty(name)} ? ${#strings.toUpperCase(#strings.substring(name, 0, 1))} : '?'">U</span>
+</th:block>
+
+<!--/* The header's profile link (nav.html): your picture, or the person icon when you have none. */-->
+<th:block th:fragment="navIcon">
+<th:block th:with="mine=${avatars != null ? avatars.mine() : null}, myId=${avatars != null ? avatars.myId() : null}">
+<img th:if="${mine != null}" class="nav-avatar" th:src="${mine}" alt="" width="256" height="256" decoding="async"
+     th:attr="data-avatar-user=${myId},data-avatar-kind='nav'"><i th:unless="${mine != null}" data-lucide="user" aria-hidden="true"
+     th:attr="data-avatar-user=${myId},data-avatar-kind='nav'"></i>
+</th:block>
+</th:block>
+</body>
+</html>

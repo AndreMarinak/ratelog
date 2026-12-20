@@ -10,7 +10,10 @@
 
     <div class="flex separate profile-head">
         <div class="flex gap-lg centered">
-            <div class="avatar" th:text="${#strings.toUpperCase(#strings.substring(username, 0, 1))}">U</div>
+            <!--/* Fork (profile pictures, 2026-12-19): someone else's profile shows their picture; your own opens the
+                   picture menu (fragments/avatar-editor.html). */-->
+            <th:block th:unless="${isLoggedUser}"><th:block th:replace="~{fragments/avatar :: avatar(${followId}, ${username}, '')}"></th:block></th:block>
+            <th:block th:if="${isLoggedUser}"><th:block th:replace="~{fragments/avatar-editor :: editor(${followId}, ${username})}"></th:block></th:block>
             <div>
                 <h1 class="w-100 m-0" th:text="${username}">Username</h1>
                 <p th:if="${isLoggedUser}" th:text="${email}">email@example.com</p>
@@ -51,7 +54,7 @@
                 <div th:each="item : ${feed}">
                     <div class="flex gap separate">
                         <div class="flex gap">
-                            <div class="avatar sm" th:text="${#strings.toUpperCase(#strings.substring(username, 0, 1))}">U</div>
+                            <th:block th:replace="~{fragments/avatar :: avatar(${followId}, ${username}, 'sm')}"></th:block>
                             <div>
                                 <a th:href="${item.mediaType == 'movie'} ? @{'/movie/' + ${item.tmdbId}} : @{'/tv/' + ${item.tmdbId}}">
                                     <h4 th:text="${item.title}">Title</h4>
@@ -154,6 +157,10 @@
 <!--/* follow.css on every profile: it also holds the header's wrap rule (.profile-head), so on your own profile the icons
        (edit, import, stats, API key) wrap under your name on a phone instead of running off the screen (2026-12-06). */-->
 <link rel="stylesheet" href="/follow.css">
+<th:block th:if="${isLoggedUser}">
+    <link rel="stylesheet" href="/avatar-editor.css">
+    <script src="/avatar-upload.js" defer></script>
+</th:block>
 <th:block th:unless="${isLoggedUser}">
     <script src="/confirm.js" defer></script>
     <script src="/follow-button.js" defer></script>
