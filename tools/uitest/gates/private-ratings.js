@@ -196,8 +196,12 @@ runGate('private-ratings', async (g) => {
 
       await page.goto(`${base}/tv/${SHOW}`);
       check(dev, "the show's card shows the lock", await page.locator('#showRating .rating-private-lock').isVisible());
-      // A rated season's card opens on a tap on its header (tv-seasons.js), then its pencil.
-      await tap(page.locator('#seasons .season-card.expandable .season-card-header').first());
+      // A rated season's card opens on a click on its header (tv-seasons.js, delegated on the document). Playwright's WebKit
+      // only sends a tap's click to an element that listens itself, so it is clicked here, not tapped (real iPhones also
+      // go by the header's cursor: pointer; see the report of 2026-12-19).
+      const header = page.locator('#seasons .season-card.expandable .season-card-header').first();
+      await header.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await header.click();
       await tap(page.locator('#seasons .season-card.expanded .edit-rating-btn').first());
       await page.waitForTimeout(300);
       check(dev, 'the season modal opens with Private ticked', await page.locator('#ratePrivateSeason').isChecked());
