@@ -4,6 +4,11 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **Admin > Users: deleting an account that follows someone fails with a 500** (found 2026-12-20 by the `community-more` gate).
+  `POST /admin/users/{id}/delete` throws `DataIntegrityViolationException`: `users_follows_follower_id_fkey` has no
+  `ON DELETE CASCADE`, so the user's own follow rows block the delete (unfollow first and it works). Not fixed here; the gate
+  unfollows before deleting. Likely fix: a migration making both `users_follows` foreign keys cascade.
+
 - **Admin → delete user fails for an account that follows someone, follows a title or has ratings** (found 2026-12-19 by
   the `private-ratings` gate, which creates and deletes a second account). `DELETE FROM users` hits foreign keys without
   `ON DELETE CASCADE` from upstream's early tables: `users_follows` (both sides), `movie_follows` / `tv_follows`,
@@ -135,6 +140,15 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Community "Load more" scrolled you back to the top** (user, 2026-12-20: "load more on community makes u scroll up").
+  Cause: it was a plain link `/community?limit=N+10`, which reloads the page; the feed is re-queried from the start with a
+  bigger `limit`, so it isn't a "page 2" that `data-append` could simply add. Fix: `inplace.js` `data-append-more` fetches
+  the longer page, appends only the items after the ones already shown, and `history.replaceState`s the URL to the new
+  limit (reload and Back keep the longer feed). On the user's follow-up ("maybe have it auto load as u scroll") the link also
+  loads by itself (`data-append-auto`, IntersectionObserver, 150% of a screen ahead, one load at a time, the first failure
+  stops it and the link stays to tap). The link is only rendered while `hasMore` and `limit < PageLimits.MAX`. Gate
+  `community-more`. Known limit: an item rated by someone you follow between two loads shifts the list by one, so one
+  item could appear twice or be skipped (the position-based append has no cursor).
 - **Box matrix: a job could test another run's app** (2026-12-19, tooling, `tools/boxmatrix/box-side.sh`): two matrix runs
   at once (two agents) picked the same free port a second apart; the app that lost the race exited ("Port 8301 was already
   in use"), but its job's readiness check only asked `/login` on that port, got the other run's app, and ran its gates

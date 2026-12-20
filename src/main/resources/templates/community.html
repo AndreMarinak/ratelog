@@ -15,6 +15,7 @@
                 <h2 id="communityActivityTitle" th:text="#{community.activity.title}">Activity</h2>
                 <div th:if="${feed == null or #lists.isEmpty(feed)}" class="empty-state" th:text="#{community.empty}">No posts yet.</div>
                 <div th:unless="${feed == null or #lists.isEmpty(feed)}">
+                    <div id="communityItems" style="display: contents">
                     <div th:each="item : ${feed}">
                         <div class="flex gap separate">
                             <div class="flex gap">
@@ -46,8 +47,11 @@
                         </div>
                         <div class="separator"></div>
                     </div>
+                    </div>
                     <div>
-                        <a th:href="@{/community(limit=${limit + 10})}" class="link flex gap">
+                        <!-- Load more keeps the scroll position: inplace.js fetches the longer feed and appends only the new items (data-append-more) and by itself while you scroll (data-append-auto); no link when the feed is at its end or at PageLimits.MAX. -->
+                        <a th:href="@{/community(limit=${limit + 10})}" class="link flex gap" data-append="#communityItems" data-append-more data-append-auto
+                           th:if="${hasMore and limit < T(org.ratelog.system.PageLimits).MAX}">
                             <i data-lucide="chevrons-down"></i>
                             <span th:text="#{community.load.more}">Load More</span>
                         </a>
