@@ -16,6 +16,15 @@
      th:attr="data-avatar-user=${uid}" th:text="${name != null and !#strings.isEmpty(name)} ? ${#strings.toUpperCase(#strings.substring(name, 0, 1))} : '?'">U</span>
 </th:block>
 
+<!--/* Fork (2026-12-20): the same circle from a URL given by the page, for pages that must not use `/avatar/{id}` (a list's
+       secret link shows its owner's picture through `/s/{token}/avatar`, which signed-out visitors may load). `pic` null:
+       the initial. No `data-avatar-user`: these pictures aren't swapped in place. */-->
+<th:block th:fragment="photo(pic, name, cls)">
+<img th:if="${pic != null}" class="avatar avatar-photo" th:classappend="${cls}" th:src="${pic}" alt="" width="256" height="256"
+     decoding="async"><span th:unless="${pic != null}" class="avatar" th:classappend="${cls}" aria-hidden="true"
+     th:text="${name != null and !#strings.isEmpty(name)} ? ${#strings.toUpperCase(#strings.substring(name, 0, 1))} : '?'">U</span>
+</th:block>
+
 <!--/* The header's profile link (nav.html): your picture, or the person icon when you have none. */-->
 <th:block th:fragment="navIcon">
 <th:block th:with="mine=${avatars != null ? avatars.mine() : null}, myId=${avatars != null ? avatars.myId() : null}">

@@ -251,7 +251,9 @@ order and details of the list. Not rating or seen marks." Code: `customlist/shar
   The old one no longer works." (or "... Tap Share to send it." when copying isn't allowed). Turn off's toast: "Link sharing
   is off. The old link no longer works." Hidden while sharing is off (nothing to manage); the Share button's first tap shows it.
 - **The visitor's page** is the official lists' read-only page (`list-shared.html`) at `/s/{token}`: the list's name, "A list
-  by {username}" (accounts have no display name; the username is what Community shows), the count, and the titles in list
+  by {username}" (accounts have no display name; the username is what Community shows) after the owner's profile picture or
+  initial (2026-12-20, served through `/s/{token}/avatar`:
+  [community-and-accounts](community-and-accounts.md#the-owners-picture-on-a-share-link-2026-12-20)), the count, and the titles in list
   order with posters, years and ranks. Lists have no description field, so "details" are the count and the ranks. Never the
   owner's ratings, seen marks, progress, email or anything else: the page is built from the list's stored titles only. Every
   title goes to `/login?next=/s/{token}` and comes back after signing in. Stored data only: no TMDB or MDBList call.

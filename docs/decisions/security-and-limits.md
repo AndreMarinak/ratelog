@@ -270,7 +270,8 @@ open a few pages without login. What is anonymous now, and what isn't:
 A list's owner can share a secret read-only link `/s/{token}`
 ([official-and-saved-lists.md](official-and-saved-lists.md#share-links-for-your-own-lists-secret-links-2026-12-07)). What it
 opens and what it doesn't:
-- **Open without login, GET and HEAD only:** `/s/{token}` and `/s/{token}/preview.png` (`SecurityConfig`). The page decides:
+- **Open without login, GET and HEAD only:** `/s/{token}`, `/s/{token}/preview.png` and (2026-12-20) `/s/{token}/avatar`
+  (`SecurityConfig`). The page decides:
   a malformed token is refused before any query; otherwise one lookup by the token's SHA-256 (unique index), then a
   constant-time compare. Turned off, replaced, unknown or malformed all give the same `404` page, which never says whether a
   list exists. Pages send `X-Robots-Tag: noindex, nofollow`; the HTML is never cached (Spring Security's default headers) and
@@ -281,7 +282,14 @@ opens and what it doesn't:
   CSRF-protected, login required) and the API (`shareLink`, `POST` / `DELETE /api/v1/lists/{id}/share-link`) answer "not
   found" to anyone else (a public official list: `403`, as for other changes).
 - **What a visitor sees:** the list's name, its stored titles (title, year, rank, poster path), the count and the owner's
-  username. No ratings, seen marks, progress, email or anything else about the owner; no TMDB or MDBList call.
+  username, and (2026-12-20) the owner's profile picture. No ratings, seen marks, progress, email or anything else about the
+  owner; no TMDB or MDBList call.
+- **The owner's picture is scoped to the link** (2026-12-20,
+  [community-and-accounts](community-and-accounts.md#the-owners-picture-on-a-share-link-2026-12-20)): `/s/{token}/avatar`
+  serves only that list owner's picture, only while the link is on, and takes no user id; `/avatar/{userId}` stays
+  signed-in only, so ids can't be counted to collect pictures. Turned off, replaced, unknown or malformed: an empty `404`.
+  It is cached a year (`private, immutable`, versioned), so a browser that already loaded it may keep its own copy after the
+  link is turned off; the server stops serving it at once.
 - **Tokens never in the app's logs:** nothing logs request paths; the cache key of the preview image is the list id, not the
   token. (Railway's own HTTP logs record paths, as for any URL.) The page's posters come from `image.tmdb.org` under
   `strict-origin-when-cross-origin`, so TMDB only ever sees the site's origin, not the `/s/...` path.
