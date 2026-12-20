@@ -19,7 +19,7 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
   after merging use `clean package`). Browser suites: `node tools/uitest/run.js --base http://localhost:PORT --suite seen`.
 - **Browser test tooling:** `tools/uitest/run.js` (runner, `--engine chrome|webkit`), `tools/uitest/lib/` (`browser.js` steps
   and helpers, `api.js` seeding / snapshot, `pwcompat.js` the Puppeteer-shaped Playwright wrapper for WebKit, `gate.js` the
-  gates' plumbing), `suites/`, `webkit-taps.js`, `gates/` (release gates: `official-back`, `official-grid`, `list-search`, `asset-sweep`, `avatars`); `tools/boxmatrix/` (`matrix.sh` laptop side,
+  gates' plumbing), `suites/`, `webkit-taps.js`, `gates/` (release gates: `official-back`, `official-grid`, `list-search`, `asset-sweep`, `avatars`, `community-more`); `tools/boxmatrix/` (`matrix.sh` laptop side,
   `box-side.sh`, `summary.py`) runs all of it on the Linux box. See [testing.md](testing.md).
 - API controllers are separate from the HTML ones and live under `K/api/<area>/Api*Controller.kt`, reusing the same handlers.
 

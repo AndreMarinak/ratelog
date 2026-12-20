@@ -14,6 +14,9 @@
 // <a data-append="<selector>">  ("Load more")
 //   Fetches the link, appends the children of <selector> from that page to <selector> here, and replaces the
 //   link with that page's own link (or removes it on the last page).
+//   Fork (2026-12-20, Community): with data-append-more the linked page is the longer list from the start (?limit=N+10),
+//   not a next page: only the children after the ones already shown are appended, and the address bar is updated
+//   (history.replaceState) so a reload or Back keeps the longer list.
 (function () {
   if (!window.fetch || !window.DOMParser) return;
 
@@ -134,25 +137,58 @@
     target.click();
   });
 
-  document.addEventListener('click', async (event) => {
-    const link = event.target.closest && event.target.closest('a[data-append]');
-    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  /** Fetches a "Load more" link's page and appends. Resolves true when it worked; on failure `onFail` decides what happens. */
+  async function loadMore(link, onFail) {
     const target = document.querySelector(link.dataset.append);
-    if (!target) return;
-    event.preventDefault();
-    if (link.getAttribute('aria-busy') === 'true') return;
+    if (!target) return false;
+    if (link.getAttribute('aria-busy') === 'true') return false;
     link.setAttribute('aria-busy', 'true');
+    let nextLink = null;
     try {
       const doc = await getPage(link.href);
       const more = doc.querySelector(link.dataset.append);
-      if (more) [...more.children].forEach((child) => target.appendChild(document.importNode(child, true)));
-      const nextLink = doc.querySelector('a[data-append="' + CSS.escape(link.dataset.append) + '"]');
-      if (nextLink) link.replaceWith(document.importNode(nextLink, true)); else link.remove();
+      const isMore = link.hasAttribute('data-append-more');
+      const skip = isMore ? target.children.length : 0;
+      if (more) [...more.children].slice(skip).forEach((child) => target.appendChild(document.importNode(child, true)));
+      if (isMore) history.replaceState(history.state, '', link.href);
+      nextLink = doc.querySelector('a[data-append="' + CSS.escape(link.dataset.append) + '"]');
+      if (nextLink) { nextLink = document.importNode(nextLink, true); link.replaceWith(nextLink); } else link.remove();
       refreshIcons();
+      return true;
     } catch (err) {
-      window.location.href = link.href;
+      onFail(link);
+      return false;
     } finally {
       link.removeAttribute('aria-busy');
+      if (nextLink) watchAuto(nextLink);
     }
+  }
+
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest && event.target.closest('a[data-append]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!document.querySelector(link.dataset.append)) return;
+    event.preventDefault();
+    loadMore(link, (l) => { window.location.href = l.href; });
   });
+
+  // Fork (2026-12-20, Community: "maybe have it auto load as u scroll"): <a data-append data-append-auto> loads by itself
+  // when it comes within ~1.5 screens of the bottom. One load at a time; the first failure stops auto-loading (the link
+  // stays to tap, no redirect); with no more items the server sends no link, so it ends. The link stays as the no-JS fallback.
+  let autoStopped = false;
+  let autoObserver = null;
+  function watchAuto(link) {
+    if (autoStopped || !link.hasAttribute || !link.hasAttribute('data-append-auto') || !window.IntersectionObserver) return;
+    if (!autoObserver) {
+      autoObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting || autoStopped) continue;
+          autoObserver.unobserve(entry.target);
+          loadMore(entry.target, () => { autoStopped = true; autoObserver.disconnect(); });
+        }
+      }, { rootMargin: '0px 0px 150% 0px' });
+    }
+    autoObserver.observe(link);
+  }
+  document.querySelectorAll('a[data-append-auto]').forEach(watchAuto);
 })();

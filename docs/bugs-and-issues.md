@@ -128,6 +128,15 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Community "Load more" scrolled you back to the top** (user, 2026-12-20: "load more on community makes u scroll up").
+  Cause: it was a plain link `/community?limit=N+10`, which reloads the page; the feed is re-queried from the start with a
+  bigger `limit`, so it isn't a "page 2" that `data-append` could simply add. Fix: `inplace.js` `data-append-more` fetches
+  the longer page, appends only the items after the ones already shown, and `history.replaceState`s the URL to the new
+  limit (reload and Back keep the longer feed). On the user's follow-up ("maybe have it auto load as u scroll") the link also
+  loads by itself (`data-append-auto`, IntersectionObserver, 150% of a screen ahead, one load at a time, the first failure
+  stops it and the link stays to tap). The link is only rendered while `hasMore` and `limit < PageLimits.MAX`. Gate
+  `community-more`. Known limit: an item rated by someone you follow between two loads shifts the list by one, so one
+  item could appear twice or be skipped (the position-based append has no cursor).
 - **Test processes left running after a run** (2026-12-07/08, tooling): an agent reported its cleanup but left its app running
   on port 8261 for a day, and Maven builds on the Linux box leave a Kotlin build daemon behind. Found and stopped by PID. After
   any run, list your own java/node processes and containers and stop each by PID or name (never by pattern).

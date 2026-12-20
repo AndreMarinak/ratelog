@@ -61,7 +61,7 @@ chrome-1440|suite|--engine chrome --viewports desktop
 chrome-1728|suite|--engine chrome --viewports mac16
 chrome-1536|suite|--engine chrome --viewports win1536
 taps|taps|--devices ip13,ip375,ip430,laptop
-gates|gates|official-back official-grid list-search asset-sweep avatars
+gates|gates|official-back official-grid list-search asset-sweep avatars community-more
 "
 JOBS=()
 while IFS= read -r line; do
