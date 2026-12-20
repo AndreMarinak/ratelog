@@ -23,6 +23,8 @@ data class RatingEntity(
     val score: Double?,
     @Column("review_title") val reviewTitle: String?,
     @Column("review_text") val reviewText: String?,
+    // Fork (V1156): private ratings.
+    @Column("is_private") val isPrivate: Boolean = false,
 )
 
 data class RatedMovieRow(
@@ -38,6 +40,7 @@ data class RatedMovieRow(
     val score: Double?,
     val reviewTitle: String?,
     val reviewText: String?,
+    val isPrivate: Boolean = false,
     val rank: Long,
 )
 
@@ -51,24 +54,26 @@ interface RatingDAO : CrudRepository<RatingEntity, Long> {
     /**
      * Fork (2026-12-06): a new rating, or (when another request saved this title first: a double tap, two tabs, an API
      * retry) an update of that one, on the unique `(user_id, movie_id)` key from V1151. The first rating date stays.
+     * Fork (2026-12-19): `isPrivate` null keeps the stored privacy on a conflict (a new row is public).
      */
     @Modifying
     @Query(
         """
         INSERT INTO movie_ratings (movie_id, user_id, directing, cinematography, acting, soundtrack, screenplay,
-                                   created_at_epoch_ms, score, review_title, review_text)
+                                   created_at_epoch_ms, score, review_title, review_text, is_private)
         VALUES (:movieId, :userId, :directing, :cinematography, :acting, :soundtrack, :screenplay,
-                :createdAtEpochMs, :score, :reviewTitle, :reviewText)
+                :createdAtEpochMs, :score, :reviewTitle, :reviewText, COALESCE(CAST(:isPrivate AS BOOLEAN), FALSE))
         ON CONFLICT (user_id, movie_id) DO UPDATE SET
             directing = EXCLUDED.directing, cinematography = EXCLUDED.cinematography, acting = EXCLUDED.acting,
             soundtrack = EXCLUDED.soundtrack, screenplay = EXCLUDED.screenplay, score = EXCLUDED.score,
-            review_title = EXCLUDED.review_title, review_text = EXCLUDED.review_text
+            review_title = EXCLUDED.review_title, review_text = EXCLUDED.review_text,
+            is_private = COALESCE(CAST(:isPrivate AS BOOLEAN), movie_ratings.is_private)
         """
     )
     fun upsert(
         movieId: Long, userId: Long,
         directing: Double?, cinematography: Double?, acting: Double?, soundtrack: Double?, screenplay: Double?,
-        createdAtEpochMs: Long, score: Double?, reviewTitle: String?, reviewText: String?,
+        createdAtEpochMs: Long, score: Double?, reviewTitle: String?, reviewText: String?, isPrivate: Boolean?,
     ): Int
 
     /**
@@ -81,7 +86,7 @@ interface RatingDAO : CrudRepository<RatingEntity, Long> {
         """
         WITH ranked AS (
             SELECT r.id, r.movie_id, r.user_id, r.directing, r.cinematography, r.acting,
-                   r.soundtrack, r.screenplay, r.created_at_epoch_ms, r.score, r.review_title, r.review_text,
+                   r.soundtrack, r.screenplay, r.created_at_epoch_ms, r.score, r.review_title, r.review_text, r.is_private,
                    ROW_NUMBER() OVER (
                        ORDER BY CASE :ratingCategory
                            WHEN 'directing' THEN r.directing

@@ -26,6 +26,7 @@ class TileMarks(
     private val listCounts: Map<TileKey, Int> by lazy { load("lists", emptyMap()) { repository.findListCounts(it) } }
     private val detailedMovies: Set<Int> by lazy { load("detailed ratings", emptySet()) { repository.findDetailedMovieRatings(it) } }
     private val seasonRatedShows: Set<Int> by lazy { load("season ratings", emptySet()) { repository.findSeasonRatedShows(it) } }
+    private val privateRatings: Set<TileKey> by lazy { load("private ratings", emptySet()) { repository.findPrivateRatings(it) } }
 
     /** How many of the viewer's own lists have this title (0: none). */
     fun listCount(type: MediaType, tmdbId: Int): Int = listCounts[TileKey(type, tmdbId)] ?: 0
@@ -54,6 +55,13 @@ class TileMarks(
      */
     fun ratedBySeason(a: TileActionsView): Boolean =
         !a.isMovie && a.type == "tv" && a.score != null && a.tmdbId in seasonRatedShows
+
+    /**
+     * Fork (2026-12-19): the viewer's rating of this title is private: a small lock on the ★ chip, and the picker's
+     * Private box starts ticked. Tiles only ever show the viewer's own score, so this is about the viewer's own rating.
+     */
+    fun isPrivate(a: TileActionsView): Boolean =
+        a.score != null && typeOf(a)?.let { TileKey(it, a.tmdbId) in privateRatings } == true
 
     /**
      * Fork (2026-12-07): the tile's Seen is locked: a rated movie ([TileActionsView.seenLocked]), or a seen show rated as a

@@ -42,6 +42,8 @@
                 <textarea id="reviewText" name="reviewText" rows="4" maxlength="5000" th:placeholder="#{modal.review.text.placeholder}"></textarea>
             </div>
 
+            <div th:replace="~{fragments/rating-privacy :: box('ratePrivateSeason')}"></div>
+
             <button class="primary w-100" type="submit" th:text="#{profile.save}">Save</button>
         </form>
         <!--/* Fork: delete from the editor (title-page.js shows it in edit mode, closes this modal and opens the confirmation). */-->

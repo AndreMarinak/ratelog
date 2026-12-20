@@ -1,6 +1,7 @@
 package org.ratelog.movie.rating.update
 
 import org.ratelog.annotations.CurrentUser
+import org.ratelog.ratings.privacy.RatingPrivacyParam
 import org.ratelog.movie.Movie
 import org.ratelog.user.User
 import org.springframework.stereotype.Controller
@@ -26,6 +27,7 @@ class UpdateRatingController(
         @RequestParam("score", required = false) score: Double?,
         @RequestParam("reviewTitle", required = false) reviewTitle: String?,
         @RequestParam("reviewText", required = false) reviewText: String?,
+        @RequestParam("private", required = false) privateParam: String?,
         redirectAttributes: RedirectAttributes
     ): String =
         UpdateRating(
@@ -39,6 +41,7 @@ class UpdateRatingController(
             reviewTitle = reviewTitle?.takeIf { it.isNotBlank() },
             reviewText = reviewText?.takeIf { it.isNotBlank() },
             score = score,
+            isPrivate = RatingPrivacyParam.parse(privateParam),
         ).let(handler::handle)
             .mapLeft(::mapError)
             .fold(

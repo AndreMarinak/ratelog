@@ -19,6 +19,8 @@ data class TvRatingEntity(
     // Fork (V1140): the whole-show score, used as `score` while no season is rated.
     @Column("show_score") val showScore: Double? = null,
     @Column("show_rated_at_epoch_ms") val showRatedAtEpochMs: Long? = null,
+    // Fork (V1156): the show's rating (whole-show score and every season) is private.
+    @Column("is_private") val isPrivate: Boolean = false,
 )
 
 @Table("season_ratings")
@@ -47,6 +49,7 @@ data class RatedTvRow(
     val score: Double?,
     val showScore: Double?,
     val showRatedAtEpochMs: Long?,
+    val isPrivate: Boolean = false,
     val rank: Long,
     val avgDirecting: Double?,
     val avgCinematography: Double?,
@@ -73,6 +76,11 @@ interface TvRatingDAO : CrudRepository<TvRatingEntity, Long> {
     @Modifying
     @Query("UPDATE tv_ratings SET show_score = :showScore, show_rated_at_epoch_ms = :showRatedAt WHERE user_id = :userId AND tv_show_id = :tvShowId")
     fun updateShowScore(userId: Long, tvShowId: Long, showScore: Double?, showRatedAt: Long?): Int
+
+    /** Fork (2026-12-19): private ratings, one flag per show. */
+    @Modifying
+    @Query("UPDATE tv_ratings SET is_private = :isPrivate WHERE user_id = :userId AND tv_show_id = :tvShowId")
+    fun updatePrivacy(userId: Long, tvShowId: Long, isPrivate: Boolean): Int
 
     /** The show's score from the rows as they are now: the average of its rated seasons, else the whole-show score. */
     @Modifying
@@ -119,7 +127,7 @@ interface TvRatingDAO : CrudRepository<TvRatingEntity, Long> {
             GROUP BY sr.tv_show_id
         ),
         ranked AS (
-            SELECT r.id, r.tv_show_id, r.user_id, r.created_at_epoch_ms, r.score, r.show_score, r.show_rated_at_epoch_ms,
+            SELECT r.id, r.tv_show_id, r.user_id, r.created_at_epoch_ms, r.score, r.show_score, r.show_rated_at_epoch_ms, r.is_private,
                    sa.avg_directing, sa.avg_cinematography, sa.avg_acting,
                    sa.avg_soundtrack, sa.avg_screenplay, sa.avg_score,
                    ROW_NUMBER() OVER (

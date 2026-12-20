@@ -48,6 +48,7 @@ class TvRatingRepositoryImpl(
         } else if (changes.showScoreChanged) {
             tvRatingDAO.updateShowScore(userId, showId, rating.showScore?.value, rating.showRatedAt?.toEpochMilli())
         }
+        if (changes.privacyChanged) tvRatingDAO.updatePrivacy(userId, showId, rating.isPrivate)
         changes.deletedSeasons.forEach { seasonRatingDAO.deleteSeason(userId, showId, it.value) }
         changes.savedSeasons.forEach { season ->
             val e = season.toEntity()
@@ -91,7 +92,8 @@ class TvRatingRepositoryImpl(
             score = score?.let(::Score),
             showScore = showScore?.let(::Score),
             showRatedAt = showRatedAtEpochMs?.let(Instant::ofEpochMilli),
-        ).let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
+            isPrivate = isPrivate,
+        ).let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt, it.isPrivate)) }
     }
 
     private fun RatedTvRow.toDomain(): TvRating {
@@ -105,7 +107,8 @@ class TvRatingRepositoryImpl(
             score = score?.let(::Score),
             showScore = showScore?.let(::Score),
             showRatedAt = showRatedAtEpochMs?.let(Instant::ofEpochMilli),
-        ).let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
+            isPrivate = isPrivate,
+        ).let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt, it.isPrivate)) }
     }
 
     private fun TvRating.toEntity(): TvRatingEntity {
@@ -117,6 +120,7 @@ class TvRatingRepositoryImpl(
             score = score?.value,
             showScore = showScore?.value,
             showRatedAtEpochMs = showRatedAt?.toEpochMilli(),
+            isPrivate = isPrivate,
         )
     }
 

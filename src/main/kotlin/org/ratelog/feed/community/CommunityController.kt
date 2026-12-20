@@ -25,6 +25,8 @@ data class FeedResponse(
     val hasFullReview: Boolean,
     val ratedAt: String,
     val createdAtEpochMs: Long,
+    /** Fork (2026-12-19): the viewer's own private rating (the lock); never set for anyone else's. */
+    val privateRating: Boolean = false,
 )
 
 data class UserResponse(
@@ -71,6 +73,7 @@ class CommunityController(
         hasFullReview = row.review?.text?.value?.let { it.length > 250 } ?: false,
         ratedAt = row.createdAtEpochMs.toDateString(),
         createdAtEpochMs = row.createdAtEpochMs,
+        privateRating = row.isPrivate,
     )
 
     private fun toResponse(user: User) = UserResponse(

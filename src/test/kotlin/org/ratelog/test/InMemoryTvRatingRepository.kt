@@ -23,12 +23,12 @@ class InMemoryTvRatingRepository(private val tags: InMemoryTagRepository? = null
 
     override fun findByTvShowIdAndUserId(tvShowId: TvShow.Id, userId: User.Id): TvRating? =
         store.values.find { it.tvShowId == tvShowId && it.userId == userId }
-            ?.let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
+            ?.let { it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt, it.isPrivate)) }
 
     override fun findByTvShowIdsAndUserId(tvShowIds: Collection<TvShow.Id>, userId: User.Id): Map<TvShow.Id, TvRating> {
         val wanted = tvShowIds.toSet()
         return store.values.filter { it.userId == userId && it.tvShowId in wanted }
-            .associate { it.tvShowId to it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt)) }
+            .associate { it.tvShowId to it.copy(stored = TvRating.Stored(it.seasonRatings, it.showScore, it.showRatedAt, it.isPrivate)) }
     }
 
     override fun findRankedByUserIdWithFilters(
@@ -73,6 +73,7 @@ class InMemoryTvRatingRepository(private val tags: InMemoryTagRepository? = null
             seasonRatings = seasons,
             showScore = showScore,
             showRatedAt = showRatedAt,
+            isPrivate = if (changes.privacyChanged) rating.isPrivate else existing.isPrivate,
             score = if (seasons.isEmpty()) showScore else Score(seasons.map { it.score.value }.average()),
             stored = null,
         )

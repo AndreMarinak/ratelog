@@ -48,6 +48,8 @@ data class ProfileRating(
     val hasFullReview: Boolean,
     val ratedAt: String,
     val createdAtEpochMs: Long,
+    /** Fork (2026-12-19): the owner's own private rating (the lock); never set for anyone else. */
+    val privateRating: Boolean = false,
 )
 
 @Service
@@ -60,8 +62,9 @@ class ProfileHandler(
     @Transactional
     fun handle(query: GetProfile): Either<ProfileHandlerError, Profile> = either {
         val user = userRepository.findById(query.userId) ?: raise(ProfileHandlerError.UserNotFound)
-        val feed = feedRepository.findAll(listOf(query.userId), query.metadataLang, query.limit).map { toResponse(it) }
-        val totalCount = feedRepository.count(listOf(query.userId))
+        // Fork (2026-12-19): private ratings only when the profile is the viewer's own.
+        val feed = feedRepository.findAll(listOf(query.userId), query.loggedUserId, query.metadataLang, query.limit).map { toResponse(it) }
+        val totalCount = feedRepository.count(listOf(query.userId), query.loggedUserId)
         val isOwner = query.loggedUserId == query.userId
         val lists = if (isOwner) {
             customListRepository.findByUserId(query.userId)
@@ -95,5 +98,6 @@ class ProfileHandler(
         hasFullReview = rating.review?.text?.value?.let { it.length > 250 } ?: false,
         ratedAt = rating.createdAtEpochMs.toDateString(),
         createdAtEpochMs = rating.createdAtEpochMs,
+        privateRating = rating.isPrivate,
     )
 }

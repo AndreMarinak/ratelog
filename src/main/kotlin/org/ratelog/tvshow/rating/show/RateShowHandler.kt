@@ -18,6 +18,8 @@ data class RateShow(
     val tvShowId: TvShow.Id,
     val userId: User.Id,
     val score: Double?,
+    /** Fork (2026-12-19): the show's privacy: true / false sets it, null keeps it (a new rating is public). */
+    val isPrivate: Boolean? = null,
 )
 
 enum class RateShowOutcome {
@@ -63,7 +65,7 @@ class RateShowHandler(
         val now = clock.instant()
         val existing = tvRatingRepository.findByTvShowIdAndUserId(command.tvShowId, command.userId)
         val outcome = if (existing?.showScore == null) RateShowOutcome.RATED else RateShowOutcome.CHANGED
-        val updated = (existing ?: TvRating.create(command.tvShowId, command.userId, now)).withShowScore(score, now)
+        val updated = (existing ?: TvRating.create(command.tvShowId, command.userId, now)).withPrivacy(command.isPrivate).withShowScore(score, now)
         tvRatingRepository.save(updated)
         RateShowResult(outcome, updated)
     }

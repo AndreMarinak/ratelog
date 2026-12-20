@@ -195,6 +195,16 @@ a.tile-rate.is-on {
   }
 }
 
+/* Fork (2026-12-19): your private rating: a small outline lock after the score ("★ 8.5 🔒"). */
+a.tile-rate.is-on svg.tile-rate-lock {
+  width: 10px;
+  height: 10px;
+  margin-left: 1px;
+  fill: none;
+  stroke: currentColor;
+  opacity: 0.85;
+}
+
 /* "In your lists": a quiet accent icon on the dark chip, not a filled accent circle. */
 .tile-list.is-on {
   color: var(--accent);

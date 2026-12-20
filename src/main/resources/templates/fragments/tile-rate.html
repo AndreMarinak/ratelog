@@ -56,6 +56,21 @@
             </a>
         </div>
 
+        <!--/* Fork (2026-12-19): private ratings. Unrated: ticked before tapping a score, the new rating is private. Rated
+               (any kind, also detailed or by season): ticking or unticking saves at once (POST /rating/privacy). */-->
+        <form class="tile-rate-private-form" action="/rating/privacy" method="post" data-pop-private-form>
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <input type="hidden" name="tmdbId" value="" />
+            <input type="hidden" name="type" value="movie" />
+            <input type="hidden" name="back" value="" />
+            <label class="tile-rate-private">
+                <input type="checkbox" name="private" value="true" data-pop-private>
+                <i data-lucide="lock" aria-hidden="true"></i>
+                <span class="tile-rate-private-label" th:text="#{rating.private.label}">Private</span>
+                <span class="tile-rate-private-hint" th:text="#{rating.private.hint}">Only you see this rating</span>
+            </label>
+        </form>
+
         <div class="tile-rate-foot" data-pop-foot>
             <!--/* After Seen ("Rate it?"): Skip leaves it seen and unrated. */-->
             <button type="button" class="tile-rate-link tile-rate-skip" data-pop-skip hidden th:text="#{tile.rate.picker.skip}">Skip</button>

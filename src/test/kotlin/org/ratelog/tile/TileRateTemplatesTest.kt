@@ -255,7 +255,8 @@ class TileRateTemplatesTest {
         assertEquals(10, Regex("""name="score" value="\d+"""").findAll(html).count())
         assertTrue(html.contains("action=\"/movie/rate/tile\""))
         assertTrue(html.contains("action=\"/movie/rate/tile/delete\""))
-        assertEquals(2, Regex("""name="_csrf" value="tok123"""").findAll(html).count())
+        // The score form, the delete form and (2026-12-19) the Private box's form.
+        assertEquals(3, Regex("""name="_csrf" value="tok123"""").findAll(html).count())
         assertTrue(html.contains("data-label=\"{0} out of 10\""), "filled in by tile-rate.js")
         assertTrue(html.contains("data-label-on=\"Your rating: {0}. Tap to change it\""))
         assertTrue(html.contains("data-label-prompt=\"Marked seen. Rate it?\""))
@@ -456,5 +457,41 @@ class TileRateTemplatesTest {
         assertTrue(html.contains("data-label-saved-list-many=\"In {0} of your lists\""))
         assertTrue(html.contains("data-label-saved-both-one=\"On your watchlist and in 1 list\""))
         assertTrue(html.contains("data-label-saved-both-many=\"On your watchlist and in {0} lists\""))
+    }
+
+    // --- Fork (2026-12-19): private ratings ---
+
+    @Test
+    fun `your private rating gets a lock in the star chip, and data-private for the picker`() {
+        val marks = TileMarks(FakeTileMarksRepository(privateRatings = setOf(TileKey(MediaType.movie, 603)))) { user }
+        val html = actions(tile(score = 8.5, status = WatchStatus.WATCHED), marks = marks)
+
+        val star = tag(html, "tile-act tile-rate")
+        assertTrue(star.contains("data-private=\"true\""), star)
+        assertTrue(html.contains("<i data-lucide=\"lock\" class=\"tile-rate-lock\" aria-hidden=\"true\"></i>"), html)
+
+        val visible = actions(tile(score = 8.5, status = WatchStatus.WATCHED), marks = TileMarks(FakeTileMarksRepository()) { user })
+        assertFalse(tag(visible, "tile-act tile-rate").contains("data-private"))
+        assertFalse(visible.contains("tile-rate-lock"))
+    }
+
+    @Test
+    fun `an unrated title is never marked private, whatever the set says`() {
+        val marks = TileMarks(FakeTileMarksRepository(privateRatings = setOf(TileKey(MediaType.movie, 603)))) { user }
+        assertFalse(marks.isPrivate(tile()))
+        assertTrue(marks.isPrivate(tile(score = 6.0)))
+        assertFalse(marks.isPrivate(tile(tmdbId = 603, type = MediaType.tvshow, score = 6.0)), "a show with the same TMDB id is another title")
+    }
+
+    @Test
+    fun `the picker has a Private box that posts to the privacy endpoint, unticked`() {
+        val html = render("fragments/tile-rate", setOf("assets"), emptyMap())
+
+        val form = Regex("""<form class="tile-rate-private-form"[^>]*>""").find(html)?.value ?: error("no Private form: $html")
+        assertTrue(form.contains("action=\"/rating/privacy\"") && form.contains("method=\"post\"") && form.contains("data-pop-private-form"), form)
+        val box = Regex("""<input type="checkbox" name="private"[^>]*>""").find(html)?.value ?: error("no box")
+        assertTrue(box.contains("value=\"true\"") && box.contains("data-pop-private"), box)
+        assertFalse(box.contains("checked"), "unticked by default: $box")
+        assertTrue(html.contains("Only you see this rating"))
     }
 }
