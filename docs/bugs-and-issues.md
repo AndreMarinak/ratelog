@@ -11,6 +11,12 @@ Problems found while building and running the fork: what happened, the cause, an
   `users_follows_follower_id_fkey` and the admin page shows an error. Not fixed here (not this feature's scope); the gate
   unfollows before deleting its account. Fix idea: delete those rows in `DeleteUserHandler` first (one transaction), or a
   migration that adds `ON DELETE CASCADE` to those keys.
+- **Chrome: `backnav` "reload keeps the origin" fails with a 404 for a hashed script** (found 2026-12-20 by the box matrix
+  for profile pictures, and reproduced on unchanged master `66b3d2c7`, so it predates that branch). After `page.reload()` on
+  a title page, Chrome reports `404` for `/title-page-7e0a6bbb38dbae44c9ac40e831430bed.js`, though that is the file's
+  correct MD5 (the same hash loads on the first visit). All three Chrome widths (1440 / 1728 / 1536), not WebKit. Likely the
+  reload's revalidation request for a content-hashed URL (`assets/StaticResources`, `AssetCacheFilter`); the back link
+  itself is right after the reload. Not yet investigated.
 
 - **iPhone: tapping a movie tile felt slow, or as if the tap didn't register** (reported by the user 2026-12-08 ~10 PM, on
   list pages and other pages; checked, **not reproduced**; the user: "could have been my device"). Live at the time: 80

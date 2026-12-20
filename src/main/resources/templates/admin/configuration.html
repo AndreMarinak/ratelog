@@ -79,7 +79,7 @@
     <div class="user-cards">
         <div th:each="u : ${users}" class="card user-card">
             <div class="flex centered gap">
-                <div class="avatar sm" th:text="${#strings.toUpperCase(#strings.substring(u.username.value, 0, 1))}">U</div>
+                <th:block th:replace="~{fragments/avatar :: avatar(${u.id.value}, ${u.username.value}, 'sm')}"></th:block>
                 <div class="flex-1 user-card-info ellipsis">
                     <h4 th:text="${u.username.value}">username</h4>
                     <span class="date" th:text="${u.email.value}">email@example.com</span>

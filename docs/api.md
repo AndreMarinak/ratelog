@@ -44,7 +44,10 @@ When adding items you can skip ids and send `title` (+ `year`, + `type` if known
 
 | Method | Path | Body / params | Returns |
 |---|---|---|---|
-| GET | `/api/v1/me` | | `{id, username, role, rules}`; `role` is `USER`, `MANAGER`, `ADMIN` or `SUPERADMIN`; `rules` is the short list of safety rules for assistants (above, 2026-12-07) |
+| GET | `/api/v1/me` | | `{id, username, role, avatarUrl, rules}`; `role` is `USER`, `MANAGER`, `ADMIN` or `SUPERADMIN`; `avatarUrl` is your profile picture's web URL or `null` (2026-12-19, see [Profile pictures](#profile-pictures)); `rules` is the short list of safety rules for assistants (above, 2026-12-07) |
+| PUT | `/api/v1/me/avatar` | the image as the raw body (JPEG or PNG, under 1 MB) | `{avatarUrl, version, bytes, size}`: your new profile picture (see [Profile pictures](#profile-pictures)) |
+| GET | `/api/v1/me/avatar` | | the stored picture (`image/jpeg`, 256 x 256); `404 not_found` when you have none |
+| DELETE | `/api/v1/me/avatar` | | `204`: removes your picture (also when there was none) |
 | GET | `/api/v1/me/connection` | | `{strategy, resolvedIp, socketAddress, xRealIp, xForwardedFor}`: what the server saw of *this* request, for checking how the hosting proxy passes client addresses (2026-12-06; see `docs/deploy-railway.md` "Client address") |
 | GET | `/api/v1/search` | `q`, optional `type`, `year`, `decade`, `people` | `{results: [Candidate]}` (raw TMDB search, first page; `year` keeps titles within a year of it and those without one); `decade=1980s` (or `earlier`, like Discover) keeps only titles of that decade from TMDB's first 5 pages (up to 20; `year` wins when both are sent; an invalid decade is `400 invalid_parameter`); with `people=true` also `people: [Person]` (see [People](#people)) |
 | GET | `/api/v1/people/{tmdbPersonId}` | optional `department`, `type`, `sort` | a person and their filmography (see [People](#people)) |
@@ -553,7 +556,7 @@ without an admin token, or changing someone else's public official list), `not_f
 `invalid_json`, `invalid_parameter`, `invalid_type`, `invalid_name`, `invalid_color`, `list_limit`, `tag_limit`, `not_in_list` (400; `official_list_public` was removed 2026-11-23),
 `official_name_locked` (403: renaming an official list without an admin token, 2026-12-07), `invalid_date` (400), `tag_exists`, `not_seen`, `not_released` (409), `too_many_items` (413), `body_too_large` (413: a request body over 1 MB, 2026-12-07), `rate_limited` (429),
 `tmdb_not_configured` (503), `tmdb_busy` (503), `tmdb_error` (502), `internal_error` (500).
-Also: `not_official`, `invalid_rating`, `invalid_score`, `invalid_review`, `invalid_season`, `invalid_year` (400), `method_not_allowed` (405), `conflict` (409); each is explained in its own section.
+Also: `not_official`, `invalid_rating`, `invalid_score`, `invalid_review`, `invalid_season`, `invalid_year`, `invalid_image`, `unsupported_image`, `image_too_large` (400), `method_not_allowed` (405), `conflict` (409), `busy` (503, profile pictures); each is explained in its own section.
 `invalid_json` and `invalid_parameter` name only the field (`Invalid value for items[1].title`, `Missing parameter q`).
 
 **Rate limit:** each **account** may send 600 reads (GET) and 60 writes (POST, PUT, PATCH, DELETE) a minute, plus a burst of 100
@@ -886,3 +889,27 @@ Added in this fork (2026-11-24): the data of the person page (`/person/{id}`) an
   "knownForDepartment": "Acting", "knownFor": ["Forrest Gump", "Toy Story", "The Green Mile"]}]}
 ```
 Without `people=true` the response is unchanged (no `people` key).
+
+## Profile pictures
+
+Fork, 2026-12-19 (decision: [community-and-accounts](decisions/community-and-accounts.md#profile-pictures-2026-12-19)). Your own
+picture only; the account comes from the token.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $RATELOG_TOKEN" -H "Content-Type: image/jpeg" --data-binary @me.jpg "$RATELOG_URL/api/v1/me/avatar"
+```
+
+```json
+{"avatarUrl": "/avatar/2?v=3f9a0c1d2b4e5f60", "version": "3f9a0c1d2b4e5f60", "bytes": 14210, "size": 256}
+```
+
+- The body is the image file itself (not JSON, not multipart). Its type is read from its bytes: JPEG or PNG; anything else
+  (GIF, SVG, HEIC, WebP) is `400 unsupported_image`. The `Content-Type` header is not trusted.
+- The API's 1 MB body cap applies (`413 body_too_large`): shrink a big photo before sending it. Over 8,000 px on a side is
+  `400 image_too_large`; an empty, cut-off or unreadable file is `400 invalid_image`; `503 busy` when two pictures are already
+  being processed (try again in a few seconds).
+- The site crops it to a centred square, scales it to 256 px, turns it upright by its EXIF orientation and stores its own
+  JPEG; EXIF (GPS, camera, date) is not kept. A new picture replaces the old one.
+- `avatarUrl` is the address the site's pages use: a signed-in browser loads it (any signed-in account may, as with profiles;
+  signed out it redirects to the login page). With a token, read the picture with `GET /api/v1/me/avatar`.
+- `GET /api/v1/me` carries the same `avatarUrl` (`null` without a picture). `DELETE /api/v1/me/avatar` answers `204`.

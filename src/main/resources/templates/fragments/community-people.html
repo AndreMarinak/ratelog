@@ -24,7 +24,7 @@
     <ul class="people-list" th:if="${people != null and people.total > 0}">
         <li class="person-row" th:each="person : ${people.people}">
             <a class="person-link" th:href="@{'/profile/' + ${person.id}}">
-                <span class="avatar sm" aria-hidden="true" th:text="${person.initial}">M</span>
+                <th:block th:replace="~{fragments/avatar :: avatar(${person.id}, ${person.username}, 'sm')}"></th:block>
                 <span class="person-text">
                     <span class="person-name" th:text="${person.username}">marisol</span>
                     <span class="person-meta" th:text="#{community.people.ratings(${person.ratingCount})}">12 ratings</span>

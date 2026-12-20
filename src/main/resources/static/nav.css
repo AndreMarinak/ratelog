@@ -210,6 +210,24 @@ body {
   }
 }
 
+/* Fork (profile pictures, 2026-12-19): your picture in place of the person icon (header link and the phone menu's
+   Profile item); the open page's ring in the accent colour, like the icons' active colour. */
+.nav-avatar {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-muted);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  flex-shrink: 0;
+}
+
+.nav-link.active .nav-avatar,
+.nav-sheet-item.active .nav-avatar {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
 .nav-menu-btn,
 .bottom-nav,
 .nav-sheet,

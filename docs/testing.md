@@ -331,13 +331,15 @@ Shared plumbing: `lib/gate.js`.
 | `list-search` | the two search boxes (2026-12-13): on `/lists/official` typing narrows the list cards by name and hides a category row with nothing left, in Sections and in the Grid; inside an official list and inside your own, typing narrows the titles; "No list matches." / "Nothing in this list matches." when nothing does; the ✕ puts everything back; the text survives a tab switch; the box fits the screen, is big enough to type in and the ✕ is at least 30px. Signed out (2026-12-13): the same box on a secret `/s/{token}` link and on a shared official list, which stay read-only. Laptop at 1440 and at 1536 @1.25, iPhone 13 | two official public lists (`best`, `genres`, one with a very long name), one ordinary list and a secret link to it |
 | `asset-sweep` | the login page is gzipped and links content-hashed files, a hashed file is cached a year, its plain URL still served (revalidated); 11 main pages on the laptop and iPhone 13 load only hashed JS / CSS, no static file fails, no console / CSP errors | one list (for `/list/{id}`) |
 | `private-ratings` | private ratings (2026-12-19) with two accounts: A (the gate's account) rates privately and publicly through the API, B (created by the gate) follows A. B never sees A's private ratings in Activity, on A's profile, in A's People count or through B's own token, and sees a flip (PATCH) at once both ways; A sees the lock in Activity, on the movie page and the show's card, the movie and season modals open with Private ticked, unticking in the modal makes it visible to B at once (laptop); the ★ picker saves a private rating when ticked before a score and flips a rated title at once (laptop by click, iPhones through "⋯"); the Private rows fit and are tappable. Laptop 1536 @1.25, iPhone 13, 13 mini, 14 Pro Max | A's ratings of 4 titles (put back after), one list, account B (deleted at the end) |
+| `avatars` | profile pictures (2026-12-19): a throwaway account (made in Admin > Users, deleted at the end) uploads a 4032 x 3024 JPEG of about 4-5 MB with an EXIF orientation and a GPS tag; the browser sends only a few dozen KB; stored as a 256 px JPEG without EXIF, turned upright, cached a year (private, immutable) with nosniff; shown round on the profile and in the header (laptop link, iPhone menu sheet) and still there on another page; the admin sees it in Community > People, on the profile (no edit menu), in the people search and Admin > Users; Remove brings the initial and the person icon back (404 for the picture); without JS the plain form uploads and the server shrinks it and strips EXIF; signed out the picture URL redirects to the login page. Laptop 1536 @1.25, iPhone 13, 13 mini, 14 Pro Max; the other account on laptop + iPhone 13 | an account (deleted at the end, its picture with it) |
 
 ```bash
 # app started with SESSION_COOKIE_SECURE=false (WebKit)
 PLAYWRIGHT_CORE=<path to playwright-core> timeout 900 node tools/uitest/gates/official-grid.js --base http://localhost:8251 [--out dir]
 ```
 
-The first four take about a minute and a half together on the box; `private-ratings` about two more.
+The first four take about a minute and a half together on the box; `avatars` about another minute, `private-ratings` about
+two. On the box, `--jobs gates --suite avatars` runs only the gates named in `--suite` (2026-12-19).
 
 ## Add a step
 

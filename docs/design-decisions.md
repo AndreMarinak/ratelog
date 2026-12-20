@@ -17,7 +17,7 @@ The decisions live in topic files under `docs/decisions/`. Find files in [code-m
 - [Home, Discover and search](decisions/home-and-discover.md): the Home dashboard and "Recommended for you", Discover rows, filters and streaming services, search results and infinite scroll.
 - [Title pages](decisions/title-pages.md): desktop and phone layouts, trailers, where to watch, series and "More like this", and back links. The series section also holds the list order / Numbered / Sort and hidden official list decisions.
 - [People and credits](decisions/people-and-credits.md): director, writers, cast, age rating and tagline on title pages, person pages and People in search.
-- [Community and accounts](decisions/community-and-accounts.md): the People page, Follow buttons and the Manager role.
+- [Community and accounts](decisions/community-and-accounts.md): the People page, Follow buttons, the Manager role and profile pictures.
 - [Stats](decisions/stats.md): the "your year in movies" page and its API.
 - [Navigation, UI shell and page reloads](decisions/navigation-and-reloads.md): "one Back leaves the page", the audit table of what saves in place versus reloads, header and navigation, modals and sheets, an official list remembering it was opened from Official lists (2026-12-07).
 
