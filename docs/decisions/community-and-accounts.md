@@ -65,7 +65,9 @@ better". So big photos are shrunk, never refused for their file size. Roadmap it
   phone (a canvas copy carries no EXIF). iPhone Safari decodes HEIC, so HEIC photos arrive as JPEG; Chrome on Windows cannot,
   and gets "This photo couldn't be opened here. Try a JPEG or PNG." (a JPEG or PNG it can't decode goes up as it is if under
   2 MB). The image is read through a `data:` URL, not a `blob:` one, because the CSP allows only `data:` images. Without JS
-  the form posts the original (up to the existing 2 MB multipart limit) and the server shrinks it.
+  the form posts the original (up to the existing 2 MB multipart limit) and the server shrinks it. Known limit: without JS a
+  photo over 2 MB is refused by that limit before the app sees it, with no friendly message (not checked in a browser);
+  with JS, which every phone and laptop browser runs, size never matters.
 - **The server trusts nothing from the browser** (`avatar/AvatarImages.kt`): the type comes from the first bytes (JPEG or
   PNG only, so SVG, GIF animations, HEIC, WebP and HTML pretending to be a JPEG are refused before any decoder runs); the pixel
   size is read from the header, and anything over 8,000 px on a side is refused before decoding; only the centred square is

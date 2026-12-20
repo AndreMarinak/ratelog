@@ -224,6 +224,8 @@ runGate('avatars', async (g) => {
       // ---- remove: the initial comes back, here and in the header
       await p.goto(base + '/profile');
       await tap(p.locator('#avatarEditor summary'));
+      await p.locator('#avatarEditor .avatar-remove-form button').waitFor({ state: 'visible' });
+      if (label === 'laptop' || label === 'iphone13') await g.shot(p, `${label}-7-menu-with-remove.png`);
       await tap(p.locator('#avatarEditor .avatar-remove-form button'));
       await p.locator('#avatarEditor span.avatar').waitFor({ state: 'visible' });
       check(label, 'remove: the initial is back', (await p.locator('#avatarEditor img').count()) === 0);
