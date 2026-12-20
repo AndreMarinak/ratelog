@@ -317,7 +317,7 @@ point landed inside it. A full run (four devices) takes about 6 minutes. Playwri
 ### Release-gate checks (`tools/uitest/gates/`, 2026-12-07)
 
 The Playwright scripts that gated the 2026-12-07 releases, kept as reusable checks (they lived in a scratchpad that gets
-wiped). Each runs the laptop (Chrome 1536x730 @1.25) and WebKit iPhones, **seeds its own data** through the API (a
+wiped). Each runs the laptop (Chrome 1536x730 @1.25, or `laptop1440` for 1440x900) and WebKit iPhones, **seeds its own data** through the API (a
 `<gate> <stamp>` token made with the account password and revoked in `finally`; lists named `<gate> <stamp> ...`, deleted at
 the end), so it passes on a fresh database. Output: `[gate/device] OK|FAIL step` lines like the suite, `== gate: N/M passed`,
 `results.txt` and screenshots in `--out` (default `tools/uitest/screenshots/<gate>-<stamp>/`), exit code 1 on any failure.
@@ -327,6 +327,7 @@ Shared plumbing: `lib/gate.js`.
 |---|---|---|
 | `official-back` | localized (English) titles on a list page, signed out and on a private `/s/` link; "← Official lists" from an official card kept through Mark seen, Done, a reload, Edit order and Edit list → Save, and back to the same tab; signed-out official cards are plain links; a control character before the user name never signs in. Laptop + iPhone 13 | an official public list (category `best`), a private list with a share link |
 | `official-grid` | Official lists' Sections \| Grid switch: Sections by default, Grid shows every official list, no sideways overflow, a reload keeps it, "← Official lists" leads back to the grid, no switch on a category tab, plain links signed out. Laptop, iPhone 13, 13 mini, laptop signed out | two official public lists (`best`, `genres`) |
+| `list-search` | the two search boxes (2026-12-13): on `/lists/official` typing narrows the list cards by name and hides a category row with nothing left, in Sections and in the Grid; inside an official list and inside your own, typing narrows the titles; "No list matches." / "Nothing in this list matches." when nothing does; the ✕ puts everything back; the text survives a tab switch; the box fits the screen, is big enough to type in and the ✕ is at least 30px. Signed out (2026-12-13): the same box on a secret `/s/{token}` link and on a shared official list, which stay read-only. Laptop at 1440 and at 1536 @1.25, iPhone 13 | two official public lists (`best`, `genres`, one with a very long name), one ordinary list and a secret link to it |
 | `asset-sweep` | the login page is gzipped and links content-hashed files, a hashed file is cached a year, its plain URL still served (revalidated); 11 main pages on the laptop and iPhone 13 load only hashed JS / CSS, no static file fails, no console / CSP errors | one list (for `/list/{id}`) |
 
 ```bash
@@ -334,7 +335,7 @@ Shared plumbing: `lib/gate.js`.
 PLAYWRIGHT_CORE=<path to playwright-core> timeout 900 node tools/uitest/gates/official-grid.js --base http://localhost:8251 [--out dir]
 ```
 
-All three take about a minute together on the box.
+All four take about a minute and a half together on the box.
 
 ## Add a step
 

@@ -168,6 +168,20 @@
   opacity: 0.8;
 }
 
+/* Fork (2026-12-13): the search box (left) and the Sections | Grid switch (right) on one line; on a phone the box takes
+   the width and the switch drops under it, still on the right. */
+.official-browse-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  .list-search {
+    margin-bottom: 16px;
+  }
+}
+
 /* All: Sections | Grid switch, a small segmented control at the top right (user, 2026-12-07). */
 .official-view-switch {
   display: flex;

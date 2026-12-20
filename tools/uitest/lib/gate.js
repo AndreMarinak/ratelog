@@ -39,6 +39,7 @@ async function runGate(name, body) {
   const pw = loadPlaywright();
   const DEVICES = {
     laptop: ['chromium', { viewport: { width: 1536, height: 730 }, deviceScaleFactor: 1.25 }],
+    laptop1440: ['chromium', { viewport: { width: 1440, height: 900 } }], // the suites' desktop width (MacBook 14")
     iphone13: ['webkit', { ...pw.devices['iPhone 13'] }],
     iphone375: ['webkit', { ...pw.devices['iPhone 13 Mini'] }],
     iphone430: ['webkit', { ...pw.devices['iPhone 14 Pro Max'] }],

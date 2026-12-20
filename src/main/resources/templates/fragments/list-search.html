@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!--/*
+  Fork (user, 2026-12-13): a box that narrows what is on the page as you type. Two uses, same look and words:
+
+  Official lists: <th:block th:replace="~{fragments/list-search :: box('lists', 'list.search.lists')}"></th:block>
+                  <th:block th:replace="~{fragments/list-search :: none('lists', 'list.search.lists.none')}"></th:block>
+  Inside a list:  <th:block th:replace="~{fragments/list-search :: box('titles', 'list.search.titles')}"></th:block>
+                  <th:block th:replace="~{fragments/list-search :: none('titles', 'list.search.titles.none')}"></th:block>
+
+  `scope` says what static/list-search.js filters ("lists" = the list cards by name, "titles" = the list's films and
+  shows by title). The two parts are separate so the message can sit above the results while the box shares a line with
+  the page's own controls. The box is hidden until the script shows it: without JS there is nothing to filter with.
+  Styles in list-search.css (same shape as the browse bar's "Find a service" box).
+*/-->
+<th:block th:fragment="box(scope, placeholderKey)">
+    <link rel="stylesheet" href="/list-search.css">
+    <script src="/list-search.js" defer></script>
+    <div class="list-search" th:attr="data-list-search=${scope}" role="search" hidden>
+        <i data-lucide="search" aria-hidden="true"></i>
+        <input type="search" class="list-search-input" autocomplete="off" spellcheck="false" enterkeyhint="search"
+               th:placeholder="#{${placeholderKey}}" th:aria-label="#{${placeholderKey}}">
+        <button type="button" class="list-search-clear" hidden
+                th:aria-label="#{list.search.clear}" th:title="#{list.search.clear}">
+            <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+    </div>
+</th:block>
+
+<!--/* "No list matches." / "Nothing in this list matches." - shown by list-search.js when the box hides everything. */-->
+<p th:fragment="none(scope, noneKey)" class="list-search-none" th:attr="data-list-search-none=${scope}" role="status" hidden
+   th:text="#{${noneKey}}">No list matches.</p>
+</body>
+</html>
