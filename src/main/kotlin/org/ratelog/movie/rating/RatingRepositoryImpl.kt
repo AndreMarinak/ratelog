@@ -29,7 +29,7 @@ class RatingRepositoryImpl(
         if (e.id != null) ratingDAO.save(e)
         else ratingDAO.upsert(
             e.movieId, e.userId, e.directing, e.cinematography, e.acting, e.soundtrack, e.screenplay,
-            e.createdAtEpochMs, e.score, e.reviewTitle, e.reviewText,
+            e.createdAtEpochMs, e.score, e.reviewTitle, e.reviewText, e.isPrivate,
         )
     }
 
@@ -56,6 +56,7 @@ class RatingRepositoryImpl(
             createdAt = Instant.ofEpochMilli(createdAtEpochMs),
             score = score?.let(::Score),
             review = toReview(reviewTitle, reviewText),
+            isPrivate = isPrivate,
         )
     }
 
@@ -72,6 +73,7 @@ class RatingRepositoryImpl(
             createdAt = Instant.ofEpochMilli(createdAtEpochMs),
             score = score?.let(::Score),
             review = toReview(reviewTitle, reviewText),
+            isPrivate = isPrivate,
         )
     }
 
@@ -89,6 +91,7 @@ class RatingRepositoryImpl(
             score = score?.value,
             reviewTitle = review?.title?.value,
             reviewText = review?.text?.value,
+            isPrivate = isPrivate,
         )
     }
 

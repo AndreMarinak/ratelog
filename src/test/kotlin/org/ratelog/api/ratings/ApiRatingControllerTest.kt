@@ -61,6 +61,7 @@ class ApiRatingControllerTest {
         deleteSeasonRatingHandler = DeleteSeasonRatingHandler(shows, tvRatings),
         rateShowHandler = RateShowHandler(shows, tvRatings),
         deleteShowRatingHandler = DeleteShowRatingHandler(tvRatings),
+        setRatingPrivacyHandler = org.ratelog.ratings.privacy.SetRatingPrivacyHandler(ratings, tvRatings),
     )
 
     private fun givenLocalMovie(tmdbId: Int = 949, title: String = "Heat") {
@@ -123,6 +124,7 @@ class ApiRatingControllerTest {
             deleteSeasonRatingHandler = DeleteSeasonRatingHandler(shows, tvRatings),
             rateShowHandler = RateShowHandler(shows, tvRatings),
             deleteShowRatingHandler = DeleteShowRatingHandler(tvRatings),
+            setRatingPrivacyHandler = org.ratelog.ratings.privacy.SetRatingPrivacyHandler(ratings, tvRatings),
         )
 
         val response = raced.rateMovie(user, 949, RatingRequest(score = 9.0))
@@ -376,5 +378,72 @@ class ApiRatingControllerTest {
         assertApiError(HttpStatus.BAD_REQUEST, "invalid_score") { controller.rateShow(user, 1396, ShowRatingRequest()) }
         assertApiError(HttpStatus.BAD_REQUEST, "invalid_score") { controller.rateShow(user, 1396, ShowRatingRequest(score = 11.0)) }
         assertNull(tvRatings.findByTvShowIdAndUserId(showId(1396), user.id!!))
+    }
+
+    // --- Fork (2026-12-19): private ratings ---
+
+    private val someoneElse = UserFactory.aUser(id = 2)
+
+    @Test
+    fun `PUT movie with isPrivate makes it private, a later PUT without it keeps it, false makes it visible`() {
+        givenLocalMovie()
+
+        val created = controller.rateMovie(user, 949, RatingRequest(score = 7.0, isPrivate = true)).body!!
+        assertTrue(created.isPrivate)
+        assertTrue(controller.movie(user, 949).isPrivate)
+
+        assertTrue(controller.rateMovie(user, 949, RatingRequest(score = 8.0)).body!!.isPrivate, "left out: kept")
+        val visible = controller.rateMovie(user, 949, RatingRequest(score = 8.0, isPrivate = false)).body!!
+        assertFalse(visible.isPrivate)
+        assertEquals(8.0, visible.score)
+        assertFalse(controller.list(user, "movie").movies!!.single().isPrivate)
+    }
+
+    @Test
+    fun `PATCH movie flips only the privacy, 400 without isPrivate, 404 when not rated`() {
+        givenLocalMovie()
+        controller.rateMovie(user, 949, RatingRequest(score = 7.0, reviewText = "Tense"))
+
+        val patched = controller.setMoviePrivacy(user, 949, RatingPrivacyRequest(isPrivate = true))
+        assertTrue(patched.isPrivate)
+        assertEquals(7.0, patched.score)
+        assertEquals("Tense", patched.reviewText)
+        assertTrue(controller.list(user, null).movies!!.single().isPrivate, "GET /ratings shows the owner the flag")
+
+        assertApiError(HttpStatus.BAD_REQUEST, "invalid_parameter") { controller.setMoviePrivacy(user, 949, RatingPrivacyRequest()) }
+        assertApiError(HttpStatus.NOT_FOUND, "not_found") { controller.setMoviePrivacy(someoneElse, 949, RatingPrivacyRequest(isPrivate = false)) }
+        assertTrue(controller.movie(user, 949).isPrivate, "someone else's PATCH changed nothing")
+    }
+
+    @Test
+    fun `another account never reads a private rating through the API`() {
+        givenLocalMovie()
+        givenLocalShow()
+        controller.rateMovie(user, 949, RatingRequest(score = 7.0, isPrivate = true))
+        controller.rateSeason(user, 1396, 1, RatingRequest(score = 8.0, isPrivate = true))
+
+        // Every read is the token user's own: another account gets "not rated", and an empty list.
+        assertApiError(HttpStatus.NOT_FOUND, "not_found") { controller.movie(someoneElse, 949) }
+        assertApiError(HttpStatus.NOT_FOUND, "not_found") { controller.show(someoneElse, 1396) }
+        val theirs = controller.list(someoneElse, null)
+        assertTrue(theirs.movies!!.isEmpty() && theirs.tv!!.isEmpty(), theirs.toString())
+    }
+
+    @Test
+    fun `TV - PUT a season or the whole show with isPrivate sets the show's one flag, PATCH tv flips it`() {
+        givenLocalShow()
+
+        val first = controller.rateSeason(user, 1396, 1, RatingRequest(score = 8.0, isPrivate = true)).body!!
+        assertTrue(first.isPrivate)
+        assertTrue(controller.rateSeason(user, 1396, 2, RatingRequest(score = 6.0)).body!!.isPrivate, "season 2 left it out: kept")
+        assertTrue(controller.rateShow(user, 1396, ShowRatingRequest(score = 7.0)).body!!.isPrivate)
+
+        val visible = controller.setShowPrivacy(user, 1396, RatingPrivacyRequest(isPrivate = false))
+        assertFalse(visible.isPrivate)
+        assertEquals(2, visible.seasons.size, "the seasons stay")
+        assertTrue(controller.rateShow(user, 1396, ShowRatingRequest(score = 7.0, isPrivate = true)).body!!.isPrivate)
+        assertTrue(controller.list(user, "tv").tv!!.single().isPrivate)
+
+        assertApiError(HttpStatus.NOT_FOUND, "not_found") { controller.setShowPrivacy(someoneElse, 1396, RatingPrivacyRequest(isPrivate = false)) }
     }
 }

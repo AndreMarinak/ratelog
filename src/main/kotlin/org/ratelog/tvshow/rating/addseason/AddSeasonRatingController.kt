@@ -1,6 +1,7 @@
 package org.ratelog.tvshow.rating.addseason
 
 import org.ratelog.Score
+import org.ratelog.ratings.privacy.RatingPrivacyParam
 import org.ratelog.SeasonNumber
 import org.ratelog.annotations.CurrentUser
 import org.ratelog.tvshow.TvShow
@@ -29,6 +30,7 @@ class AddSeasonRatingController(
         @RequestParam("score", required = false) score: Double?,
         @RequestParam("reviewTitle", required = false) reviewTitle: String?,
         @RequestParam("reviewText", required = false) reviewText: String?,
+        @RequestParam("private", required = false) privateParam: String?,
         redirectAttributes: RedirectAttributes
     ): String =
         AddSeasonRating(
@@ -43,6 +45,7 @@ class AddSeasonRatingController(
             reviewTitle = reviewTitle?.takeIf { it.isNotBlank() },
             reviewText = reviewText?.takeIf { it.isNotBlank() },
             score = score?.let(::Score),
+            isPrivate = RatingPrivacyParam.parse(privateParam),
         ).let(handler::handle)
             .mapLeft(::mapError)
             .fold(

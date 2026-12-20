@@ -32,6 +32,11 @@ data class TvRating(
     /** When [showScore] was last set (feed, "Recently rated"). */
     val showRatedAt: Instant? = null,
     /**
+     * Fork (2026-12-19, V1156): the show's rating is private: its whole-show score and every rated season are hidden from
+     * everyone but its owner. One flag per show (a season rating alone would give the show's rating away).
+     */
+    val isPrivate: Boolean = false,
+    /**
      * Fork (2026-12-06): the seasons and whole-show score as read from the database (null for a new rating). A save
      * writes only what differs from it ([TvRatingChanges]), so two saves at the same moment never undo each other.
      */
@@ -39,7 +44,7 @@ data class TvRating(
 ) {
     data class Id(val value: Long)
 
-    data class Stored(val seasonRatings: List<SeasonRating>, val showScore: Score?, val showRatedAt: Instant?)
+    data class Stored(val seasonRatings: List<SeasonRating>, val showScore: Score?, val showRatedAt: Instant?, val isPrivate: Boolean = false)
 
     /** Rated at all: a season, or the whole show. */
     val isRated: Boolean get() = seasonRatings.isNotEmpty() || showScore != null
@@ -49,6 +54,9 @@ data class TvRating(
 
     /** Nothing left to keep: the row can go. */
     val isEmpty: Boolean get() = !isRated
+
+    /** Fork (2026-12-19): null keeps the current privacy. */
+    fun withPrivacy(private: Boolean?) = if (private == null) this else copy(isPrivate = private)
 
     fun withShowScore(score: Score, at: Instant) = copy(showScore = score, showRatedAt = at).updateScore()
 

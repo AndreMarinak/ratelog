@@ -34,7 +34,7 @@ class TvTileRateHandler(
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
     @Transactional
-    fun rate(userId: User.Id, tvShowId: TvShow.Id, score: Double?): Either<TileRateHandlerError, TileRateResult> = either {
+    fun rate(userId: User.Id, tvShowId: TvShow.Id, score: Double?, isPrivate: Boolean? = null): Either<TileRateHandlerError, TileRateResult> = either {
         val value = score?.takeIf { it in 0.0..10.0 } ?: raise(TileRateHandlerError.InvalidScore)
         val show = tvShowRepository.findById(tvShowId) ?: raise(TileRateHandlerError.MovieNotFound)
         if (ReleaseRules.isUpcoming(MediaType.tvshow, show.firstAirDate, show.status?.value, LocalDate.now(clock))) {
@@ -44,7 +44,7 @@ class TvTileRateHandler(
         if (existing != null && existing.ratedBySeason) raise(TileRateHandlerError.RatedBySeason(existing.score))
 
         val before = seenStateReader.read(userId, MediaType.tvshow, tvShowId.value)
-        val result = rateShowHandler.handle(RateShow(tvShowId, userId, value)).mapLeft { error ->
+        val result = rateShowHandler.handle(RateShow(tvShowId, userId, value, isPrivate)).mapLeft { error ->
             when (error) {
                 RateShowHandlerError.InvalidScore -> TileRateHandlerError.InvalidScore
                 RateShowHandlerError.TvShowNotFound -> TileRateHandlerError.MovieNotFound

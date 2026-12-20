@@ -44,6 +44,8 @@ data class GetTvShowDetailResult(
     val showScore: Double?,
     /** Fork: how many seasons are rated; with any, [overallScore] is their average. */
     val ratedSeasonCount: Int,
+    /** Fork (2026-12-19): the user's rating of the show (whole show and seasons) is private. */
+    val privateRating: Boolean = false,
     val isRated: Boolean,
     val isFollowed: Boolean,
     val userLists: List<CustomList>,
@@ -154,6 +156,7 @@ class DetailTvShowHandler(
             overallScore = rating?.score?.value,
             showScore = rating?.showScore?.value,
             ratedSeasonCount = rating?.seasonRatings?.size ?: 0,
+            privateRating = rating?.isPrivate ?: false,
             isRated = rating?.isRated == true,
             isFollowed = isFollowed,
             userLists = userLists,

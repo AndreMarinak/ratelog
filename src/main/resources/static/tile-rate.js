@@ -6,6 +6,8 @@
 //   "Edit rating" to the title page's rate modal (?rate=edit), so its five categories are never flattened.
 //   Fork (2026-11-23): ★ on a show gives it one whole-show score the same way (`type=tv`). A show with rated seasons
 //   (data-seasons) only shows their average, with "Rate seasons" to its page: a whole-show score wouldn't be used.
+//   Fork (2026-12-19): a "Private" box under the scores. Unrated, it goes with the score tapped (`private=true|false`);
+//   rated (any kind), ticking or unticking saves at once (POST /rating/privacy). A private rating's chip gets a lock.
 // - The list button loads the title page's add-to-list sheet for that title (GET /tile/lists) and opens it in place;
 //   its toggles are list-membership.js's own. Once the title is in any of your lists the button shows ticked.
 // - After Seen from a tile's eye (any tile, list tick-off mode too) on an unrated movie, the same picker asks
@@ -83,6 +85,25 @@
                 star.setAttribute('aria-label', stack.dataset.title ? `${text}: ${stack.dataset.title}` : text);
             }
         });
+    }
+
+    /** Fork (2026-12-19): the lock in the ★ chip of every tile with this key (your rating is private). */
+    function applyPrivacy(key, isPrivate) {
+        stacksFor(key).forEach((stack) => {
+            const star = stack.querySelector('.tile-rate');
+            if (!star) return;
+            const on = !!isPrivate && star.dataset.score != null;
+            if (on) star.dataset.private = 'true'; else delete star.dataset.private;
+            star.querySelectorAll('.tile-rate-lock').forEach((lock) => lock.remove());
+            if (on) {
+                const lock = document.createElement('i');
+                lock.setAttribute('data-lucide', 'lock');
+                lock.setAttribute('aria-hidden', 'true');
+                lock.className = 'tile-rate-lock';
+                star.appendChild(lock);
+            }
+        });
+        refreshIcons();
     }
 
     /**
@@ -247,6 +268,12 @@
         pop.querySelector('[data-pop-more-text]').textContent = `${(tv ? d.labelSeasonsEdit : d.labelMore) || ''}…`;
         pop.querySelectorAll('input[name="type"]').forEach((input) => { input.value = tv ? 'tv' : 'movie'; });
 
+        const privateBox = pop.querySelector('[data-pop-private]');
+        if (privateBox) {
+            privateBox.checked = rated && star.dataset.private === 'true';
+            privateBox.disabled = false;
+        }
+
         const remove = pop.querySelector('[data-pop-delete-form]');
         remove.hidden = !rated || detailed;
         remove.querySelector('[data-pop-delete]').hidden = false;
@@ -297,6 +324,7 @@
             const state = await post(form, fields);
             if (state.ok) {
                 applyRating(target.key, state);
+                applyPrivacy(target.key, state.rated && fields && fields.private === 'true');
                 if (window.ratelogTileActions) window.ratelogTileActions.apply(target.key, state);
                 applyWatchlistPage(target.stack, state);
                 close();
@@ -530,7 +558,8 @@
             event.preventDefault();
             if (form.matches('[data-pop-form]')) {
                 const submitter = event.submitter && event.submitter.name === 'score' ? event.submitter : null;
-                if (submitter) save(form, { score: submitter.value }, submitter);
+                const box = pop.querySelector('[data-pop-private]');
+                if (submitter) save(form, { score: submitter.value, private: box && box.checked ? 'true' : 'false' }, submitter);
             } else if (form.matches('[data-pop-delete-form]')) {
                 save(form, {}, form.querySelector('button[type="submit"]'));
             }
@@ -543,9 +572,42 @@
         }
     }, true);
 
+    // Fork (2026-12-19): the Private box on a rated title saves right away; on an unrated one it waits for the score.
+    async function savePrivacy(box) {
+        const target = current;
+        if (!target || target.star.dataset.score == null) return;
+        const form = box.form;
+        const wanted = box.checked;
+        box.disabled = true;
+        try {
+            const body = new URLSearchParams(new FormData(form));
+            body.set('private', wanted ? 'true' : 'false');
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'fetch', Accept: 'application/json' },
+            });
+            const type = response.headers.get('content-type') || '';
+            const state = type.includes('application/json') ? await response.json() : null;
+            if (state && state.ok) {
+                applyPrivacy(target.key, state.isPrivate);
+                box.checked = !!state.isPrivate;
+            } else {
+                box.checked = !wanted;
+            }
+            toast(state && state.message);
+        } catch (error) {
+            box.checked = !wanted;
+        } finally {
+            box.disabled = false;
+        }
+    }
+
     // "Ask to rate after Seen", remembered for this browser.
     document.addEventListener('change', (event) => {
         if (event.target.matches && event.target.matches('[data-pop-ask]')) setAskAfterSeen(event.target.checked);
+        if (event.target.matches && event.target.matches('[data-pop-private]')) savePrivacy(event.target);
     });
 
     // Seen from a tile's eye (tile-actions.js, list tick-off mode too) on an unrated movie: "Rate it?" on that tile.

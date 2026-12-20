@@ -158,3 +158,47 @@ or the five categories, create and edit) and the delete confirmation were plain 
 The user: change the Ratings search placeholder from "Search by name" to "Search rated movies/shows by name", with "movies and
 tv shows respectively". The Movies view says **"Search rated movies by name"**, the TV view **"Search rated shows by name"**
 (`movies.search.placeholder` / `tvshows.search.placeholder`), so it's clear the box searches your ratings, not TMDB.
+
+## Private ratings (2026-12-19)
+
+The user (2026-12-19): "Allow checkbox for rating to be private". Picked from `IDEAS.md` with the agreed shape: a
+**Private** box where you rate, unticked by default; a private rating still counts everywhere for its owner, and no one
+else sees it.
+
+- **Where the box is:** the movie rate modal (quick and detailed, one form), the season modal, the whole-show modal and the
+  poster ★ picker (`fragments/rating-privacy :: box`, `fragments/tile-rate`). The modals open with it ticked when the rating
+  is private (each trigger's `data-private`, `title-page.js`). In the picker, on an unrated title the box goes with the
+  score you tap; on a rated one (any kind, also detailed or rated by season, where the scores can't be changed there)
+  ticking or unticking saves at once (`POST /rating/privacy`, JSON with a toast), so "changing the checkbox later flips it"
+  works from every poster too. The "Rate it?" nudge on title pages has no box: it keeps the rating's privacy (a new one is
+  public); the modal is where you set it.
+- **How the form says "public":** an unticked checkbox sends nothing, so a hidden `private=false` comes first and a ticked
+  box adds `private=true` (`RatingPrivacyParam`). No field at all (older pages, the nudge, the Letterboxd import) keeps the
+  stored value, and a new rating is public. The API works the same: `isPrivate` left out keeps it.
+- **One flag per title (V1156):** `movie_ratings.is_private` and `tv_ratings.is_private`. A show has one flag for its
+  whole-show score and every season, because a season rating on its own would give the show's rating away, and one box
+  that means "this show" is easier to reason about than one per season. Ticking it while rating season 2 makes the whole
+  show private; the show's card on its page says so ("Only you see your ratings of this show, the whole show and every
+  season"). Deleting every rating of a show removes its row, so rating it again starts public, like a movie.
+- **What the owner sees:** everything as before (their ★ on tiles, Stats, Recommended / For you, list progress, Seen, the
+  Ratings tab, the API), plus a small lock: in the ★ chip on posters (`TileMarks.isPrivate`, one query per page), next to
+  "Your rating" on a movie page, on a show's card, and on their own rows in Activity and on their profile.
+- **What others see: nothing of it.** The feed is built live from the ratings tables (no copies), so a rating made private
+  disappears for everyone else on their next page load, and one made visible appears at once (the gate checks both).
+- **Not built:** a "make all new ratings private" setting (not asked for; idea in [roadmap.md](../roadmap.md)).
+
+### The audit: every place a rating can reach another account
+
+Every query that reads `movie_ratings`, `tv_ratings` or `season_ratings` was checked (`RatingVisibilityAuditTest` keeps the
+list and fails when a new file reads them until it is classified).
+
+| Surface | Shows ratings to | How private ratings are handled | Covered by |
+|---|---|---|---|
+| Community → Activity (`CommunityHandler`, `FeedDAO.findAll` / `count`) | followers | every branch (movies, seasons, whole shows) keeps a private row for `:viewerId` only; a season takes its show's flag; "Load more" counts only visible rows | `PrivateRatingsFeedTest`, `RatingVisibilityAuditTest`, gate |
+| A profile's ratings (`ProfileHandler`, same `FeedDAO`) | anyone signed in | asked as the **viewer** (`loggedUserId`), never as the profile's owner: the owner sees theirs with the lock, others don't | `PrivateRatingsFeedTest` (also checks the viewer passed), gate |
+| People counts on /community (`CommunityPeopleDAO`) | everyone | private movie ratings and seasons of a private show are not counted (the viewer is never listed) | `RatingVisibilityAuditTest`, gate |
+| API `/api/v1/ratings` | the token's account only | every read is the token user's own; another account gets 404 / an empty list. `isPrivate` on reads, PUT and PATCH | `ApiRatingControllerTest`, gate |
+| Other API reads with a `score` (lists, list suggestions, home, browse, person, stats) | the token's account | the token user's own score only, never the list's owner | audit (owner-only list) |
+| List pages and list progress (`ListProgressDAO`) | the viewer | the viewer's own marks on anyone's list; never the owner's scores | audit |
+| Share links (`/list/{id}` signed out, `/s/{token}`) | anyone with the link | no ratings at all (`list-shared.html`: "never ratings, seen marks or anything else about them"); unchanged | existing share tests |
+| Tiles, Home, Discover, Stats, For you, Ratings tab, To rate, Watchlist / Seen | the owner only | read with the signed-in account's id; private ratings count as before | audit |

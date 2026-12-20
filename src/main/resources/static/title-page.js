@@ -59,11 +59,26 @@
         });
     }
 
+    // Fork (2026-12-19): the "Private" box in the rate modals starts as the rating is: the trigger's data-private
+    // ("true" for a private rating; a show's buttons all carry the show's one flag). Unticked for a new rating.
+    function initRatePrivacy() {
+        document.querySelectorAll('.modal [data-rating-private]').forEach(function (box) {
+            var rateModal = box.closest('.modal');
+            rateModal.addEventListener('modal:open', function (e) {
+                var trigger = e.detail && e.detail.trigger;
+                box.checked = !!trigger && trigger.dataset.private === 'true';
+            });
+        });
+    }
+
     function init() {
         initOverview();
         initTrailerHd();
         initRateDelete();
     }
+
+    // Right away (a deferred script runs once the page is parsed), before tile-rate.js opens the modal for ?rate=edit.
+    initRatePrivacy();
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);

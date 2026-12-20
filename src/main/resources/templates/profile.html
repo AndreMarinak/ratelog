@@ -74,7 +74,9 @@
                         <p class="t-long" th:text="${item.reviewTextPreview}">Review preview</p>
                     </div>
                     <div class="flex separate">
-                        <span></span>
+                        <!--/* Fork (2026-12-19): your own private rating (no one else ever gets one in this list). */-->
+                        <th:block th:if="${item.privateRating}"><span th:replace="~{fragments/rating-privacy :: lock}"></span></th:block>
+                        <span th:unless="${item.privateRating}"></span>
                         <span class="rating sm" th:text="${#strings.replace(#numbers.formatDecimal(item.score, 1, 2), ',', '.')}">0.00</span>
                     </div>
                     <div class="separator"></div>

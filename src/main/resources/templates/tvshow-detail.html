@@ -68,7 +68,7 @@
                         <button th:unless="${show.ratedBySeason}" type="button" class="title-action" data-rate-show
                                 th:classappend="${show.showScore != null} ? 'is-rated' : ''"
                                 data-open-modal="rateShowModal" th:data-modal-mode="${show.showScore != null} ? 'edit' : 'create'"
-                                th:data-score="${show.showScore}">
+                                th:data-score="${show.showScore}" th:data-private="${show.privateRating}">
                             <i th:data-lucide="${show.showScore != null} ? 'pencil' : 'star'" aria-hidden="true"></i>
                             <span th:text="${show.showScore != null} ? #{movie.detail.edit.rating} : #{title.panel.rate}">Rate</span>
                             <span th:if="${show.showScore != null}" class="title-action-score" th:title="#{tv.show.panel.score}"
@@ -100,12 +100,18 @@
                         <span th:if="${show.showScore != null}" class="rating sm"
                               th:text="${#strings.replace(#numbers.formatDecimal(show.showScore, 1, 2), ',', '.')}">8.00</span>
                         <button type="button" class="show-rating-btn" data-open-modal="rateShowModal"
-                                th:data-modal-mode="${show.showScore != null} ? 'edit' : 'create'" th:data-score="${show.showScore}">
+                                th:data-modal-mode="${show.showScore != null} ? 'edit' : 'create'" th:data-score="${show.showScore}"
+                                th:data-private="${show.privateRating}">
                             <i th:data-lucide="${show.showScore != null} ? 'pencil' : 'star'" aria-hidden="true"></i>
                             <span th:text="${show.showScore != null} ? #{tv.show.card.edit} : #{tv.show.card.rate}">Rate show</span>
                         </button>
                     </th:block>
                 </div>
+                <!--/* Fork (2026-12-19): one Private flag per show, for the whole-show score and every season. */-->
+                <p th:if="${show.privateRating}" class="show-rating-private">
+                    <span th:replace="~{fragments/rating-privacy :: lock}"></span>
+                    <span class="show-rating-private-hint" th:text="#{rating.private.show.hint}">Your ratings of this show are private.</span>
+                </p>
                 <p class="show-rating-hint"
                    th:text="${show.ratedBySeason} ? (${show.showScore != null} ? #{tv.show.card.replaced(${#strings.replace(#numbers.formatDecimal(show.showScore, 1, 2), ',', '.')})} : #{tv.show.card.average.hint}) : (${show.showScore != null} ? #{tv.show.card.yours} : #{tv.show.card.none})">Rate the show as a whole, or rate seasons below.</p>
                 <form th:if="${show.ratedBySeason and show.showScore != null}" th:action="@{/tv/rate/show/delete}" method="post"
@@ -124,7 +130,7 @@
                 <div class="season-card-header flex separate">
                     <span class="text-soft" th:if="${season.seasonNumber != null}" th:text="#{tvshows.season.prefix} + ${season.seasonNumber}">Season 1</span>
                     <span th:if="${season.hasRating}" class="rating sm" th:text="${#strings.replace(#numbers.formatDecimal(season.score, 1, 2), ',', '.')}">5.73</span>
-                    <button th:unless="${season.hasRating}" type="button" class="season-rate-btn" style="padding: 0;" data-open-modal="rateTvShowModal" data-modal-mode="create" th:data-season="${season.seasonNumber}"
+                    <button th:unless="${season.hasRating}" type="button" class="season-rate-btn" style="padding: 0;" data-open-modal="rateTvShowModal" data-modal-mode="create" th:data-season="${season.seasonNumber}" th:data-private="${show.privateRating}"
                             th:title="#{title.layout.rate}" th:aria-label="#{title.layout.rate} + ' ' + #{tvshows.season.prefix} + ${season.seasonNumber}">
                         <i data-lucide="star"></i>
                     </button>
@@ -157,6 +163,7 @@
                                 th:data-rating-mode="${season.quickRating} ? 'quick' : 'detailed'"
                                 th:data-review-title="${season.reviewTitle}"
                                 th:data-review-text="${season.reviewText}"
+                                th:data-private="${show.privateRating}"
                                 th:aria-label="#{tvshow.detail.edit.rating}">
                             <i data-lucide="pencil"></i>
                         </button>

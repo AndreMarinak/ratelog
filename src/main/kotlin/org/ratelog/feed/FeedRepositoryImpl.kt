@@ -17,11 +17,11 @@ import org.springframework.stereotype.Repository
 class FeedRepositoryImpl(
     private val feedDAO: FeedDAO,
 ) : FeedRepository {
-    override fun findAll(userIds: List<User.Id>, lang: Lang, limit: Int): List<FeedItem> =
-        feedDAO.findAll(userIds.map { it.value }, lang.name, limit).map { it.toDomain() }
+    override fun findAll(userIds: List<User.Id>, viewerId: User.Id, lang: Lang, limit: Int): List<FeedItem> =
+        feedDAO.findAll(userIds.map { it.value }, viewerId.value, lang.name, limit).map { it.toDomain() }
 
-    override fun count(userIds: List<User.Id>): Long =
-        feedDAO.count(userIds.map { it.value })
+    override fun count(userIds: List<User.Id>, viewerId: User.Id): Long =
+        feedDAO.count(userIds.map { it.value }, viewerId.value)
 
     private fun FeedItemEntity.toDomain() = FeedItem(
         tmdbId = tmdbId.let(::TmdbId),
@@ -31,7 +31,8 @@ class FeedRepositoryImpl(
         review = toReview(reviewTitle, reviewText),
         createdAtEpochMs = date,
         mediaType = MediaType.valueOf(mediaType),
-        seasonNumber = seasonNumber?.let(::SeasonNumber)
+        seasonNumber = seasonNumber?.let(::SeasonNumber),
+        isPrivate = isPrivate,
     )
 
     private fun toReview(reviewTitle: String?, reviewText: String?): Review? {

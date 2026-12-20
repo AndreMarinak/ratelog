@@ -25,6 +25,8 @@ data class TvShowDetailResponse(
     val showScore: Double? = null,
     /** Fork: rated seasons; with any, [overallScore] is "Average of N seasons". */
     val ratedSeasonCount: Int = 0,
+    /** Fork (2026-12-19): your rating of the show is private; it covers the whole-show score and every season. */
+    val privateRating: Boolean = false,
 ) {
     /** Fork: at least one season is rated, so the overall score is their average. */
     val ratedBySeason: Boolean get() = ratedSeasonCount > 0
@@ -104,5 +106,6 @@ class DetailTvShowController(
             hasRating = result.isRated,
             showScore = result.showScore,
             ratedSeasonCount = result.ratedSeasonCount,
+            privateRating = result.privateRating,
         )
 }

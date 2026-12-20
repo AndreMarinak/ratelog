@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+  Fork (2026-12-19): private ratings (user: "Allow checkbox for rating to be private"). A private rating still counts
+  everywhere for you; no one else sees it (Community feed, your profile as others see it, People counts). Unticked by
+  default. Decision: docs/decisions/ratings.md "Private ratings".
+
+  box(id): the "Private" box inside a rate form. The hidden `private=false` goes first, so an unticked box still says
+  "public" (RatingPrivacyParam); ticked, the form sends `private=false,true`. The rate modals tick it from their
+  trigger's `data-private` when they open (title-page.js).
+  lock: the small lock you see on your own private rating (title pages, your feed rows).
+*/-->
+<div th:fragment="box(id)" class="rating-private-row">
+    <input type="hidden" name="private" value="false">
+    <label class="rating-private" th:for="${id}">
+        <input type="checkbox" th:id="${id}" name="private" value="true" data-rating-private>
+        <i data-lucide="lock" aria-hidden="true"></i>
+        <span class="rating-private-text">
+            <span class="rating-private-label" th:text="#{rating.private.label}">Private</span>
+            <span class="rating-private-hint" th:text="#{rating.private.hint}">Only you see this rating</span>
+        </span>
+    </label>
+</div>
+
+<span th:fragment="lock" class="rating-private-lock" th:title="#{rating.private.lock.title}">
+    <i data-lucide="lock" aria-hidden="true"></i>
+    <span th:text="#{rating.private.label}">Private</span>
+</span>
+</body>
+</html>
