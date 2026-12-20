@@ -196,6 +196,23 @@
     font-size: 1.1rem;
     font-weight: 700;
   }
+
+  /* Fork (2026-12-19): the people search dropdown (usersearch.js). */
+  &.xs {
+    width: 28px;
+    height: 28px;
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+}
+
+/* Fork (profile pictures, 2026-12-19): a person's uploaded picture in the same circle as the initial
+   (templates/fragments/avatar.html). The server always stores a 256 px square, so `cover` never crops it here. */
+img.avatar {
+  display: block;
+  object-fit: cover;
+  background: var(--surface-muted);
+  box-shadow: 0 0 0 1px var(--border-strong);
 }
 
 .modal {

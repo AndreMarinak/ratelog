@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+  Fork (profile pictures, 2026-12-19; user: "I want to be able to upload profile pictures, limit photo size or we auto size
+  it down is better"): your picture on your own profile, with a small camera badge. A tap opens the menu (a <details>, so it
+  opens without JS): Choose a photo, Remove photo. With JS (static/avatar-upload.js) choosing a photo shrinks it in the
+  browser to 512 px and saves it right away, in place; without JS the noscript Upload button posts the original and the
+  server shrinks it. Styles: static/avatar-editor.css. Server: avatar/web/AvatarController.
+*/-->
+<details class="avatar-editor" id="avatarEditor" th:fragment="editor(userId, name)"
+         th:with="has=${avatars != null and avatars.url(userId, name) != null}" data-avatar-editor
+         th:data-error-network="#{avatar.error.network}" th:data-error-decode="#{avatar.error.decode}">
+    <summary class="avatar-editor-toggle" th:aria-label="${has} ? #{avatar.change} : #{avatar.add}"
+             th:title="${has} ? #{avatar.change} : #{avatar.add}">
+        <th:block th:replace="~{fragments/avatar :: avatar(${userId}, ${name}, '')}"></th:block>
+        <span class="avatar-editor-badge" aria-hidden="true"><i data-lucide="camera"></i></span>
+        <span class="avatar-editor-spinner" aria-hidden="true"></span>
+    </summary>
+    <div class="avatar-editor-menu">
+        <form class="avatar-upload-form" th:action="@{/profile/avatar}" method="post" enctype="multipart/form-data">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <label class="avatar-editor-item avatar-choose">
+                <i data-lucide="image-up" aria-hidden="true"></i>
+                <span th:text="#{avatar.choose}">Choose a photo</span>
+                <input type="file" name="file" accept="image/*" class="avatar-file">
+            </label>
+            <noscript><button type="submit" class="primary avatar-upload-submit" th:text="#{avatar.upload}">Upload</button></noscript>
+        </form>
+        <form th:if="${has}" class="avatar-remove-form" th:action="@{/profile/avatar/remove}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <button type="submit" class="avatar-editor-item is-danger">
+                <i data-lucide="trash-2" aria-hidden="true"></i>
+                <span th:text="#{avatar.remove}">Remove photo</span>
+            </button>
+        </form>
+        <p class="avatar-hint" th:text="#{avatar.hint}">Any photo works: big ones are shrunk to fit.</p>
+    </div>
+</details>
+</body>
+</html>

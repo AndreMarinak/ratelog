@@ -2,6 +2,8 @@ package org.ratelog.api
 
 import arrow.core.getOrElse
 import com.fasterxml.jackson.annotation.JsonInclude
+import org.ratelog.avatar.AvatarRepository
+import org.ratelog.avatar.AvatarUrls
 import org.ratelog.annotations.CurrentUser
 import org.ratelog.api.people.PersonSummaryDto
 import org.ratelog.api.people.toDto
@@ -29,6 +31,8 @@ data class MeResponse(
     val id: Long,
     val username: String,
     val role: String,
+    /** Fork (2026-12-19): your profile picture's web URL (`/avatar/{id}?v=...`), or null; the bytes: `GET /api/v1/me/avatar`. */
+    val avatarUrl: String? = null,
     /** Fork (2026-12-07): the guide's safety rules, so the first call an assistant makes (the token test) repeats them. */
     val rules: List<String> = ASSISTANT_RULES,
 )
@@ -60,6 +64,7 @@ data class ResolveResponse(
 class ApiController(
     private val titleResolver: TitleResolver,
     private val personClient: TmdbPersonClient,
+    private val avatars: AvatarRepository,
 ) {
     private val clock: Clock = Clock.systemDefaultZone()
 
@@ -69,7 +74,10 @@ class ApiController(
     }
 
     @GetMapping("/me")
-    fun me(@CurrentUser user: User) = MeResponse(user.id!!.value, user.username.value, user.role.name)
+    fun me(@CurrentUser user: User) = MeResponse(
+        user.id!!.value, user.username.value, user.role.name,
+        avatarUrl = avatars.version(user.id!!)?.let { AvatarUrls.of(user.id!!.value, it) },
+    )
 
     /** Raw TMDB search, for looking up ids by hand. */
     @GetMapping("/search")

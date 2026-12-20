@@ -63,7 +63,22 @@ const UserSearch = {
             const link = document.createElement('a');
             link.className = 'search-dropdown-item';
             link.href = `/profile/${user.id}`;
-            link.textContent = user.username;
+            // Fork (profile pictures, 2026-12-19): their picture, or their initial as on the People list.
+            let face;
+            if (user.avatarUrl) {
+                face = document.createElement('img');
+                face.className = 'avatar avatar-photo xs';
+                face.src = user.avatarUrl;
+                face.alt = '';
+            } else {
+                face = document.createElement('span');
+                face.className = 'avatar xs';
+                face.setAttribute('aria-hidden', 'true');
+                face.textContent = (user.username || '?').charAt(0).toUpperCase();
+            }
+            const name = document.createElement('span');
+            name.textContent = user.username;
+            link.append(face, name);
             this.dropdown.appendChild(link);
         });
 

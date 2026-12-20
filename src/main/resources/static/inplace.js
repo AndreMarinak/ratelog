@@ -41,6 +41,9 @@
     toastTimer = setTimeout(() => toast.classList.remove('visible'), extra.length ? 7000 : 3200);
   }
 
+  // Fork (profile pictures, 2026-12-19): other scripts that save by fetch (avatar-upload.js) use the same toast.
+  window.RatelogToast = showToast;
+
   /** The flash's message, and copies of its [data-toast-action] controls for the toast. */
   function readFlash(flash) {
     if (!flash) return { text: '', actions: [] };

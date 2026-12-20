@@ -46,9 +46,10 @@
     </form>
 
     <div class="nav-auth" th:if="${signedIn}">
-        <a href="/profile" class="nav-link btn" th:classappend="${active == 'profile'} ? 'active' : ''"
+        <!--/* Fork (profile pictures, 2026-12-19): your picture in place of the person icon once you have one. */-->
+        <a href="/profile" class="nav-link btn nav-profile-link" th:classappend="${active == 'profile'} ? 'active' : ''"
            th:aria-label="#{nav.profile}" th:title="#{nav.profile}">
-            <i data-lucide="user" aria-hidden="true"></i>
+            <th:block th:replace="~{fragments/avatar :: navIcon}"></th:block>
         </a>
         <!-- Fork: your stats (StatsController). -->
         <a href="/stats" class="nav-link btn" th:classappend="${active == 'stats'} ? 'active' : ''"
@@ -115,7 +116,7 @@
         </a>
         <div class="nav-sheet-divider" role="separator"></div>
         <a class="nav-sheet-item" href="/profile" th:classappend="${active == 'profile'} ? 'active' : ''">
-            <i data-lucide="user" aria-hidden="true"></i>
+            <th:block th:replace="~{fragments/avatar :: navIcon}"></th:block>
             <span th:text="#{nav.profile}">Profile</span>
         </a>
         <a class="nav-sheet-item" href="/stats" th:classappend="${active == 'stats'} ? 'active' : ''">

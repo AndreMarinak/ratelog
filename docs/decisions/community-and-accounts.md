@@ -41,3 +41,57 @@ button bc its not very clear, and the unfollow button or button to show alr foll
   (short: a longer hint wrapped to four lines on a phone). `429` shows inplace.js's toast. Without JS it is a plain form post that redirects back to the page it
   came from (`back` field, same-site paths only via `BackPath`); errors are flashed and shown on Community too.
 - **User search is case-insensitive** and a typed `_` matches only `_` (it was a LIKE wildcard): see bugs-and-issues.md.
+
+## Profile pictures (2026-12-19)
+
+Asked by the user on 2026-12-19: "I want to be able to upload profile pictures, limit photo size or we auto size it down is
+better". So big photos are shrunk, never refused for their file size. Roadmap item 45.
+
+- **Where you change it: your own profile.** Your picture (or your initial) in the profile header carries a small camera
+  badge; a tap opens a menu under it: **Choose a photo** and, once you have one, **Remove photo**, with the hint "Any photo
+  works: big ones are shrunk to fit." It is a `<details>` (`fragments/avatar-editor.html`), so it opens without JS too. There
+  is no settings page for it: the profile is where the picture shows, and where the other account settings already are.
+  Choosing a photo saves at once (no extra Save step), in place: a ring spins over the picture, then every copy of your
+  picture on the page (header, your posts, the header menu) is swapped from a fresh copy of the page and a toast says
+  "Profile picture updated." Remove does not ask first (nothing is lost that can't be uploaded again).
+- **Where it shows:** the profile header (80 px) and its posts, Community > People and the Activity feed (40 px), the
+  people search dropdown, Admin > Users, and the header: on the laptop the profile link shows your picture (26 px) instead
+  of the person icon; on a phone the menu sheet's Profile item does (the top bar has no room for one more icon). Not on list
+  cards ("by andre"): a tile has no room, and signed-out share views never show pictures (below). Without a picture
+  everything looks as before: the initial in the clay gradient circle, and the person icon in the header.
+- **Shrunk twice: in the browser, then on the server.** With JS (`avatar-upload.js`) the browser decodes the photo, turns it
+  upright by its EXIF orientation, shrinks it to 512 px on the long side on a canvas and uploads a JPEG of a few dozen KB, so
+  a 10 MB iPhone photo never meets the 2 MB upload limit, uploads fast on a phone, and its GPS position never leaves the
+  phone (a canvas copy carries no EXIF). iPhone Safari decodes HEIC, so HEIC photos arrive as JPEG; Chrome on Windows cannot,
+  and gets "This photo couldn't be opened here. Try a JPEG or PNG." (a JPEG or PNG it can't decode goes up as it is if under
+  2 MB). The image is read through a `data:` URL, not a `blob:` one, because the CSP allows only `data:` images. Without JS
+  the form posts the original (up to the existing 2 MB multipart limit) and the server shrinks it.
+- **The server trusts nothing from the browser** (`avatar/AvatarImages.kt`): the type comes from the first bytes (JPEG or
+  PNG only, so SVG, GIF animations, HEIC, WebP and HTML pretending to be a JPEG are refused before any decoder runs); the pixel
+  size is read from the header, and anything over 8,000 px on a side is refused before decoding; only the centred square is
+  decoded, subsampled to at most about 1,000 px (ImageIO `sourceRegion` + `sourceSubsampling`), once; it is scaled to 256 px,
+  turned upright by its EXIF orientation (read from the raw bytes), drawn on white (PNG transparency) and re-encoded as a JPEG
+  (quality 0.85). Only that file is stored, so EXIF (GPS, camera, date) never survives. Corrupt, cut-off and CMYK files get
+  "That photo couldn't be read." The pictures are cropped to a centred square with no crop tool: a profile photo is usually
+  centred, and a crop UI is a lot of screen for a phone; add one if the user asks.
+- **Memory** (the user is cutting the Railway memory bill): measured in `AvatarImagesTest`, a 48 MP (7999 x 6000) 6.3 MB JPEG
+  is processed with about 9 MB allocated in total (a full decode alone would be 183 MB) in about 1.3 s; the browser-shrunk
+  uploads are a few dozen KB (release gate: a 5.2 MB 4032 x 3024 photo left the browser as 8-36 KB and was stored as
+  3-9 KB; a real photo with more detail stores at about 10-25 KB). At most 2 pictures are processed at once (a third waits up to 5 s, then "Busy"). No in-memory
+  image cache: pictures are read from the database when a browser doesn't have them, and browsers keep them a year. Pages find
+  who has a picture with one small query per page (`AvatarLookup`: user id, username, version; never the bytes), only when the
+  page shows an avatar.
+- **Stored in Postgres, not on disk** (`user_avatars`, migration V1157: `user_id` primary key, `image bytea`, `version`): Railway's
+  disk is wiped on every deploy and a volume adds deploy downtime. A stored picture is about 5-25 KB, so even a hundred
+  accounts add about a megabyte. Deleting an account deletes its picture (`ON DELETE CASCADE`).
+- **Served at `/avatar/{userId}?v=<version>`** (`version` = the first 16 hex characters of the picture's SHA-256): the current
+  version's URL is cached by the browser for a year (`Cache-Control: private, max-age=31536000, immutable`), so a new picture
+  gets a new URL; a stale or missing `v` gets the current picture with `no-cache` and an ETag (`304` when unchanged). Always
+  `image/jpeg` with `X-Content-Type-Options: nosniff`. CSP needs no change (`img-src 'self'`).
+- **Who can see a picture: any signed-in account**, the same as profiles (every profile and the People list are open to all
+  accounts on the instance). Signed out, `/avatar/...` goes to the login page like every other page, so share links (`/s/...`,
+  shared official lists) never show or leak a picture; they keep "A list by andre" as text. `private` caching keeps shared
+  proxies from storing them.
+- **API:** `GET /api/v1/me` has `avatarUrl` (the web URL, or null); `PUT /api/v1/me/avatar` with the image as the raw body
+  (JPEG or PNG by its bytes, up to the API's 1 MB body cap, so an assistant should send a reasonably sized file),
+  `GET /api/v1/me/avatar` (the stored JPEG) and `DELETE /api/v1/me/avatar` (`204`). See [api.md](../api.md#profile-pictures).

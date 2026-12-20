@@ -27,7 +27,7 @@ Send the user's token on every request:
 
 Replace `<YOUR_TOKEN>` with the token the user gives you (it starts with `rl_`). If you have not been given one, ask for it
 and never make one up. Do not print the token back or put it in a list, a review or a URL. Test it with `GET /api/v1/me`
-(answers `{id, username, role, rules}`). A missing or revoked token gives `401 unauthorized`; changing the account's password
+(answers `{id, username, role, avatarUrl, rules}`). A missing or revoked token gives `401 unauthorized`; changing the account's password
 revokes every token, so on a sudden `401` ask the user for a new one.
 
 ## How titles are identified
@@ -142,10 +142,17 @@ Official lists are curated by the site's admin and shown to everyone, each perso
 `GET /api/v1/stats` (this year), `?year=2025` or `?year=all`: `{totals, hours, distribution, timeline, genres, decades,
 generousGenre, harshestGenre, top, years}` for the user's own ratings. Hours count movies only. A bad year is `400 invalid_year`.
 
+## Job 8: profile picture
+
+Only when the user asks. `PUT /api/v1/me/avatar` with the image file as the raw request body (a JPEG or PNG, under 1 MB;
+shrink a big photo first) answers `{avatarUrl, version, bytes, size}`; the site crops it to a centred square and stores a
+256 px copy without EXIF. Errors: `unsupported_image`, `invalid_image`, `image_too_large` (over 8,000 px on a side) 400.
+`GET /api/v1/me/avatar` returns the stored JPEG (`404` when there is none); `DELETE /api/v1/me/avatar` removes it (`204`).
+
 ## Errors and limits
 
 - Errors are `{"error": "<code>", "message": "..."}`. Common codes: `unauthorized` 401, `forbidden` 403, `not_found` 404
-  (also for other people's lists), `invalid_json` / `invalid_parameter` / `invalid_type` / `invalid_rating` / `invalid_score` / `invalid_review` / `invalid_season` / `invalid_year` / `not_official` / `list_limit`
+  (also for other people's lists), `invalid_json` / `invalid_parameter` / `invalid_type` / `invalid_rating` / `invalid_score` / `invalid_review` / `invalid_season` / `invalid_year` / `not_official` / `list_limit` / `invalid_image` / `unsupported_image` / `image_too_large`
   400, `conflict` 409, `method_not_allowed` 405, `too_many_items` 413 (over 100 items), `body_too_large` 413 (a body over 1 MB), `rate_limited` 429, `tmdb_error` 502, `tmdb_not_configured` 503,
   `tmdb_busy` 503 (TMDB lookups are busy: wait the `Retry-After` seconds and send it again).
 - Rate limit: each account (all its tokens together) may send 600 reads and 60 writes a minute (plus a short burst). On
