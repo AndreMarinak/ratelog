@@ -1,6 +1,7 @@
 package org.ratelog.movie.rating.tile
 
 import jakarta.servlet.http.HttpServletRequest
+import org.ratelog.ratings.privacy.RatingPrivacyParam
 import org.ratelog.MediaType
 import org.ratelog.annotations.CurrentUser
 import org.ratelog.api.media.LocalMedia
@@ -53,6 +54,7 @@ data class TileRateResponse(
  * - POST /movie/rate/tile/delete (`tmdbId`, optional `back`): delete a quick rating.
  * With the header `X-Requested-With: fetch` they answer [TileRateResponse]; a plain form post (the picker's fallback)
  * redirects back with a flash message.
+ * Fork (2026-12-19): `private` (true / false, the picker's Private box) sets the rating's privacy with the score.
  * Fork (2026-11-23): `type=tv` rates a show as a whole ([TvTileRateHandler]), unless it has rated seasons.
  */
 @Controller
@@ -72,7 +74,8 @@ class TileRateController(
         @RequestParam("back", required = false) back: String?,
         request: HttpServletRequest,
         redirectAttributes: RedirectAttributes,
-    ): String = plain(rateOutcome(user, tmdbId, type, score), back, titlePath(type, tmdbId), request, redirectAttributes)
+        @RequestParam("private", required = false) privateParam: String? = null,
+    ): String = plain(rateOutcome(user, tmdbId, type, score, RatingPrivacyParam.parse(privateParam)), back, titlePath(type, tmdbId), request, redirectAttributes)
 
     @PostMapping("/movie/rate/tile", headers = ["X-Requested-With=fetch"])
     @ResponseBody
@@ -81,7 +84,8 @@ class TileRateController(
         @RequestParam("tmdbId") tmdbId: Int,
         @RequestParam("type", required = false) type: String?,
         @RequestParam("score", required = false) score: Double?,
-    ): ResponseEntity<TileRateResponse> = json(rateOutcome(user, tmdbId, type, score))
+        @RequestParam("private", required = false) privateParam: String? = null,
+    ): ResponseEntity<TileRateResponse> = json(rateOutcome(user, tmdbId, type, score, RatingPrivacyParam.parse(privateParam)))
 
     @PostMapping("/movie/rate/tile/delete")
     fun delete(
@@ -101,10 +105,10 @@ class TileRateController(
         @RequestParam("type", required = false) type: String?,
     ): ResponseEntity<TileRateResponse> = json(deleteOutcome(user, tmdbId, type))
 
-    private fun rateOutcome(user: User, tmdbId: Int, type: String?, score: Double?): Outcome =
+    private fun rateOutcome(user: User, tmdbId: Int, type: String?, score: Double?, isPrivate: Boolean?): Outcome =
         run(user, tmdbId, type) { media, mediaType ->
-            if (mediaType == MediaType.tvshow) tvHandler.rate(user.id!!, TvShow.Id(media.id), score)
-            else rateHandler.handle(TileRate(user.id!!, Movie.Id(media.id), score))
+            if (mediaType == MediaType.tvshow) tvHandler.rate(user.id!!, TvShow.Id(media.id), score, isPrivate)
+            else rateHandler.handle(TileRate(user.id!!, Movie.Id(media.id), score, isPrivate))
         }
 
     private fun deleteOutcome(user: User, tmdbId: Int, type: String?): Outcome =

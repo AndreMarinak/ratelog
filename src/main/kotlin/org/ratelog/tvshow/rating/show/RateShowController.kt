@@ -1,6 +1,7 @@
 package org.ratelog.tvshow.rating.show
 
 import org.ratelog.annotations.CurrentUser
+import org.ratelog.ratings.privacy.RatingPrivacyParam
 import org.ratelog.tvshow.TvShow
 import org.ratelog.user.User
 import org.springframework.stereotype.Controller
@@ -25,9 +26,10 @@ class RateShowController(
         @RequestParam("tvShowId") tvShowId: Long,
         @RequestParam("tmdbId") tmdbId: Int,
         @RequestParam("score", required = false) score: Double?,
+        @RequestParam("private", required = false) privateParam: String?,
         redirectAttributes: RedirectAttributes,
     ): String {
-        rateHandler.handle(RateShow(TvShow.Id(tvShowId), user.id!!, score)).fold(
+        rateHandler.handle(RateShow(TvShow.Id(tvShowId), user.id!!, score, RatingPrivacyParam.parse(privateParam))).fold(
             { error ->
                 redirectAttributes.addFlashAttribute(
                     "error",

@@ -878,3 +878,88 @@ form.inline {
   line-height: 1;
   margin: 4px 0 0;
 }
+
+/* Fork (2026-12-19): private ratings. The "Private" box in the rate modals (fragments/rating-privacy :: box) and the
+   small lock on your own private rating (title pages, your rows in Activity and on your profile). */
+.rating-private-row {
+  margin: 4px 0 16px;
+}
+
+.rating-private {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--text);
+
+  input[type="checkbox"] {
+    flex: 0 0 auto;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    color: var(--text-soft);
+  }
+
+  &:has(input:checked) {
+    border-color: rgba(230, 120, 60, 0.45);
+  }
+}
+
+.rating-private-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.rating-private-label {
+  font-weight: 700;
+}
+
+.rating-private-hint {
+  color: var(--text-soft);
+  font-size: 0.85rem;
+}
+
+.rating-private-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.rating-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  .rating-detail-title {
+    width: auto;
+  }
+}
+
+.show-rating-private {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.85rem;
+}

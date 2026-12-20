@@ -17,6 +17,9 @@ interface TileMarksRepository {
 
     /** Fork: TMDB ids of the shows with at least one rated season. */
     fun findSeasonRatedShows(userId: User.Id): Set<Int> = emptySet()
+
+    /** Fork (2026-12-19): the titles whose rating by the user is private (the ★'s lock and the picker's Private box). */
+    fun findPrivateRatings(userId: User.Id): Set<TileKey> = emptySet()
 }
 
 @Repository
@@ -33,4 +36,9 @@ class TileMarksRepositoryImpl(
 
     override fun findSeasonRatedShows(userId: User.Id): Set<Int> =
         dao.findSeasonRatedShows(userId.value).map { it.tmdbId }.toSet()
+
+    override fun findPrivateRatings(userId: User.Id): Set<TileKey> =
+        dao.findPrivateRatings(userId.value).mapNotNull { row ->
+            MediaType.entries.find { it.name == row.mediaType }?.let { TileKey(it, row.tmdbId) }
+        }.toSet()
 }

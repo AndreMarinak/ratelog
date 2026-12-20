@@ -20,11 +20,18 @@ data class FeedItem(
     val createdAtEpochMs: Long,
     val mediaType: MediaType,
     val seasonNumber: SeasonNumber?,
+    /** Fork (2026-12-19): a private rating; only its owner (the viewer) ever gets one. */
+    val isPrivate: Boolean = false,
 )
 
 @Repository
 interface FeedRepository {
-    fun findAll(userIds: List<User.Id>, lang: Lang, limit: Int): List<FeedItem>
+    /**
+     * The ratings of [userIds], newest first. Fork (2026-12-19): private ratings are left out unless [viewerId] owns
+     * them, so pass the account looking at the page, never the profile's owner.
+     */
+    fun findAll(userIds: List<User.Id>, viewerId: User.Id, lang: Lang, limit: Int): List<FeedItem>
 
-    fun count(userIds: List<User.Id>): Long
+    /** How many rows [findAll] can return for [viewerId] (private ones only for their owner). */
+    fun count(userIds: List<User.Id>, viewerId: User.Id): Long
 }

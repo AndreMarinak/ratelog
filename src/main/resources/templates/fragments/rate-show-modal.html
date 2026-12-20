@@ -21,6 +21,7 @@
             <input type="hidden" name="tvShowId" th:value="${show.id}">
             <input type="hidden" name="tmdbId" th:value="${show.tmdbId}">
             <div th:replace="~{fragments/rate-slider :: rateSlider('score', 'tv.show.rate.score')}"></div>
+            <div th:replace="~{fragments/rating-privacy :: box('ratePrivateShow')}"></div>
             <button class="primary w-100" type="submit" th:text="#{profile.save}">Save</button>
         </form>
 

@@ -67,4 +67,20 @@ interface TileMarksDAO : Repository<TileMarksMarker, Long> {
         """
     )
     fun findSeasonRatedShows(userId: Long): List<TileKeyRow>
+
+    /** Fork (2026-12-19): the viewer's private ratings (movies, and shows: one flag per show). */
+    @Query(
+        """
+        SELECT 'movie' AS media_type, m.tmdb_id AS tmdb_id
+        FROM movie_ratings r
+        JOIN movies m ON m.id = r.movie_id
+        WHERE r.user_id = :userId AND r.is_private
+        UNION
+        SELECT 'tvshow' AS media_type, t.tmdb_id AS tmdb_id
+        FROM tv_ratings r
+        JOIN tv t ON t.id = r.tv_show_id
+        WHERE r.user_id = :userId AND r.is_private
+        """
+    )
+    fun findPrivateRatings(userId: Long): List<TileKeyRow>
 }

@@ -46,6 +46,8 @@ data class GetMovieDetailResult(
     val quickRating: Boolean,
     val reviewTitle: String?,
     val reviewText: String?,
+    /** Fork (2026-12-19): the user's rating is private. */
+    val privateRating: Boolean = false,
     val isFollowed: Boolean,
     val userLists: List<CustomList>,
     val watchProviders: WatchProviders?,
@@ -111,6 +113,7 @@ class DetailMovieHandler(
             quickRating = rating?.isQuick ?: false,
             reviewTitle = rating?.review?.title?.value,
             reviewText = rating?.review?.text?.value,
+            privateRating = rating?.isPrivate ?: false,
             isFollowed = isFollowed,
             userLists = userLists,
             watchProviders = watchProviders,
