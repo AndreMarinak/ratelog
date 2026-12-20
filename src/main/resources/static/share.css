@@ -141,8 +141,12 @@
   cursor: progress;
 }
 
-/* "A list by andre" in the meta line of a list opened through its secret link. */
+/* "A list by andre" in the meta line of a list opened through its secret link, after the owner's picture or initial
+   (2026-12-20, `fragments/avatar :: photo`, the 28 px `.avatar.xs`). */
 .shared-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text);
   font-weight: 600;
 }

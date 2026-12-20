@@ -251,9 +251,17 @@ class ShareTemplatesTest {
     fun `a list opened through its secret link says who made it`() {
         val view = sharedList().copy(ownerName = "andre", loginHref = "/login?next=%2Fs%2Fabc")
         val html = page("list-shared", mapOf("sharedList" to view, "shareMeta" to share))
-        assertTrue(html.contains("""<span class="shared-owner">A list by andre</span>"""), html)
+        // No picture (2026-12-20): the owner's initial before the name.
+        assertTrue(Regex("""<span class="shared-owner"><span class="avatar xs" aria-hidden="true">A</span><span>A list by andre</span></span>""")
+            .containsMatchIn(html.replace(Regex(""">\s+<"""), "><")), html)
         assertTrue(html.contains("is-shared-page"))
-        assertFalse(page("list-shared", mapOf("sharedList" to sharedList(), "shareMeta" to share)).contains("A list by"), "official lists name no owner")
+        val official = page("list-shared", mapOf("sharedList" to sharedList(), "shareMeta" to share))
+        assertFalse(official.contains("A list by") || official.contains("shared-owner") || official.contains("avatar"), "official lists name no owner")
+
+        // With a picture: the link's own URL, never /avatar/{id}.
+        val withPicture = page("list-shared", mapOf("sharedList" to view.copy(ownerAvatarUrl = "/s/abc/avatar?v=0123456789abcdef"), "shareMeta" to share))
+        assertTrue(withPicture.contains("""<img class="avatar avatar-photo xs" src="/s/abc/avatar?v=0123456789abcdef" alt=""""), withPicture)
+        assertFalse(withPicture.contains("""src="/avatar/"""))
     }
 
     @Test

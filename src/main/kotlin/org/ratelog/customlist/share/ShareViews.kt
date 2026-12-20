@@ -109,4 +109,10 @@ object SharePaths {
     /** A list's secret share link (private share links, 2026-12-07). */
     fun link(token: String) = "/s/$token"
     fun linkPreview(token: String, version: String) = "/s/$token/preview.png?v=$version"
+
+    /**
+     * The list owner's profile picture, scoped to the link (2026-12-20): served only while this link is on, so it reveals
+     * nothing a visitor of the link can't already see, and ids can't be counted to fetch anyone else's picture.
+     */
+    fun linkAvatar(token: String, version: String) = "/s/$token/avatar?v=$version"
 }

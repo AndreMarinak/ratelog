@@ -244,6 +244,11 @@ usage meter `V1155` (`api_usage_daily`), private ratings `V1156` (reserved, in p
   (People and Activity), the people search, Admin > Users and the header (laptop link, phone menu); initials otherwise. API:
   `avatarUrl` on `GET /api/v1/me`, `PUT` / `GET` / `DELETE /api/v1/me/avatar`. Details in
   [decisions/community-and-accounts.md](decisions/community-and-accounts.md#profile-pictures-2026-12-19).
+  - [x] **On share links** (user, 2026-12-20: "I want to be able to see prof picture of person on shared list even if im
+    not logged in"): a secret link `/s/{token}` shows the owner's picture (or initial) before "A list by andre", signed out
+    too, through the link's own `/s/{token}/avatar` (only while the link is on; `/avatar/{id}` stays signed-in only).
+    Official lists' shared pages still name no owner. No migration. Details in
+    [decisions/community-and-accounts.md](decisions/community-and-accounts.md#the-owners-picture-on-a-share-link-2026-12-20).
 
 ## Fixes and housekeeping done
 

@@ -97,8 +97,9 @@ class SecurityConfig(
                     .requestMatchers(HttpMethod.HEAD, "/list/{id}", "/list/{id}/preview.png").access(sharedListAccess)
                     // Fork (private share links, 2026-12-07): a list opened through its owner's secret link. The page
                     // itself answers a turned-off or unknown token with a 404 that says nothing about the list.
-                    .requestMatchers(HttpMethod.GET, "/s/{token}", "/s/{token}/preview.png").permitAll()
-                    .requestMatchers(HttpMethod.HEAD, "/s/{token}", "/s/{token}/preview.png").permitAll()
+                    // /s/{token}/avatar (2026-12-20): only that list owner's picture, only while the link is on.
+                    .requestMatchers(HttpMethod.GET, "/s/{token}", "/s/{token}/preview.png", "/s/{token}/avatar").permitAll()
+                    .requestMatchers(HttpMethod.HEAD, "/s/{token}", "/s/{token}/preview.png", "/s/{token}/avatar").permitAll()
                     .requestMatchers("/admin/**").hasAnyRole("ADMIN", "SUPERADMIN")
                     // Fork: managers (and admins) can add plain USER accounts.
                     .requestMatchers("/accounts/**").hasAnyRole("MANAGER", "ADMIN", "SUPERADMIN")

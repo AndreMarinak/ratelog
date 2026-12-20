@@ -2,8 +2,11 @@ package org.ratelog.customlist.share.link
 
 import jakarta.servlet.http.HttpServletResponse
 import org.ratelog.annotations.CurrentUser
+import org.ratelog.avatar.AvatarRepository
+import org.ratelog.avatar.serve.AvatarImageController
 import org.ratelog.customlist.share.PreviewResponses
 import org.ratelog.customlist.share.ShareMetaFactory
+import org.ratelog.customlist.share.SharePaths
 import org.ratelog.customlist.share.SharePreviewImages
 import org.ratelog.customlist.share.SharedListPage
 import org.ratelog.customlist.share.SharedListRepository
@@ -18,6 +21,7 @@ import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 
 /**
  * A list opened through its owner's secret link (fork, private share links 2026-12-07): `GET /s/{token}` and its link
@@ -26,6 +30,12 @@ import org.springframework.web.bind.annotation.RequestHeader
  * replaced, unknown or malformed token gets the same friendly 404, which says nothing about whether the list exists.
  * The owner is sent to their own list page. Pages are marked `noindex` and never cached, so turning a link off works
  * at once.
+ *
+ * Profile pictures (user, 2026-12-20: "I want to be able to see prof picture of person on shared list even if im not
+ * logged in"): `GET /s/{token}/avatar?v=` serves the list owner's picture, and only theirs, while the link is on. It is
+ * scoped to the link on purpose: `/avatar/{userId}` stays signed-in only, so nobody can count ids to collect pictures.
+ * Same answer as `/avatar` (stored JPEG, `nosniff`, a year's private cache for the current version, ETag); a turned-off,
+ * replaced or unknown link, or an owner with no picture, gets an empty 404.
  */
 @Controller
 class ShareLinkPageController(
@@ -35,13 +45,16 @@ class ShareLinkPageController(
     private val images: SharePreviewImages,
     private val meta: ShareMetaFactory,
     private val messages: MessageSource,
+    private val avatars: AvatarRepository,
 ) {
     @GetMapping("/s/{token}")
     fun open(@PathVariable token: String, @CurrentUser user: User?, model: Model, response: HttpServletResponse): String {
         response.setHeader(ROBOTS_HEADER, ROBOTS)
         val target = find(token)
         if (target != null && user != null && user.id == target.ownerId) return "redirect:/list/${target.listId.value}"
-        if (target != null && page.renderLink(target, signedIn = user != null, model, user?.metadataLang)) return SharedListPage.VIEW
+        if (target != null && page.renderLink(target, signedIn = user != null, model, user?.metadataLang, ownerAvatarUrl(target))) {
+            return SharedListPage.VIEW
+        }
         response.status = HttpServletResponse.SC_NOT_FOUND
         model.addAttribute("signedIn", user != null)
         return GONE_VIEW
@@ -65,6 +78,22 @@ class ShareLinkPageController(
         val png = images.image("list:${target.listId.value}:$version", header.name, subtitle, items.map { it.posterPath })
         return PreviewResponses.png(version, png, CACHE)
     }
+
+    @GetMapping("/s/{token}/avatar")
+    fun ownerAvatar(
+        @PathVariable token: String,
+        @RequestParam(value = "v", required = false) v: String?,
+        @RequestHeader(HttpHeaders.IF_NONE_MATCH, required = false) ifNoneMatch: String?,
+        response: HttpServletResponse,
+    ): ResponseEntity<ByteArray> {
+        response.setHeader(ROBOTS_HEADER, ROBOTS)
+        val target = find(token) ?: return ResponseEntity.notFound().build()
+        return AvatarImageController.serve(avatars, target.ownerId, v, ifNoneMatch)
+    }
+
+    /** The owner's picture through this link, or null when they have none (the page shows their initial). */
+    private fun ownerAvatarUrl(target: ShareLinkTarget): String? =
+        avatars.version(target.ownerId)?.let { SharePaths.linkAvatar(target.token, it) }
 
     /** The list a token opens: well-formed, found by its hash, and (constant-time) the very same token. */
     private fun find(token: String): ShareLinkTarget? {
