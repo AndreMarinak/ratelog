@@ -4,6 +4,11 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **Admin > Users: deleting an account that follows someone fails with a 500** (found 2026-12-20 by the `community-more` gate).
+  `POST /admin/users/{id}/delete` throws `DataIntegrityViolationException`: `users_follows_follower_id_fkey` has no
+  `ON DELETE CASCADE`, so the user's own follow rows block the delete (unfollow first and it works). Not fixed here; the gate
+  unfollows before deleting. Likely fix: a migration making both `users_follows` foreign keys cascade.
+
 - **Chrome: `backnav` "reload keeps the origin" fails with a 404 for a hashed script** (found 2026-12-20 by the box matrix
   for profile pictures, and reproduced on unchanged master `66b3d2c7`, so it predates that branch). After `page.reload()` on
   a title page, Chrome reports `404` for `/title-page-7e0a6bbb38dbae44c9ac40e831430bed.js`, though that is the file's
