@@ -87,10 +87,12 @@ runGate('community-more', async (g) => {
       // ---- auto-load while scrolling
       let seen = (await items(p)).length;
       let jumps = 0;
+      const trail = [];
       for (let step = 0; step < 8; step++) {
         const y = await p.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); return window.scrollY; });
         await sleep(1800);
         const y2 = await p.evaluate(() => window.scrollY);
+        trail.push(`${y}->${y2}`);
         if (Math.abs(y2 - y) > 2) jumps += 1;
         const n = (await items(p)).length;
         if (n === seen && !(await p.locator('a[data-append-auto]').count())) break;
@@ -98,7 +100,7 @@ runGate('community-more', async (g) => {
       }
       const all = await items(p);
       check(label, 'it loaded the rest without a tap', all.length >= 25 && (await p.locator('a[data-append-auto]').count()) === 0, `${all.length} items`);
-      check(label, 'the scroll position never jumped', jumps === 0, `${jumps} jumps`);
+      check(label, 'the scroll position never jumped', jumps === 0, `${jumps} jumps: ${trail.join(' ')}`);
       check(label, 'no duplicate items', new Set(all).size === all.length, `${new Set(all).size} unique of ${all.length}`);
       check(label, 'no runaway requests', fetches.length <= 4 && new Set(fetches).size === fetches.length, `${fetches.length}: ${fetches.map((u) => u.split('?')[1]).join(' ')}`);
       const url = new URL(p.url());
@@ -147,6 +149,17 @@ runGate('community-more', async (g) => {
       await q.context().close();
     }
   } finally {
+    // The account can't be deleted while it follows someone (users_follows has no ON DELETE CASCADE: see bugs-and-issues).
+    try {
+      const u = await g.device('laptop');
+      await loginAs(u);
+      await u.goto(base + '/community');
+      await u.evaluate(async (id) => {
+        const csrf = document.querySelector('input[name="_csrf"]').value;
+        await fetch('/user/follow/set', { method: 'POST', credentials: 'same-origin', body: new URLSearchParams({ _csrf: csrf, id: String(id), following: 'false', back: '/community' }) });
+      }, adminId);
+      await u.context().close();
+    } catch (e) { /* the delete below reports it */ }
     for (const id of created) await g.api.call('DELETE', `/ratings/movie/${id}`, undefined, [204, 404]).catch(() => {});
     await admin.goto(base + '/admin/configuration');
     const deleted = await admin.evaluate(async (id) => {
