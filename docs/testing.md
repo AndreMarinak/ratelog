@@ -94,7 +94,8 @@ tools/boxmatrix/matrix.sh --jobs webkit-390,gates --suite home,seen   # a subset
 2. **Builds and runs on the box:** `box-side.sh`, started with `nohup` and a 70-minute limit (no SSH session stays open),
    builds the jar (`mvn clean package`, all unit tests unless `--skip-tests`; a failed build stops the run), then starts the
    jobs. Each job gets **its own app** (own port, `SESSION_COOKIE_SECURE=false` for WebKit, the TMDB key from the box's env
-   file) and **its own fresh database** (one Postgres container, one database per job, `admin` / `admin`), because the suites
+   file; it counts as up only once its own app's log says it listens on that port, since two runs at once can race for a
+   port, 2026-12-19) and **its own fresh database** (one Postgres container, one database per job, `admin` / `admin`), because the suites
    share the account and its titles. Browsers run in Playwright's Docker image (Chrome and WebKit with their libraries;
    nothing installed on the box).
 3. **Follows** the box's log every 15 seconds and prints each job's result as it finishes, then the summary table. Ctrl-C

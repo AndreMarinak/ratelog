@@ -4,6 +4,14 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **Admin → delete user fails for an account that follows someone, follows a title or has ratings** (found 2026-12-19 by
+  the `private-ratings` gate, which creates and deletes a second account). `DELETE FROM users` hits foreign keys without
+  `ON DELETE CASCADE` from upstream's early tables: `users_follows` (both sides), `movie_follows` / `tv_follows`,
+  `movie_ratings`, `tv_ratings`, `season_ratings` (later fork tables cascade). PostgreSQL refuses with
+  `users_follows_follower_id_fkey` and the admin page shows an error. Not fixed here (not this feature's scope); the gate
+  unfollows before deleting its account. Fix idea: delete those rows in `DeleteUserHandler` first (one transaction), or a
+  migration that adds `ON DELETE CASCADE` to those keys.
+
 - **iPhone: tapping a movie tile felt slow, or as if the tap didn't register** (reported by the user 2026-12-08 ~10 PM, on
   list pages and other pages; checked, **not reproduced**; the user: "could have been my device"). Live at the time: 80
   requests, median 0.19 s, max 0.47 s, none over 1 s; signed-in API (Home, Discover, title) 0.2-0.4 s. On master in WebKit
@@ -121,6 +129,11 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Box matrix: a job could test another run's app** (2026-12-19, tooling, `tools/boxmatrix/box-side.sh`): two matrix runs
+  at once (two agents) picked the same free port a second apart; the app that lost the race exited ("Port 8301 was already
+  in use"), but its job's readiness check only asked `/login` on that port, got the other run's app, and ran its gates
+  against it (wrong code, and seeding into the other run's database). A job now counts as up only once its own app's log
+  says "Tomcat started on port N", so a lost race ends as "the app did not start" instead.
 - **Test processes left running after a run** (2026-12-07/08, tooling): an agent reported its cleanup but left its app running
   on port 8261 for a day, and Maven builds on the Linux box leave a Kotlin build daemon behind. Found and stopped by PID. After
   any run, list your own java/node processes and containers and stop each by PID or name (never by pattern).

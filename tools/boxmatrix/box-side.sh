@@ -177,8 +177,11 @@ run_job() {
   ) > "$dir/app.log" 2>&1 < /dev/null &
   echo $! > "$dir/app.pid"
   local up=0
+  # Up = this job's own app says it listens on the port (2026-12-19: two runs at once picked the same free port; the app
+  # that lost the race exited, and its job tested the other run's app, which answered /login just the same).
   for _ in $(seq 1 120); do
-    [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/login")" = 200 ] && { up=1; break; }
+    grep -q "Tomcat started on port $port " "$dir/app.log" 2>/dev/null \
+      && [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/login")" = 200 ] && { up=1; break; }
     kill -0 "$(cat "$dir/app.pid")" 2>/dev/null || break
     sleep 2
   done

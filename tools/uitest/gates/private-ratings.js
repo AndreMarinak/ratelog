@@ -76,7 +76,8 @@ runGate('private-ratings', async (g) => {
     bId = Number(new URL(bPage.url()).pathname.split('/').pop());
     check('setup', 'B signed in', bId > 0 && bId !== aId, `B ${bId}, A ${aId}`);
     await bPage.goto(`${base}/profile/${aId}`);
-    await Promise.all([bPage.waitForLoadState('load'), bPage.click(`#follow-${aId} button[type=submit]`)]);
+    await Promise.all([bPage.waitForResponse((r) => r.url().includes('/user/follow/set')), bPage.click(`#follow-${aId} button[type=submit]`)]);
+    await bPage.waitForTimeout(500);
     await bPage.goto(`${base}/profile/${aId}`);
     check('setup', 'B follows A', await bPage.locator(`#follow-${aId} input[name="following"][value="false"]`).count() === 1);
 
@@ -115,7 +116,7 @@ runGate('private-ratings', async (g) => {
       check(dev, 'no lock on anyone else\'s rows', await page.locator('#communityFeed .rating-private-lock').count() === 0);
       await g.shot(page, `${dev}-B-activity.png`);
       await page.goto(`${base}/profile/${aId}`);
-      links = await feedLinks(page, 'main');
+      links = await feedLinks(page, 'body');
       check(dev, "A's profile as B sees it: no private ratings", links.includes(`/movie/${PUB}`) && !links.includes(`/movie/${PRIV}`) && !links.includes(`/tv/${SHOW}`), links.join(' '));
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(dev, 'profile fits the screen', overflow <= 0, `${overflow}px`);
@@ -148,7 +149,11 @@ runGate('private-ratings', async (g) => {
       const page = await g.device(dev);
       const errors = g.watch(page, []);
       const touch = dev !== 'laptop';
-      const tap = (loc) => (touch ? loc.tap() : loc.click());
+      // Centered first: on a phone the fixed tab bar covers the bottom edge, where scrolling "into view" leaves it.
+      const tap = async (loc) => {
+        await loc.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        return touch ? loc.tap() : loc.click();
+      };
       await g.login(page);
 
       await page.goto(`${base}/community`);
@@ -191,7 +196,9 @@ runGate('private-ratings', async (g) => {
 
       await page.goto(`${base}/tv/${SHOW}`);
       check(dev, "the show's card shows the lock", await page.locator('#showRating .rating-private-lock').isVisible());
-      await tap(page.locator('#seasons .season-card .edit-rating-btn').first());
+      // A rated season's card opens on a tap on its header (tv-seasons.js), then its pencil.
+      await tap(page.locator('#seasons .season-card.expandable .season-card-header').first());
+      await tap(page.locator('#seasons .season-card.expanded .edit-rating-btn').first());
       await page.waitForTimeout(300);
       check(dev, 'the season modal opens with Private ticked', await page.locator('#ratePrivateSeason').isChecked());
       await page.keyboard.press('Escape').catch(() => {});
@@ -204,7 +211,8 @@ runGate('private-ratings', async (g) => {
           await tap(stack.locator('[data-tile-menu]'));
           await tap(page.locator('.tile-menu [data-menu-act="rate"]'));
         } else {
-          await stack.hover();
+          // With a mouse the ★ shows on hover of the poster.
+          await page.locator('.list-item').filter({ has: stack }).first().hover();
           await stack.locator('a.tile-rate').click();
         }
         await page.locator('[data-rate-pop]:not([hidden])').waitFor();
@@ -280,6 +288,18 @@ runGate('private-ratings', async (g) => {
     } catch (e) { check('cleanup', "put A's ratings back", false, e.message); }
     try {
       if (bId) {
+        // B unfollows A first: deleting an account that follows someone fails (docs/bugs-and-issues.md, Open).
+        const bAgain = await g.device('laptop');
+        await bAgain.goto(base + '/login');
+        await bAgain.fill('input[name="username"]', bUser);
+        await bAgain.fill('input[name="password"]', bPass);
+        await Promise.all([bAgain.waitForURL((u) => !u.pathname.startsWith('/login')), bAgain.click('form[action="/login/process"] [type=submit]')]);
+        await bAgain.goto(`${base}/profile/${bId}`);
+        await bAgain.evaluate(async (id) => {
+          const csrf = document.querySelector('input[name="_csrf"]');
+          await fetch('/user/follow/set', { method: 'POST', body: new URLSearchParams({ _csrf: csrf.value, id: String(id), following: 'false' }), credentials: 'same-origin' });
+        }, (await api.call('GET', '/me')).id);
+        await bAgain.context().close();
         await admin.goto(`${base}/admin/configuration`);
         const ok = await admin.evaluate(async (id) => {
           const csrf = document.querySelector('input[name="_csrf"]');
