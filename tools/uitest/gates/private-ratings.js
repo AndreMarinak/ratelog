@@ -157,7 +157,7 @@ runGate('private-ratings', async (g) => {
       await g.login(page);
 
       await page.goto(`${base}/community`);
-      const ownRow = page.locator('#communityFeed > div > div').filter({ has: page.locator(`a[href="/movie/${PRIV}"]`) });
+      const ownRow = page.locator('#communityItems > div').filter({ has: page.locator(`a[href="/movie/${PRIV}"]`) });
       check(dev, 'A sees their own private rating in Activity, with the lock', await ownRow.count() > 0 && await ownRow.first().locator('.rating-private-lock').count() === 1);
 
       await page.goto(`${base}/movie/${PRIV}`);
