@@ -2,7 +2,7 @@
 // Release gate (2026-12-07, from the officialgrid release): Official lists' Sections | Grid switch on the All tab. Sections
 // is the default; Grid shows every official list (as many cards as the All tab's count), no sideways overflow, a reload keeps
 // it, Sections brings the rows back, category tabs have no switch; signed in, a card opens the list with "← Official lists"
-// back to the grid (also after a reload); signed out, cards are plain links. Laptop (Chrome 1536x730 @1.25), iPhone 13 and
+// back to the grid (also after a reload), signed in and (2026-12-22) signed out. Laptop (Chrome 1536x730 @1.25), iPhone 13 and
 // 13 mini (WebKit), and the laptop signed out. Seeds two official public lists ("best" and "genres"), deleted at the end.
 //   node tools/uitest/gates/official-grid.js --base http://localhost:PORT [--out dir]
 const { runGate } = require('../lib/gate');
@@ -34,7 +34,7 @@ runGate('official-grid', async (g) => {
     check(label, 'no sideways overflow', overflow <= 0, `${overflow}px`);
     await g.shot(p, `${label}-grid.png`);
     const href = await cards.first().getAttribute('href');
-    if (loggedIn) {
+    {
       check(label, 'cards carry cat=grid', /from=official/.test(href) && /cat=grid/.test(href), href);
       await Promise.all([p.waitForURL(/\/list\/\d+/), tap(cards.first())]);
       const back = p.locator('.list-back').first();
@@ -43,8 +43,6 @@ runGate('official-grid', async (g) => {
       check(label, 'after a reload still back to the grid', (await p.locator('.list-back').first().getAttribute('href')) === '/lists/official?view=grid');
       await Promise.all([p.waitForURL(/\/lists\/official/), tap(p.locator('.list-back').first())]);
       check(label, 'the back link lands on the grid', /view=grid/.test(p.url()) && await p.locator('.official-grid').isVisible(), p.url().replace(base, ''));
-    } else {
-      check(label, 'signed-out cards are plain links', /^\/list\/\d+$/.test(href), href);
     }
     await p.reload();
     check(label, 'a reload keeps Grid', await p.locator('.official-grid').isVisible() && await p.locator('[data-view-opt="grid"].active').count() === 1);

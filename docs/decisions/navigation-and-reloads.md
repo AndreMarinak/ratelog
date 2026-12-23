@@ -178,7 +178,7 @@ those load the page from the list page itself. Code: `customlist/official/web/` 
 `ListCardView.openHref`, `static/list-origin.js` (included by `fragments/list-progress :: top`).
 
 - **The origin lives in the list's URL**, as the brief preferred over sessionStorage, so a reload and a shared address keep
-  it: the Official lists page's cards (signed in) open `/list/7?from=official`, plus `&cat=series` (or `saved`) for the open
+  it: the Official lists page's cards (signed in or out) open `/list/7?from=official`, plus `&cat=series` (or `saved`) for the open
   tab and `&ctype=tv` for Discover's Movies / TV subset. Parameter names of their own, so they never meet the list page's
   `show`, `mark`, `sort` or a form's `category` / `type`; unknown values are dropped, never echoed.
 - **The list page keeps it**: `list-origin.js` adds the three parameters to every link to the same list (tabs, Sort, Mark
@@ -189,6 +189,12 @@ those load the page from the list page itself. Code: `customlist/official/web/` 
 - **The back link** reads the list's own `from` / `cat` / `ctype` first, then a `/lists/official` Referer (as before), then
   the list's own page as Referer when its URL had the origin (a link that lost it). Everything else keeps "← Lists". One Back
   still leaves the page: the parameters ride on the same replace / push rules as before, nothing adds a history entry.
-- Without JS the first page has the origin; a later mode switch falls back to "← Lists". Logged-out official list pages have
-  no back link, so their cards keep plain `/list/{id}` links (share URLs stay clean).
+- Without JS the first page has the origin; a later mode switch falls back to "← Lists".
+- **Signed out (user, 2026-12-22: "on an offical list if not logged in u can click the back button to all offical
+  lists")**: the read-only official list page (`list-shared.html`) shows "← Official lists" above the title, to the tab
+  or grid it was opened from (`GetListDetailController` passes the origin to `SharedListPage.render`), else to All. The
+  Saved tab doesn't exist signed out, so `cat=saved` goes to All. Signed-out cards carry the origin like signed-in ones
+  (before, they kept plain `/list/{id}` links because the page had no back link). Never on a secret `/s/{token}` link,
+  which isn't an official page. The login page also has "Browse the Official lists →" (`login.html`, `.login-browse`),
+  since they're open to anyone.
 

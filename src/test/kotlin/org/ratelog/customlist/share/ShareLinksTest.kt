@@ -118,6 +118,26 @@ class ShareLinksTest {
     }
 
     @Test
+    fun `signed out, an official list goes back to Official lists, to the tab it was opened from`() {
+        lists.put(7, items = listOf(movie(11, "Star Wars", 1977)))
+        fun back(origin: org.ratelog.customlist.official.web.OfficialListOrigin?): String? =
+            ExtendedModelMap().also { page.render(CustomList.Id(7), it, origin) }.let { (it["sharedList"] as SharedListView).back?.href }
+        fun from(cat: String?, type: String? = null) = org.ratelog.customlist.official.web.OfficialListOrigin.of("official", cat, type)
+
+        assertEquals("/lists/official", back(null), "opened from elsewhere: All")
+        assertEquals("/lists/official?category=series", back(from("series")))
+        assertEquals("/lists/official?view=grid", back(from("grid")))
+        assertEquals("/lists/official?type=tv", back(from(null, "tv")))
+        assertEquals("/lists/official", back(from("saved")), "no Saved tab signed out")
+        assertEquals("/lists/official", back(from("<script>")), "unknown values are dropped")
+
+        lists.put(8, isOfficial = false, items = listOf(movie(11, "Star Wars", 1977)))
+        val notOfficial = ExtendedModelMap()
+        page.render(CustomList.Id(8), notOfficial, from("series"))
+        assertNull((notOfficial["sharedList"] as? SharedListView)?.back, "only official lists")
+    }
+
+    @Test
     fun `an unnumbered list has no ranks`() {
         lists.put(8, numbered = false, items = listOf(movie(1, "A"), show(2, "B")))
         val model = ExtendedModelMap()

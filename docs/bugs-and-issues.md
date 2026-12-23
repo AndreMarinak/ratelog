@@ -4,6 +4,13 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **The `seen` suite's upcoming movie can be one the app doesn't treat as upcoming** (box matrix 2026-12-22, 4 steps on every
+  browser size; unrelated to that day's change). `findUpcomingMovie` (`tools/uitest/lib/api.js`) takes the first movie in
+  Home's Coming soon row more than 3 days out: "Look Back" (TMDB 1591675, "Upcoming Dec 30"). Its own page showed no Upcoming
+  badge and a list offered Seen on it, and searching its title found an older film of the same name (1244492). So either the
+  row and the title page read different release dates (worth checking in the app), or the pick needs a title whose page
+  agrees. Next: compare the row's date with the title page's for that id, then fix the app or make the pick check the page.
+
 - **Admin > Users: deleting an account that follows someone fails with a 500** (found 2026-12-20 by the `community-more` gate).
   `POST /admin/users/{id}/delete` throws `DataIntegrityViolationException`: `users_follows_follower_id_fkey` has no
   `ON DELETE CASCADE`, so the user's own follow rows block the delete (unfollow first and it works). Not fixed here; the gate
