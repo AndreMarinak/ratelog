@@ -2,6 +2,8 @@ package org.ratelog.customlist.share
 
 import org.ratelog.Lang
 import org.ratelog.customlist.CustomList
+import org.ratelog.customlist.official.web.OfficialListOrigin
+import org.ratelog.customlist.progress.web.ListBackLink
 import org.ratelog.customlist.share.link.ShareLinkTarget
 import org.ratelog.user.login.LoginNext
 import org.springframework.stereotype.Component
@@ -41,6 +43,11 @@ data class SharedListView(
      * the owner has none (the initial shows) or the page isn't a secret link's.
      */
     val ownerAvatarUrl: String? = null,
+    /**
+     * "← Official lists" above the title (user, 2026-12-22): only on an official list's own page for a signed-out
+     * visitor, back to the tab or grid it was opened from (else All). Never on a secret link.
+     */
+    val back: ListBackLink? = null,
 )
 
 /**
@@ -56,13 +63,14 @@ class SharedListPage(
     private val lists: SharedListRepository,
     private val meta: ShareMetaFactory,
 ) {
-    fun render(listId: CustomList.Id, model: Model): String {
+    fun render(listId: CustomList.Id, model: Model, origin: OfficialListOrigin? = null): String {
         val header = lists.header(listId)
         if (header == null || !ListSharePolicy.isShareable(header.facts)) return "redirect:/login"
         val items = lists.items(listId, header.ownerLang)
         val movies = items.count { it.mediaType == "movie" }
         val view = view(header, items, self = "/list/${listId.value}", ownerName = null, signedIn = false)
-        model.addAttribute("sharedList", view)
+        val back = if (header.facts.isOfficial) (origin?.takeUnless { it.saved } ?: OfficialListOrigin()).backLink else null
+        model.addAttribute("sharedList", view.copy(back = back))
         model.addAttribute("shareMeta", meta.forList(listId, header.name, movies, items.size - movies, previewVersion(header.name, items)))
         return VIEW
     }

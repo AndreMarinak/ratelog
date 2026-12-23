@@ -151,6 +151,27 @@ class ShareTemplatesTest {
     }
 
     @Test
+    fun `signed out, an official list's page goes back to Official lists`() {
+        // User (2026-12-22): "on an offical list if not logged in u can click the back button to all offical lists".
+        val back = org.ratelog.customlist.official.web.OfficialListOrigin.of("official", "series", null)!!.backLink
+        val html = page("list-shared", mapOf("sharedList" to sharedList().copy(back = back), "shareMeta" to share))
+        val link = Regex("""<a class="list-back shared-back" href="([^"]*)">\s*<i data-lucide="arrow-left" aria-hidden="true"></i>\s*<span>Official lists</span>""").find(html)
+        assertEquals("/lists/official?category=series", link?.groupValues?.get(1), html)
+        assertTrue(html.indexOf("list-back") < html.indexOf("list-head-title"), "above the title")
+
+        assertFalse(page("list-shared", mapOf("sharedList" to sharedList(), "shareMeta" to share)).contains("list-back"), "no back link without one")
+        // Signed in, SharedListPage never sets one (only render(), for visitors, does); the template checks signedIn too.
+    }
+
+    @Test
+    fun `the login page links to the Official lists`() {
+        // Only the link: the whole page needs a signed-in check (the nav) this template test has no security context for.
+        val html = render("login", "a.login-browse", emptyMap())
+        val link = Regex("""<a class="login-browse" href="/lists/official">\s*<span>Browse the Official lists</span>\s*<i data-lucide="arrow-right" aria-hidden="true"></i>""")
+        assertTrue(link.containsMatchIn(html), html)
+    }
+
+    @Test
     fun `an unnumbered list has no ranks`() {
         assertFalse(page("list-shared", mapOf("sharedList" to sharedList(numbered = false), "shareMeta" to share)).contains("list-rank"))
     }
@@ -185,7 +206,7 @@ class ShareTemplatesTest {
 
         assertTrue(html.contains("""href="/login?next=%2Flists%2Fofficial""""))
         assertTrue(html.contains("data-share-current"), "a tab shares itself")
-        assertTrue(html.contains("""href="/list/1""""), "a card opens the list's public page")
+        assertTrue(html.contains("""href="/list/1?from=official""""), "a card opens the list's public page, which can go back here")
         listOf("list-back", "data-list-save", "list-tile-seen", "id=\"official-saved\"", "<form").forEach { assertFalse(html.contains(it), "no $it") }
     }
 

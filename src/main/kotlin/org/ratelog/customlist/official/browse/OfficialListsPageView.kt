@@ -89,7 +89,7 @@ data class OfficialListsPageView(
             savedRequested: Boolean = false,
             gridRequested: Boolean = false,
         ): OfficialListsPageView =
-            build(lists, requested, type, savedRequested && !readOnly, gridRequested).let { if (readOnly) it.readOnly() else it.withOrigin(type) }
+            build(lists, requested, type, savedRequested && !readOnly, gridRequested).let { if (readOnly) it.readOnly().withOrigin(type) else it.withOrigin(type) }
 
         private fun build(
             lists: List<OfficialListProgress>,
@@ -196,6 +196,8 @@ data class OfficialListsPageView(
         /**
          * Signed in (fork, 2026-12-07): every card's link says it was opened from this page and tab
          * (`/list/7?from=official&cat=series`), so the list's "← Official lists" survives reloads and mode switches.
+         * Signed out too (user, 2026-12-22: "on an official list if not logged in u can click the back button to all
+         * official lists"): the read-only list page's back link goes to the same tab or grid.
          */
         private fun OfficialListsPageView.withOrigin(type: MediaType?): OfficialListsPageView {
             val query = OfficialListOrigin(category = active, saved = savedActive, grid = allGrid, type = type).query

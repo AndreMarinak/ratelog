@@ -23,7 +23,7 @@ runGate('list-search', async (g) => {
   // The owner's secret link to that list: the public share view, signed out (user, 2026-12-13).
   const sharePath = new URL((await g.api.call('POST', `/lists/${mine.id}/share-link`)).shareLink).pathname;
 
-  // The titles come from the API, never from whatever is in the database (rule 7).
+  // The titles come from the API, never from whatever is in the database (CLAUDE.md: browser tests seed their own data).
   const titlesOf = async (id) => (await g.api.call('GET', `/lists/${id}`)).items.map((i) => i.title);
   const mineTitles = await titlesOf(mine.id);
   const officialTitles = await titlesOf(heist.id);

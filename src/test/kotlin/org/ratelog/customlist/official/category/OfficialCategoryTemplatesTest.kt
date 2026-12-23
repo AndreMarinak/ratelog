@@ -149,15 +149,16 @@ class OfficialCategoryTemplatesTest {
     }
 
     @Test
-    fun `signed in, cards say they were opened from this tab, the Save toggle and logged-out cards are unchanged`() {
+    fun `cards say they were opened from this tab, signed in or out, and the Save toggle is unchanged`() {
         // Fork (2026-12-07): the list's "← Official lists" back link reads the origin from its own URL, so it survives reloads.
         val tab = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, OfficialCategory.SERIES, null)))
         assertTrue(Regex("""class="list-tile" href="/list/\d+\?from=official&amp;cat=series"""").containsMatchIn(tab), tab)
         assertFalse(Regex("""/saved\?from""").containsMatchIn(tab), "the Save toggle still posts to /list/{id}/saved")
         val all = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, null, org.ratelog.MediaType.tvshow)))
         assertTrue(Regex("""class="list-tile" href="/list/\d+\?from=official&amp;ctype=tv"""").containsMatchIn(all))
-        val loggedOut = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, null, null, readOnly = true)))
-        assertFalse(loggedOut.contains("from=official"), "share views keep plain list links")
+        // Logged out too (2026-12-22): the read-only list page's "← Official lists" goes back to the same tab.
+        val loggedOut = render("lists-official", "officialView", mapOf("officialPage" to OfficialListsPageView.of(lists, OfficialCategory.SERIES, null, readOnly = true)))
+        assertTrue(Regex("""class="list-tile" href="/list/\d+\?from=official&amp;cat=series"""").containsMatchIn(loggedOut), loggedOut)
     }
 
     @Test

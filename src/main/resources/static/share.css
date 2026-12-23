@@ -291,3 +291,10 @@
     bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* "← Official lists" on a signed-out official list (2026-12-22): a thumb-sized tap area (17px of text, 33px to tap)
+   in the same spot as the signed-in link, by padding it and taking the padding back with the margins. */
+.list-back.shared-back {
+  padding: 8px 0;
+  margin: -8px 0 -2px;
+}

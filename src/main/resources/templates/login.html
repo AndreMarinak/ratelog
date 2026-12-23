@@ -36,6 +36,11 @@
 
             <button type="submit" class="primary w-100" th:text="#{auth.signin.btn}">Sign In</button>
         </form>
+        <!--/* Fork (user, 2026-12-22): signed out, the Official lists are open to browse (read-only). */-->
+        <a class="login-browse" href="/lists/official">
+            <span th:text="#{auth.login.browse.official}">Browse the Official lists</span>
+            <i data-lucide="arrow-right" aria-hidden="true"></i>
+        </a>
     </section>
 
     <br>

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Release gate (2026-12-07, from the b1correct release): list pages show localized (English) titles, signed in, signed out
 // and on a private /s/ link; "← Official lists" opened from an official card stays through Mark seen, Done, a reload, Edit
-// order and Edit list → Save, and leads back to the same tab; signed-out official cards are plain links; a control character
+// order and Edit list → Save, and leads back to the same tab; signed out (2026-12-22) too, from an official list, with
+// no back link on a secret /s/ link, and the login page links to the Official lists; a control character
 // before the user name never signs in. Laptop (Chrome 1536x730 @1.25) and iPhone 13 (WebKit).
 // Seeds an official public list (category "best") and a private list with a share link; both are deleted at the end.
 //   node tools/uitest/gates/official-back.js --base http://localhost:PORT [--out dir]
@@ -69,6 +70,37 @@ runGate('official-back', async (g) => {
     await g.shot(page, `${label}-official.png`);
   }
 
+  // Signed out (user, 2026-12-22): an official list goes back to Official lists, to the tab it was opened from (All when
+  // opened directly), and the login page links to the Official lists.
+  async function signedOutBack(page, label) {
+    const touch = label.startsWith('iphone');
+    const press = (loc) => (touch ? loc.tap() : loc.click());
+    await page.goto(`${base}/list/${official.id}`);
+    const direct = page.locator('.list-back');
+    check(label, 'opened directly: ← Official lists to All', (await backText(page)) === 'Official lists' && (await direct.getAttribute('href')) === '/lists/official', await direct.getAttribute('href'));
+    const box = await direct.boundingBox();
+    check(label, 'the back link is visible and tappable', !!box && box.height >= 30 && box.width >= 60, JSON.stringify(box));
+
+    await page.goto(`${base}/lists/official?category=best`);
+    const card = page.locator(`a.list-tile[href^="/list/${official.id}?"]`).first();
+    const href = await card.getAttribute('href');
+    check(label, 'official card carries the origin', /from=official/.test(href) && /cat=best/.test(href), href);
+    await Promise.all([page.waitForURL(new RegExp(`/list/${official.id}`)), press(card)]);
+    check(label, 'opened list says ← Official lists', (await backText(page)) === 'Official lists', await backText(page));
+    await g.shot(page, `${label}-official-back.png`);
+    await page.reload();
+    await Promise.all([page.waitForURL(/\/lists\/official/), press(page.locator('.list-back'))]);
+    const landed = new URL(page.url());
+    check(label, 'after a reload, back goes to the same tab', landed.pathname === '/lists/official' && landed.searchParams.get('category') === 'best', landed.pathname + landed.search);
+
+    await page.goto(`${base}/login`);
+    const browse = page.locator('a.login-browse');
+    check(label, 'login page links to the Official lists', (await browse.count()) === 1 && (await browse.textContent()).trim() === 'Browse the Official lists');
+    await g.shot(page, `${label}-login.png`);
+    await Promise.all([page.waitForURL(/\/lists\/official/), press(browse)]);
+    check(label, 'the login link opens Official lists', new URL(page.url()).pathname === '/lists/official' && await page.locator('a.list-tile').count() > 0, page.url().replace(base, ''));
+  }
+
   // ---- Laptop ----
   const page = await g.device('laptop');
   const errors = g.watch(page, []);
@@ -104,9 +136,8 @@ runGate('official-back', async (g) => {
   const shared = await titlesOn(anon);
   check('signed-out', '/s/ link localized', localized(shared), shared.join(' | '));
   await g.shot(anon, 'signed-out-share.png');
-  await anon.goto(`${base}/lists/official?category=best`);
-  const anonHref = await anon.locator(`a.list-tile[href^="/list/${official.id}"]`).first().getAttribute('href');
-  check('signed-out', 'official cards keep plain links', anonHref === `/list/${official.id}`, anonHref);
+  check('signed-out', 'no back link on a secret link', await anon.locator('.list-back').count() === 0);
+  await signedOutBack(anon, 'signed-out');
   check('signed-out', 'no console or CSP errors', anonErrors.length === 0, anonErrors.slice(0, 3).join(' | '));
   await anon.context().close();
 
@@ -127,6 +158,8 @@ runGate('official-back', async (g) => {
   const pshared = await titlesOn(panon);
   check('iphone13-signed-out', '/s/ link localized', localized(pshared), pshared.join(' | '));
   await g.shot(panon, 'iphone13-share.png');
+  check('iphone13-signed-out', 'no back link on a secret link', await panon.locator('.list-back').count() === 0);
+  await signedOutBack(panon, 'iphone13-signed-out');
   check('iphone13-signed-out', 'no console or CSP errors', panonErrors.length === 0, panonErrors.slice(0, 3).join(' | '));
   await panon.context().close();
 });
