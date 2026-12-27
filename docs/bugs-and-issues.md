@@ -4,6 +4,11 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **YouTube's trailer player can fail a "no console errors" step** (WebKit 390, 2026-12-27, `title` suite "movie rate
+  modal"): `pageerror: .../www.youtube-nocookie.com/youtubei/v1/next ... due to access control checks`, raised inside the
+  embedded player's own frame, not by the app; the rate steps themselves passed, and the same step passed on 375 / 430 and
+  in Chrome. If it repeats, the console check could ignore page errors from `youtube-nocookie.com` only.
+
 - **The Linux box's network drops for a moment during matrix runs** (`net::ERR_NETWORK_CHANGED` on TMDB posters, then a
   "no console errors" step fails): 22 Dec, and 3 runs on 26-27 Dec (up to 19 steps, Chrome jobs and the laptop gate steps).
   Not the app: the same pages pass in the same run on other sizes, and on a rerun. Box-side (its network interface
