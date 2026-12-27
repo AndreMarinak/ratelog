@@ -35,6 +35,9 @@ import kotlin.math.max
  * one account can have more requests running, so each account also gets at most [perAccountPerSecond] of the app's
  * [maxRequestsPerSecond] permits a second: one account can never use the whole budget, and other accounts always find
  * permits left.
+ *
+ * Fork (2026-12-27, live search): suggestions while typing run inside [quickly], which waits at most [QUICK_WAIT] for a
+ * permit or a slot: when TMDB's budget is in use the dropdown answers "busy" at once instead of holding the typist 5 s.
  */
 class TmdbRateLimiter(
     private val maxRequestsPerSecond: Int,
@@ -65,7 +68,11 @@ class TmdbRateLimiter(
 
     /** Waits for a permit (and the request's account slot); throws [TmdbBusyException] when the wait runs out. */
     fun acquire() {
-        val wait = if (patientThread.get() == true) PATIENT_WAIT else maxWait
+        val wait = when {
+            patientThread.get() == true -> PATIENT_WAIT
+            quickThread.get() == true -> minOf(QUICK_WAIT, maxWait)
+            else -> maxWait
+        }
         val deadline = System.nanoTime() + wait.toNanos()
         val accountId = enterAccountSlot(wait)
         if (accountId != null && perAccountPerSecond > 0) {
@@ -120,6 +127,24 @@ class TmdbRateLimiter(
         val PATIENT_WAIT: Duration = Duration.ofMinutes(2)
         private const val SLOT_ATTRIBUTE = "org.ratelog.tmdb.accountSlot"
         private val patientThread = ThreadLocal<Boolean>()
+        private val quickThread = ThreadLocal<Boolean>()
+
+        /** The longest a [quickly] block waits for a permit or a slot. */
+        val QUICK_WAIT: Duration = Duration.ofMillis(250)
+
+        /**
+         * Runs [block] with the short [QUICK_WAIT] for TMDB permits and slots (live search suggestions: a busy budget
+         * answers at once, the next keystroke tries again). Only the calling thread.
+         */
+        fun <T> quickly(block: () -> T): T {
+            val previous = quickThread.get()
+            quickThread.set(true)
+            try {
+                return block()
+            } finally {
+                if (previous == null) quickThread.remove() else quickThread.set(previous)
+            }
+        }
 
         /** Runs [block] with the long [PATIENT_WAIT] for TMDB permits (background work nobody waits on). */
         fun <T> patiently(block: () -> T): T {

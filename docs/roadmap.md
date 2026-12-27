@@ -257,6 +257,12 @@ profile pictures `V1157` (`user_avatars`). Next free: `V1158`.
   picker's box flips it right away. One flag per title (a show's covers every season). API: `isPrivate` on rating reads
   and PUTs, `PATCH /api/v1/ratings/{movie|tv}/{tmdbId}`. Migration `V1156`. Details and the audit of every place a rating
   reaches another account in [decisions/ratings.md](decisions/ratings.md#private-ratings-2026-12-19).
+- [x] **47. Live search while typing** (asked by the user 2026-12-27: "I'd imagine we can't have a thing that shows search
+  results as I type letters right?", "wouldn't we hit our limits?"): the header search shows up to 8 movies, shows and
+  people as you type (poster, title, type, year); a row opens its page, Enter still opens the full results. Asks after a
+  300 ms pause from 2 letters, cancels stale requests, caches answers (page, browser, server 30 min), and a busy TMDB budget
+  answers at once without the busy page. Details in
+  [decisions/home-and-discover.md](decisions/home-and-discover.md#live-search-while-typing-2026-12-27).
 
 ## Fixes and housekeeping done
 

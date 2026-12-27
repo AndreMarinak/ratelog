@@ -33,6 +33,7 @@
         <label for="navSearchInput" class="visually-hidden" th:text="#{search.btn}">Search</label>
         <i data-lucide="search" aria-hidden="true"></i>
         <input id="navSearchInput" name="q" type="search" autocomplete="off" enterkeyhint="search"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="navSearchList"
                th:value="${active == 'search' and param.q != null} ? ${param.q[0]} : ''"
                th:placeholder="#{nav.search.placeholder}" placeholder="Search movies & TV…">
         <input th:if="${active == 'search' and param.mediaType != null and !#strings.isEmpty(param.mediaType[0])}"
@@ -43,6 +44,12 @@
                 th:aria-label="#{nav.search.clear}" th:title="#{nav.search.clear}" aria-label="Clear search">
             <i data-lucide="x" aria-hidden="true"></i>
         </button>
+        <!--/* Fork (2026-12-27): live results while typing (live-search.js fills it from GET /search/suggest). */-->
+        <div id="navSearchList" class="live-search" role="listbox" hidden
+             th:aria-label="#{nav.search.live.label}" aria-label="Suggestions"
+             th:attr="data-label-movie=#{nav.search.live.movie},data-label-tv=#{nav.search.live.tv},data-label-person=#{nav.search.live.person},data-label-all=#{nav.search.live.all},data-label-empty=#{nav.search.live.empty}"></div>
+        <link rel="stylesheet" href="/live-search.css">
+        <script src="/live-search.js" defer></script>
     </form>
 
     <div class="nav-auth" th:if="${signedIn}">

@@ -15,7 +15,7 @@
 // so bottom sheets sit above it instead of under it ("the private only u see this rating is at bottom and partially
 // covered"). 0 everywhere else; a keyboard-sized gap is ignored (the browser already handles focused fields).
 (() => {
-    const OPEN = '.modal.visible, .tile-rate-backdrop:not([hidden]), .tile-menu-backdrop:not([hidden]), .nav-sheet-backdrop:not([hidden])';
+    const OPEN = '.modal.visible, .tile-rate-backdrop:not([hidden]), .tile-menu-backdrop:not([hidden]), .nav-sheet-backdrop:not([hidden]), .live-search:not([hidden])';
     const LIFT_MAX = 150;
 
     const scrollable = (el) => {
