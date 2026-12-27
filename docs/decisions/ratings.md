@@ -202,3 +202,8 @@ list and fails when a new file reads them until it is classified).
 | List pages and list progress (`ListProgressDAO`) | the viewer | the viewer's own marks on anyone's list; never the owner's scores | audit |
 | Share links (`/list/{id}` signed out, `/s/{token}`) | anyone with the link | no ratings at all (`list-shared.html`: "never ratings, seen marks or anything else about them"); unchanged | existing share tests |
 | Tiles, Home, Discover, Stats, For you, Ratings tab, To rate, Watchlist / Seen | the owner only | read with the signed-in account's id; private ratings count as before | audit |
+- **Private and Save stay together in the rate modals (2026-12-27).** User: "on mobile the save rate button is covering the
+  private only still". The modals kept Save stuck to the bottom of the scrolling form with the Private box just above it,
+  so on a phone Save (and its shadow) sat on the box until the form was scrolled to its very end. Now the box and Save
+  share one sticky footer (`.rate-modal-footer`, movie, season and show modals): the form scrolls under the pair, and the
+  box is always visible right above Save. Gate: `sheet-lock` checks it at the top and the end of the form.

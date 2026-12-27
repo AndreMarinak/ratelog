@@ -6,12 +6,14 @@
 //   while open the page can't scroll (html `overflow: hidden`), a swipe that starts on the sheet or the dimmed backdrop is
 //   cancelled, and the page is where it was; closed, the page scrolls again;
 // - the ★ sheet's last row ("Private · Only you see this rating") is fully on screen;
+// - a title page's Rate modal keeps Private and Save together: Save never covers the Private box (2026-12-27);
 // The laptop (Chrome 1536x730 @1.25) is unchanged: no lock with a mouse. iPhone 13, 13 mini, 14 Pro Max (WebKit).
 // Seeds: a list of 12 movies (deleted at the end). No ratings change.
 //   node tools/uitest/gates/sheet-lock.js --base http://localhost:PORT [--out dir]
 const { runGate } = require('../lib/gate');
 
 const MOVIES = [155, 550, 680, 603, 13, 278, 238, 424, 122, 120, 27205, 157336];
+const RATE_MOVIE = 603; // The Matrix: its Rate modal (nothing is saved)
 
 runGate('sheet-lock', async (g) => {
   const { base, check } = g;
@@ -106,6 +108,33 @@ runGate('sheet-lock', async (g) => {
     } else {
       check(dev, 'menu sheet: the menu button is on the phone header', false, 'no #btnNavSettings');
     }
+
+    // 5. A title page's Rate modal (2026-12-27, user: "the save rate button is covering the private only still"): Private
+    //    and Save are pinned together, so at the top of the form, and at its end, Save never sits on the Private box.
+    await page.goto(`${base}/movie/${RATE_MOVIE}`);
+    const rateBtn = page.locator('.title-panel [data-open-modal="rateMovieModal"]:visible').first();
+    await rateBtn.tap();
+    await page.locator('#rateMovieModal.visible').waitFor();
+    await page.waitForTimeout(350);
+    check(dev, 'rate modal: the page is locked', await locked(page));
+    const overlap = () => page.evaluate(() => {
+      const modal = document.querySelector('#rateMovieModal.visible');
+      const panel = modal.querySelector(':scope > div');
+      const row = modal.querySelector('.rating-private').getBoundingClientRect();
+      const save = modal.querySelector('form button.primary[type="submit"]').getBoundingClientRect();
+      const box = panel.getBoundingClientRect();
+      const bottom = Math.min(box.bottom, window.innerHeight);
+      return { rowTop: Math.round(row.top), rowBottom: Math.round(row.bottom), saveTop: Math.round(save.top), panelTop: Math.round(box.top), bottom: Math.round(bottom),
+        ok: save.top >= row.bottom - 0.5 && row.top >= box.top && save.bottom <= bottom + 0.5 };
+    });
+    const atTop = await overlap();
+    check(dev, 'rate modal: Private is above Save, not under it (form at the top)', atTop.ok, JSON.stringify(atTop));
+    await page.evaluate(() => { const p = document.querySelector('#rateMovieModal.visible > div'); p.scrollTop = p.scrollHeight; });
+    await page.waitForTimeout(200);
+    const atEnd = await overlap();
+    check(dev, 'rate modal: Private is above Save at the end of the form too', atEnd.ok, JSON.stringify(atEnd));
+    await g.shot(page, `${dev}-rate-modal.png`);
+    await page.keyboard.press('Escape').catch(() => {});
 
     check(dev, 'no console or CSP errors', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.context().close();
