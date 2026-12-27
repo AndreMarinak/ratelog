@@ -29,9 +29,24 @@
     width: auto;
     max-width: none;
     padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    /* Fork (2026-12-26): above Safari's own bottom bar (sheet-lock.js sets --sheet-lift), never taller than the screen,
+       and a swipe inside it never scrolls the page behind. */
+    bottom: var(--sheet-lift, 0px);
+    max-height: calc(100dvh - 16px - var(--sheet-lift, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-width: 1px 0 0;
     border-radius: var(--radius) var(--radius) 0 0;
     animation: tile-rate-up 0.18s ease-out;
+  }
+}
+
+/* Fork (2026-12-26, user: "the private checkbox isnt covered at bottom"): on touch screens the sheet's last row (Private,
+   on an unrated title) keeps a thumb's worth of room above the screen's bottom edge, on top of the safe area and
+   --sheet-lift, so neither Safari's bar nor the home indicator sits on it. */
+@media (hover: none) and (pointer: coarse) {
+  .tile-rate-pop.is-sheet:not(.is-prompt) {
+    padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -391,7 +406,7 @@ button.tile-rate-skip {
   .tile-rate-pop.is-sheet.is-prompt {
     left: 8px;
     right: 8px;
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px) + var(--sheet-lift, 0px));
     padding: 12px 14px 12px;
     border-width: 1px;
     border-radius: var(--radius);
@@ -399,7 +414,7 @@ button.tile-rate-skip {
   }
 
   body:has(.list-tick-bar) .tile-rate-pop.is-sheet.is-prompt {
-    bottom: calc(152px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(152px + env(safe-area-inset-bottom, 0px) + var(--sheet-lift, 0px));
   }
 
   /* The poster was in the lower half: the prompt sits under the header instead. */

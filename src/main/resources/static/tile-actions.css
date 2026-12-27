@@ -636,6 +636,11 @@ body:has(.list-tick-bar) .tile-toast {
     width: auto;
     max-width: none;
     padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+    /* Fork (2026-12-26): like the ★ sheet (tile-rate.css): above Safari's bar, screen-high at most, no page scroll. */
+    bottom: var(--sheet-lift, 0px);
+    max-height: calc(100dvh - 16px - var(--sheet-lift, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-width: 1px 0 0;
     border-radius: var(--radius) var(--radius) 0 0;
     animation: tile-menu-up 0.18s ease-out;
