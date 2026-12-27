@@ -1010,7 +1010,7 @@ form.inline {
    screens the page can't scroll while one is open; static/sheet-lock.js also cancels iPhone swipes that start on
    something that can't scroll itself, and sets --sheet-lift (Safari's own bottom bar). Keep this list the same as its OPEN. */
 @media (hover: none) and (pointer: coarse) {
-  html:has(.modal.visible, .tile-rate-backdrop:not([hidden]), .tile-menu-backdrop:not([hidden]), .nav-sheet-backdrop:not([hidden])) {
+  html:has(.modal.visible, .tile-rate-backdrop:not([hidden]), .tile-menu-backdrop:not([hidden]), .nav-sheet-backdrop:not([hidden]), .live-search:not([hidden])) {
     overflow: hidden;
   }
 }

@@ -1,0 +1,158 @@
+/* Fork (2026-12-27): live results under the header search while typing (live-search.js, fragments/nav.html).
+   Laptop: a panel under the box, right-aligned with it. Phones: the screen's width under the header (--ls-left /
+   --ls-width from live-search.js), never taller than the room above the keyboard (--ls-max, visualViewport). */
+.live-search {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: max(100%, 380px);
+  max-height: min(var(--ls-max, 70dvh), 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-strong);
+  box-shadow: var(--shadow);
+  -webkit-overflow-scrolling: touch;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.live-search-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &.is-active {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+/* Hover look only with a real pointer: a touch screen keeps :hover on the last row tapped. */
+@media (hover: hover) {
+  .live-search-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.live-search-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 45px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  color: var(--text-soft);
+
+  &.is-round {
+    width: 40px;
+    height: 40px;
+    margin: 0 -5px;
+    border-radius: 50%;
+  }
+
+  &.is-icon {
+    height: 30px;
+    background: transparent;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+/* nav.css positions every svg in the search form (the box's own icon): not these. */
+.nav-search .live-search svg {
+  position: static;
+  width: 16px;
+  height: 16px;
+  transform: none;
+  color: inherit;
+  pointer-events: none;
+}
+
+.live-search-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.live-search-title {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.live-search-meta {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-soft);
+  font-size: 0.88rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.live-search-type {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.live-search-extra {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-search-all {
+  min-height: 44px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 8px 8px;
+  color: var(--text-soft);
+
+  .live-search-title {
+    font-weight: 500;
+  }
+}
+
+.live-search-empty {
+  margin: 0;
+  padding: 10px 8px;
+  color: var(--text-soft);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 900px) {
+  .live-search {
+    left: var(--ls-left, 0);
+    right: auto;
+    width: var(--ls-width, 100%);
+    max-height: var(--ls-max, 60dvh);
+  }
+}

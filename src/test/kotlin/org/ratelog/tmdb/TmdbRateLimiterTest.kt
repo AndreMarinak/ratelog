@@ -38,6 +38,23 @@ class TmdbRateLimiterTest {
     }
 
     @Test
+    fun `fork 2026-12-27 - live search suggestions (quickly) give up within a quarter second, not the usual wait`() {
+        val limiter = TmdbRateLimiter(maxRequestsPerSecond = 1000, maxWait = Duration.ofSeconds(5))
+        // Use up the budget; a refill tick in between only means more permits to use up first.
+        var waitedMs = -1L
+        for (i in 0 until 5000) {
+            val started = System.nanoTime()
+            try {
+                TmdbRateLimiter.quickly { limiter.acquire() }
+            } catch (e: TmdbBusyException) {
+                waitedMs = (System.nanoTime() - started) / 1_000_000
+                break
+            }
+        }
+        assertTrue(waitedMs in 0..900, "waited $waitedMs ms")
+    }
+
+    @Test
     fun `background work waits for the next second's permits`() {
         val limiter = TmdbRateLimiter(maxRequestsPerSecond = 1, maxWait = Duration.ofMillis(50))
         limiter.acquire()

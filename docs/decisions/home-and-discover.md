@@ -103,3 +103,40 @@ popup it kinda glitches real quick … I'd have to click back on year to then se
   so every swap re-downloaded `browse-bar.css` and showed the bar unstyled for ~0.5 s (also part of the "glitch"). Region
   stylesheets are now kept loaded in `<head>` (`view-swap.js`). On phones an open panel also ends above the fixed bottom nav
   (`browse-bar.js` sizes it; it used to run under the nav, so its last rows couldn't be tapped).
+
+## Live search while typing (2026-12-27)
+
+User: "I'd imagine we can't have a thing that shows search results as I type letters right?", then "wouldn't we hit our
+limits?", then "lets go ahead build and push".
+
+- **What:** the header search (laptop and phones) shows a dropdown of up to 8 live results while you type: movies, TV
+  shows and people from the same searches the results page runs (`SearchHandler`, `TmdbPersonClient.search`), each with a
+  small poster or photo (`image.tmdb.org` w92 / w185), the title, a type marker (Movie / TV / Person) and the year (people:
+  two best-known titles). Titles keep the search's order (movies and shows interleaved), except that titles named what
+  was typed come first, then those starting with it, then those containing it as a word (the plain interleaving put an
+  unrelated show second for "inception"). People come first when the best one's name is what was typed (or starts with it, two words or
+  more: "tom han"), else after the titles. A last row, "All results for ...", is the full page. Tapping a row opens its
+  page; Enter with nothing picked submits to `/?q=` exactly as before. Laptop: arrows pick a row, Enter opens it, Escape
+  closes; a click or tap outside closes it (`ratelog:tap`, see navigation-and-reloads.md "A tap outside closes every menu
+  and sheet"). Signed-in only, like the box. `static/live-search.js` + `live-search.css`, endpoint `GET /search/suggest`
+  (`search/suggest/SearchSuggestionsController`, `GetSearchSuggestionsHandler`).
+- **The limits we promised** (one suggestion costs up to 3 TMDB calls: movies, TV, people):
+  - the browser asks only after **300 ms without typing and from 2 characters**; a newer question **cancels** the one still
+    running (`AbortController`), and an answer is only drawn while the box still holds its text, so a stale answer never
+    replaces a newer one;
+  - **remembered in the browser, not on the server** (user, 2026-12-27: "I'd rather use requests than store a bunch in
+    memory bc that costs me more": memory is what Railway bills, so no server-side cache of suggestions and no new
+    in-memory state). The page remembers its last 40 answers (backspacing costs nothing) and the browser may reuse an
+    answer 5 minutes (`Cache-Control: private`), both on the visitor's device. The searches underneath are the results
+    page's own (`TmdbClient` and `TmdbPersonClient` keep their existing search caches, unchanged).
+  - **never waits on a busy budget:** the endpoint is a `@LazyTmdbRow` (its TMDB calls take the account's lazy-row slots,
+    never one a page or the full search needs), and runs inside `TmdbRateLimiter.quickly`, which waits at most 250 ms for a
+    permit or a slot instead of the usual 5 s. Busy or failing TMDB answers `{"items": [], "busy": true}` (`no-store`) at
+    once, and the dropdown keeps the rows it shows; the next keystroke tries again. Never the busy page.
+  - no MDBList; the app-wide request limit (600 reads a minute per account) is far above what typing sends.
+- **Why not the old `GET /api/search`:** it returns up to 40 titles with overviews and no people, and a busy TMDB there
+  waits 5 s and then shows the error page. It stays as it was (nothing in the app calls it).
+- **Phones:** the dropdown spans the screen under the header, scrolls inside itself, ends above the keyboard (its height
+  comes from `visualViewport`) and above the bottom tabs, and while it is open the page behind is locked (`.live-search`
+  is in `sheet-lock.js`'s list and the matching `html:has(...)` rule in `components.css`). Rows are 52px (the last 44px);
+  the hover look only applies with a mouse, so one tap opens a row. Release gate `live-search` (docs/testing.md).
