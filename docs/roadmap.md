@@ -260,7 +260,8 @@ profile pictures `V1157` (`user_avatars`). Next free: `V1158`.
 - [x] **47. Live search while typing** (asked by the user 2026-12-27: "I'd imagine we can't have a thing that shows search
   results as I type letters right?", "wouldn't we hit our limits?"): the header search shows up to 8 movies, shows and
   people as you type (poster, title, type, year); a row opens its page, Enter still opens the full results. Asks after a
-  300 ms pause from 2 letters, cancels stale requests, caches answers (page, browser, server 30 min), and a busy TMDB budget
+  300 ms pause from 2 letters, cancels stale requests, remembers answers in the browser (no server-side
+  cache: the user would rather spend requests than Railway memory), and a busy TMDB budget
   answers at once without the busy page. Details in
   [decisions/home-and-discover.md](decisions/home-and-discover.md#live-search-while-typing-2026-12-27).
 

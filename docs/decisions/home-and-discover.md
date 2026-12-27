@@ -112,7 +112,9 @@ limits?", then "lets go ahead build and push".
 - **What:** the header search (laptop and phones) shows a dropdown of up to 8 live results while you type: movies, TV
   shows and people from the same searches the results page runs (`SearchHandler`, `TmdbPersonClient.search`), each with a
   small poster or photo (`image.tmdb.org` w92 / w185), the title, a type marker (Movie / TV / Person) and the year (people:
-  two best-known titles). People come first when the best one's name is what was typed (or starts with it, two words or
+  two best-known titles). Titles keep the search's order (movies and shows interleaved), except that titles named what
+  was typed come first, then those starting with it, then those containing it as a word (the plain interleaving put an
+  unrelated show second for "inception"). People come first when the best one's name is what was typed (or starts with it, two words or
   more: "tom han"), else after the titles. A last row, "All results for ...", is the full page. Tapping a row opens its
   page; Enter with nothing picked submits to `/?q=` exactly as before. Laptop: arrows pick a row, Enter opens it, Escape
   closes; a click or tap outside closes it (`ratelog:tap`, see navigation-and-reloads.md "A tap outside closes every menu
@@ -122,11 +124,11 @@ limits?", then "lets go ahead build and push".
   - the browser asks only after **300 ms without typing and from 2 characters**; a newer question **cancels** the one still
     running (`AbortController`), and an answer is only drawn while the box still holds its text, so a stale answer never
     replaces a newer one;
-  - **cached three ways:** the page remembers its last 40 answers (backspacing costs nothing), the browser may reuse an
-    answer 5 minutes (`Cache-Control: private`), and the server keeps finished answers 30 minutes by normalized text and
-    language (1,000 entries, shared by every account), on top of `TmdbClient`'s and `TmdbPersonClient`'s own search
-    caches, which the results page shares (pressing Enter after a suggestion costs no new TMDB call). An answer whose people
-    search failed is shown but not cached;
+  - **remembered in the browser, not on the server** (user, 2026-12-27: "I'd rather use requests than store a bunch in
+    memory bc that costs me more": memory is what Railway bills, so no server-side cache of suggestions and no new
+    in-memory state). The page remembers its last 40 answers (backspacing costs nothing) and the browser may reuse an
+    answer 5 minutes (`Cache-Control: private`), both on the visitor's device. The searches underneath are the results
+    page's own (`TmdbClient` and `TmdbPersonClient` keep their existing search caches, unchanged).
   - **never waits on a busy budget:** the endpoint is a `@LazyTmdbRow` (its TMDB calls take the account's lazy-row slots,
     never one a page or the full search needs), and runs inside `TmdbRateLimiter.quickly`, which waits at most 250 ms for a
     permit or a slot instead of the usual 5 s. Busy or failing TMDB answers `{"items": [], "busy": true}` (`no-store`) at

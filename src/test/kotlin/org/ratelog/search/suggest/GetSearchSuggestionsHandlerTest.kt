@@ -21,14 +21,13 @@ import org.ratelog.tmdb.TmdbClient
 import org.ratelog.tmdb.TmdbMovieResponse
 import org.ratelog.tmdb.TmdbTvShowResponse
 import org.ratelog.user.User
-import java.time.Clock
 import java.util.concurrent.Executor
 
 class GetSearchSuggestionsHandlerTest {
 
     private val tmdbClient: TmdbClient = mock()
     private val personClient: TmdbPersonClient = mock()
-    private val handler = GetSearchSuggestionsHandler(SearchHandler(tmdbClient), personClient, Clock.systemUTC(), Executor { it.run() })
+    private val handler = GetSearchSuggestionsHandler(SearchHandler(tmdbClient), personClient, Executor { it.run() })
 
     private fun movies(vararg titles: String) = titles.mapIndexed { i, t ->
         TmdbMovieResponse(100 + i, t, originalTitle = t, releaseDate = "199${i}-01-01", posterPath = "/m$i.jpg")
@@ -76,20 +75,30 @@ class GetSearchSuggestionsHandlerTest {
     }
 
     @Test
-    fun `the same query again is served from the cache, with no TMDB call`() {
+    fun `titles named what was typed come before unrelated ones, otherwise the search's order stays`() {
+        stub(movies("Inception", "Bikini Inception", "Inception: The Cobol Job"), shows("The Cruise", "Inception"))
+
+        val rows = ask("inception").getOrNull()!!
+
+        assertEquals(
+            listOf("Inception" to "movie", "Inception" to "tv", "Inception: The Cobol Job" to "movie", "Bikini Inception" to "movie", "The Cruise" to "tv"),
+            rows.map { it.title to it.type },
+        )
+    }
+
+    @Test
+    fun `no server-side cache - the same query again asks again (the browser remembers answers instead)`() {
         stub(movies("Heat"), shows("Heat Wave"), listOf(person(1, "Heather Graham")))
 
         val first = ask("heat").getOrNull()
         val second = ask("  HEAT ").getOrNull()
 
         assertEquals(first, second)
-        verify(tmdbClient, times(1)).searchMovies(any(), any(), any<Int>())
-        verify(tmdbClient, times(1)).searchTvShows(any(), any(), any<Int>())
-        verify(personClient, times(1)).search(any(), any(), any())
+        verify(tmdbClient, times(2)).searchMovies(any(), any(), any<Int>())
     }
 
     @Test
-    fun `a busy TMDB budget answers Busy at once and is not cached`() {
+    fun `a busy TMDB budget answers Busy at once, and the next try asks again`() {
         whenever(tmdbClient.searchMovies(any(), any(), any<Int>())).thenThrow(TmdbBusyException())
         whenever(personClient.search(any(), any(), any())).thenReturn(emptyList<PersonSummary>().right())
 
@@ -102,14 +111,11 @@ class GetSearchSuggestionsHandlerTest {
     }
 
     @Test
-    fun `a failed people search still shows the titles but is not cached`() {
+    fun `a failed people search still shows the titles`() {
         stub(movies("Big"), shows())
         whenever(personClient.search(any(), any(), any())).thenReturn(PersonLookupError.Failed("TmdbBusyException").left())
 
         assertEquals(listOf("Big"), ask("big").getOrNull()!!.map { it.title })
-        ask("big")
-
-        verify(tmdbClient, times(2)).searchMovies(any(), any(), any<Int>())
     }
 
     @Test

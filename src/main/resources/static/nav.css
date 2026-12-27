@@ -494,6 +494,7 @@ body {
 .nav-search input::-webkit-search-cancel-button {
   -webkit-appearance: none;
   appearance: none;
+  display: none; /* WebKitGTK (the iPhone test browser) still drew its own clear icon beside ours (2026-12-27) */
 }
 
 .nav-search-clear {

@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import org.ratelog.Lang
-import org.ratelog.browse.TtlCache
 import org.ratelog.person.PersonParsing
 import org.ratelog.person.PersonSummary
 import org.ratelog.person.TmdbPersonClient
@@ -17,8 +16,6 @@ import org.ratelog.user.User
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
-import java.time.Clock
-import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -54,8 +51,8 @@ sealed interface SearchSuggestionsError {
  *
  * Kept cheap on purpose (docs/decisions/home-and-discover.md "Live search while typing"):
  * - queries under [MIN_LENGTH] characters never reach TMDB; longer ones are cut to [MAX_LENGTH];
- * - a finished answer is cached for [CACHE_TTL] by its normalized text and language, so the same letters typed again (by
- *   anyone) make no TMDB call; partial answers (people search failed) are not cached;
+ * - no cache of its own (user, 2026-12-27: "I'd rather use requests than store a bunch in memory bc that costs me more":
+ *   Railway bills memory); the browser remembers recent answers instead (live-search.js, Cache-Control);
  * - every TMDB call runs inside [TmdbRateLimiter.quickly]: a busy budget answers [SearchSuggestionsError.Busy] within
  *   ~250 ms instead of the usual 5 s wait, and the dropdown keeps its current rows.
  * The browser side (300 ms pause, cancelled stale requests) is in `static/live-search.js`.
@@ -64,24 +61,20 @@ sealed interface SearchSuggestionsError {
 class GetSearchSuggestionsHandler(
     private val searchHandler: SearchHandler,
     private val personClient: TmdbPersonClient,
-    private val clock: Clock,
     private val executor: Executor,
 ) {
     @Autowired
     constructor(searchHandler: SearchHandler, personClient: TmdbPersonClient) :
-        this(searchHandler, personClient, Clock.systemUTC(), Executors.newVirtualThreadPerTaskExecutor())
+        this(searchHandler, personClient, Executors.newVirtualThreadPerTaskExecutor())
 
     private val logger = LoggerFactory.getLogger(GetSearchSuggestionsHandler::class.java)
-    private val cache = TtlCache<String, List<SearchSuggestion>>(CACHE_TTL, CACHE_ENTRIES, clock)
 
     fun handle(query: GetSearchSuggestions): Either<SearchSuggestionsError, List<SearchSuggestion>> {
         val text = clean(query.query) ?: return emptyList<SearchSuggestion>().right()
-        val key = "${PersonParsing.normalize(text)}|${query.lang.name}"
-        if (key.startsWith("|")) return emptyList<SearchSuggestion>().right()
-        cache.get(key)?.let { return it.right() }
+        if (PersonParsing.normalize(text).isEmpty()) return emptyList<SearchSuggestion>().right()
 
         // People run beside the titles on a worker thread (no account slot, like the results page's People row), with the
-        // results page's limit so pressing Enter afterwards finds them in TmdbPersonClient's cache.
+        // results page's limit, the same request the results page makes.
         val people = CompletableFuture.supplyAsync({
             TmdbRateLimiter.quickly { personClient.search(text, query.lang) }
         }, executor)
@@ -109,9 +102,7 @@ class GetSearchSuggestionsHandler(
             people.cancel(true)
             null
         }
-        val result = merge(text, titles.items, found.orEmpty())
-        if (found != null) cache.put(key, result)
-        return result.right()
+        return merge(text, titles.items, found.orEmpty()).right()
     }
 
     /** The trimmed query with its spaces collapsed, at most [MAX_LENGTH] long; null when shorter than [MIN_LENGTH]. */
@@ -121,16 +112,28 @@ class GetSearchSuggestionsHandler(
     }
 
     /**
-     * Titles in the search's own order, with up to [PEOPLE_LIMIT] people: first when the best one's name is what was
-     * typed (or starts with it, for two words or more: "tom han"), else after the titles. [LIMIT] rows in all.
+     * Titles in the search's own order (movies and shows interleaved), except that a title named what was typed comes
+     * first, then titles starting with it, then titles containing it as a word, then the rest: the interleaving alone put
+     * an unrelated show second for "inception". With up to [PEOPLE_LIMIT] people: first when the best one's name is what
+     * was typed (or starts with it, for two words or more: "tom han"), else after the titles. [LIMIT] rows in all.
      */
     private fun merge(text: String, titles: List<SearchResultItem>, people: List<PersonSummary>): List<SearchSuggestion> {
         val wanted = PersonParsing.normalize(text)
         val peopleRows = people.take(PEOPLE_LIMIT).map(::person)
-        val titleRows = titles.distinctBy { it.type to it.tmdbId }.take(LIMIT - peopleRows.size).map(::title)
+        val titleRows = titles.distinctBy { it.type to it.tmdbId }
+            .sortedBy { match(PersonParsing.normalize(it.title), wanted) }
+            .take(LIMIT - peopleRows.size).map(::title)
         val top = people.firstOrNull()?.let { PersonParsing.normalize(it.name) }
         val peopleFirst = top != null && (top == wanted || (wanted.contains(' ') && top.startsWith(wanted)))
         return if (peopleFirst) peopleRows + titleRows else titleRows + peopleRows
+    }
+
+    /** 0 = the name is what was typed, 1 = starts with it, 2 = has it as a word, 3 = anything else (a stable sort key). */
+    private fun match(name: String, wanted: String): Int = when {
+        name == wanted -> 0
+        name.startsWith(wanted) -> 1
+        " $name ".contains(" $wanted ") || " $name".contains(" $wanted") -> 2
+        else -> 3
     }
 
     private fun title(item: SearchResultItem): SearchSuggestion {
@@ -161,8 +164,6 @@ class GetSearchSuggestionsHandler(
         const val MAX_LENGTH = 100
         const val LIMIT = 8
         const val PEOPLE_LIMIT = 2
-        const val CACHE_ENTRIES = 1000
-        val CACHE_TTL: Duration = Duration.ofMinutes(30)
 
         /** How long the titles' answer waits for the people search that started beside it. */
         private const val PEOPLE_WAIT_MS = 1500L
