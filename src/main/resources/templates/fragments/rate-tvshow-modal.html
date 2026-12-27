@@ -42,9 +42,12 @@
                 <textarea id="reviewText" name="reviewText" rows="4" maxlength="5000" th:placeholder="#{modal.review.text.placeholder}"></textarea>
             </div>
 
-            <div th:replace="~{fragments/rating-privacy :: box('ratePrivateSeason')}"></div>
-
-            <button class="primary w-100" type="submit" th:text="#{profile.save}">Save</button>
+            <!--/* Fork (2026-12-27): Private and Save stay together at the bottom (components.css .rate-modal-footer), so
+                   Save never covers the Private box on a phone. */-->
+            <div class="rate-modal-footer">
+                <div th:replace="~{fragments/rating-privacy :: box('ratePrivateSeason')}"></div>
+                <button class="primary w-100" type="submit" th:text="#{profile.save}">Save</button>
+            </div>
         </form>
         <!--/* Fork: delete from the editor (title-page.js shows it in edit mode, closes this modal and opens the confirmation). */-->
         <button type="button" class="secondary w-100 rate-modal-delete" hidden data-delete-modal="deleteTvShowRatingModal">

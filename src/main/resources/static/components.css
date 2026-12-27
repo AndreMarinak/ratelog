@@ -827,13 +827,21 @@ form.inline {
   }
 }
 
-/* ===== Fork: rating modals: Save always visible, tighter on short screens ===== */
-#rateMovieModal button.primary[type="submit"],
-#rateTvShowModal button.primary[type="submit"] {
+/* ===== Fork: rating modals: Save always visible, tighter on short screens =====
+   2026-12-27 (user: "on mobile the save rate button is covering the private only still"): the sticky part is the footer
+   holding both the Private box and Save, so the long form scrolls under the pair and nothing ever sits on the box. Solid,
+   the colour the panel shows over the dimmed page; the soft edge above it only fades the content scrolling under. */
+.rate-modal-footer {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  box-shadow: 0 -16px 18px -6px rgba(24, 20, 18, 0.95);
+  padding-top: 8px;
+  background: rgb(24, 20, 18);
+  box-shadow: 0 -14px 14px -8px rgba(24, 20, 18, 0.95);
+
+  .rating-private-row {
+    margin: 0 0 10px;
+  }
 }
 
 @media (max-height: 1000px), (max-width: 600px) {
