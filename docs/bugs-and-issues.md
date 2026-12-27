@@ -4,6 +4,12 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Open
 
+- **The Linux box's network drops for a moment during matrix runs** (`net::ERR_NETWORK_CHANGED` on TMDB posters, then a
+  "no console errors" step fails): 22 Dec, and 3 runs on 26-27 Dec (up to 19 steps, Chrome jobs and the laptop gate steps).
+  Not the app: the same pages pass in the same run on other sizes, and on a rerun. Box-side (its network interface
+  re-configuring); not fixed. If it keeps happening, the console checks could ignore `ERR_NETWORK_CHANGED` on
+  `image.tmdb.org` only, or the box's network setup could be looked at by its owner.
+
 - **The `seen` suite's upcoming movie can be one the app doesn't treat as upcoming** (box matrix 2026-12-22, 4 steps on every
   browser size; unrelated to that day's change). `findUpcomingMovie` (`tools/uitest/lib/api.js`) takes the first movie in
   Home's Coming soon row more than 3 days out: "Look Back" (TMDB 1591675, "Upcoming Dec 30"). Its own page showed no Upcoming
