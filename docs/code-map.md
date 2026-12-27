@@ -65,6 +65,9 @@ Vertical slice, one package per use case: `Controller` (HTTP, builds the model) 
   path `watchlist/seen/BackPath.kt`; markup `T/fragments/back-nav.html`, `S/back-nav.js/css`. Tests `backnav/`, `BackPathTest`; UI `backnav`; decisions `navigation-and-reloads`.
 - **In-place saves:** `S/inplace.js` (+ `inplace.css`): forms/buttons with `data-inplace` post by fetch and patch the page instead
   of reloading. Used in `title-actions`, `list-header`, `list-progress`, `official-lists`, the rate modals, `follow-button`, `add-to-list-modal`, `list-detail.html`, `tvshow-detail.html`.
+- **Sheets lock the page (2026-12-26):** `S/sheet-lock.js` (on every page): while a `.modal`, the ★ sheet, the ⋯ menu
+  sheet or the phone menu sheet is open, phones can't scroll the page behind it; also sets `--sheet-lift` for bottom
+  sheets. Its overlay list matches the `html:has(...)` rule at the end of `components.css`.
 - **Taps (iPhone) and quiet focus:** `S/modal.js` (on every page) also holds `window.Taps`: `Taps.tappable(el)` gives a
   backdrop its own click listener (iPhone Safari only sends a tap's click to an element that listens itself; every `.modal`
   gets one), a `ratelog:tap` event on `document` for every tap or click (the `<details>` menus close on it: `browse-bar.js`,

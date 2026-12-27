@@ -22,6 +22,17 @@
   the selected state (an accent border, a filled background) sit in `@media (hover: hover)`, since a touch screen keeps
   `:hover` on the last thing tapped.
 - **Navigation:** desktop shows logo + "Ratelog" wordmark (both link home), Ratings · Discover · Watchlist · Lists · Community (Tags when enabled), and an always-visible search field (`/` focuses it). At 900px and below: logo + search + menu sheet on top (Community, Profile, Configuration, Logout; Tags when enabled), and a 5-tab bottom bar with Home leftmost (user preference), then Ratings, Discover, Watchlist, Lists.
+- **An open sheet or modal locks the page behind it on phones (2026-12-26).** User: "when im on mobile and click a rating
+  and try to scroll on rating the background behind instead scrolls ... check this in all places and fix", "just stop back
+  scrolling", and "the private checkbox isnt covered at bottom". `static/sheet-lock.js` (every page, `fragments/head.html`)
+  covers every overlay at once: `.modal.visible`, the ★ rating sheet, the poster ⋯ menu sheet and the phone menu sheet.
+  On touch screens `html` gets `overflow: hidden` while one is open (components.css, the same selector list as the
+  script's `OPEN`), and a swipe that starts on something that can't scroll itself (a backdrop, a sheet that fits) is
+  cancelled, because iPhone Safari scrolls the page from those anyway. Anything that really scrolls inside a sheet still
+  does, with `overscroll-behavior: contain`; sliders and text boxes are never touched. The backdrop-less "Rate it?" prompt
+  locks nothing, so the next poster stays reachable. The script also sets `--sheet-lift` (how much of the bottom Safari's
+  own bar covers, 0 elsewhere, keyboard-sized gaps ignored); the bottom sheets sit that much higher, are capped to the
+  screen's height, and the ★ sheet keeps 30px under its last row (Private) on touch screens. Gate: `sheet-lock`.
 - **Phone bottom sheets hug their content** (`height: auto`, still capped at 92dvh): upstream made phone modals full height, which left the add-to-list sheet mostly empty.
 - **No full-screen loader** (user, 2026-11-23: "for the watchlist why does there need to be a loading animation that covers whole
   screen"). Upstream covered the page with a blurred overlay and a pulsing logo on every navigation (`beforeunload`), so even fast
