@@ -29,12 +29,16 @@ class LoginNameTest {
     }
 
     @Test
-    fun `an exact username wins over one that differs only in capitals`() {
-        users.save(UserFactory.aUser(username = "sam"))
-        users.save(UserFactory.aUser(username = "Sam"))
+    fun `two accounts that differ only in capitals resolve by exact spelling only, never by a third one`() {
+        users.save(UserFactory.aUser(username = "sam", email = "sam@example.com"))
+        users.save(UserFactory.aUser(username = "Sam", email = "SAM@example.com"))
 
         assertEquals("Sam", names.canonical("Sam"))
         assertEquals("sam", names.canonical("sam"))
+        assertNull(names.canonical("SAM"))
+        assertEquals("sam", names.canonical("sam@example.com"))
+        assertEquals("Sam", names.canonical("SAM@example.com"))
+        assertNull(names.canonical("Sam@Example.com"))
     }
 
     @Test

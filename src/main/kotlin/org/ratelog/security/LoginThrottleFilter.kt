@@ -42,9 +42,17 @@ class LoginThrottleFilter(
         // Fork (2026-12-28): an email or other capitals become the account's username first (LoginName), so the lock,
         // the known-device check and authentication all see one name per account. Names with hidden characters aren't
         // resolved: they are refused below.
-        val resolved = if (LoginUsername.hasHidden(raw)) null else LoginUsername.trimmed(raw)?.takeIf { it.isNotEmpty() }?.let(resolve)
-        val name = resolved ?: raw
-        val locked = { throttle.isLocked(name, ip) { knownDevice(request, name) } }
+        val typed = if (LoginUsername.hasHidden(raw)) null else LoginUsername.trimmed(raw)?.takeIf { it.isNotEmpty() }
+        val resolved = typed?.let(resolve)
+        val account = resolved ?: raw
+        // Typed as an email: what the visitor is *told* follows the typed text's own counters, exactly as for an email
+        // that matches no account, so the answers never show which emails belong to a (locked) account. The account's
+        // lock is still enforced, silently, below.
+        val viaEmail = resolved != null && LoginUsername.key(typed) != LoginUsername.key(resolved)
+        val shown = if (viaEmail) typed else account
+        if (viaEmail) request.setAttribute(TYPED_EMAIL_ATTRIBUTE, typed)
+        val locked = { throttle.isLocked(shown, ip) { knownDevice(request, account) } }
+        val accountLockedQuietly = { viaEmail && throttle.isLocked(account, ip) { knownDevice(request, account) } }
         if (locked()) {
             response.sendRedirect(request.contextPath + lockedUrl)
             return
@@ -68,11 +76,23 @@ class LoginThrottleFilter(
         // Fork (2026-12-06): one sign-in per username at a time, the delay (failures from other addresses) inside it, so
         // parallel requests wait their turn instead of each paying the delay at once.
         val ran = throttle.oneAtATime(username, GATE_WAIT) {
-            if (locked()) {
-                response.sendRedirect(request.contextPath + lockedUrl)
-            } else {
-                throttle.delayFor(username, ip).takeIf { !it.isZero }?.let(pause)
-                chain.doFilter(normalized, response)
+            when {
+                locked() -> response.sendRedirect(request.contextPath + lockedUrl)
+                // The account is locked but the typed email isn't: refused like a wrong password for an unknown email.
+                accountLockedQuietly() -> {
+                    throttle.recordFailure(typed, ip)
+                    val next = LoginNext.safe(request.getParameter(LoginNext.PARAMETER))
+                    val target = when {
+                        locked() -> lockedUrl
+                        next != null -> failureUrl + "&" + LoginNext.PARAMETER + "=" + URLEncoder.encode(next, StandardCharsets.UTF_8)
+                        else -> failureUrl
+                    }
+                    response.sendRedirect(request.contextPath + target)
+                }
+                else -> {
+                    throttle.delayFor(shown, ip).takeIf { !it.isZero }?.let(pause)
+                    chain.doFilter(normalized, response)
+                }
             }
         }
         if (ran == null) response.sendRedirect(request.contextPath + busyUrl)
@@ -80,6 +100,8 @@ class LoginThrottleFilter(
 
     companion object {
         const val USERNAME_PARAMETER = "username"
+        /** Fork (2026-12-28): set when the visitor typed an email that resolved to an account (the typed text). */
+        const val TYPED_EMAIL_ATTRIBUTE = "ratelog.login.typedEmail"
         /** How long a sign-in waits for an earlier one of the same username (longer than the largest delay). */
         val GATE_WAIT: Duration = Duration.ofSeconds(6)
     }
@@ -99,7 +121,11 @@ class ThrottlingFailureHandler(
         val username = request.getParameter(LoginThrottleFilter.USERNAME_PARAMETER)
         val ip = clientIp.resolve(request)
         throttle.recordFailure(username, ip)
-        if (throttle.isLocked(username, ip)) {
+        // Fork (2026-12-28): typed as an email, the failure also counts under that email (not again against the address),
+        // and the lock notice follows the email's own count, as for an email that matches no account.
+        val typedEmail = request.getAttribute(LoginThrottleFilter.TYPED_EMAIL_ATTRIBUTE) as? String
+        typedEmail?.let { throttle.recordFailure(it, ip, countAddress = false) }
+        if (throttle.isLocked(typedEmail ?: username, ip)) {
             locked.onAuthenticationFailure(request, response, exception)
             return
         }
@@ -121,6 +147,7 @@ class ThrottlingSuccessHandler(
 
     override fun onAuthenticationSuccess(request: HttpServletRequest, response: HttpServletResponse, authentication: Authentication) {
         throttle.recordSuccess(request.getParameter(LoginThrottleFilter.USERNAME_PARAMETER))
+        (request.getAttribute(LoginThrottleFilter.TYPED_EMAIL_ATTRIBUTE) as? String)?.let(throttle::recordSuccess)
         // Fork (share links, 2026-12-06): back to the shared list the visitor came from (a same-app path only).
         val next = LoginNext.safe(request.getParameter(LoginNext.PARAMETER))
         if (next != null) {

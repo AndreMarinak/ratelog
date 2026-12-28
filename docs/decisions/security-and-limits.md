@@ -112,6 +112,12 @@ issues). What changed and why:
     was typed for the account's own username *before* the lock, known-device and password checks, so every spelling of
     one account shares one set of counters, and authentication still looks up the exact name. Unknown text is left as
     typed and fails like any wrong password. The field has `autocapitalize="none"` so phones don't capitalize it.
+    After a security review the same day: a match ignoring case counts only when exactly one account has it (two
+    accounts differing only in capitals resolve by exact spelling only); emails are unique ignoring case on create and
+    edit, and migration `V1158` adds a unique index on `LOWER(email)` when existing data allows (like `V1148`). Typed as
+    an email, the lock *notice* follows the email's own counters, exactly as for an email that matches no account, so
+    the answers never show which emails belong to a locked account; the account's lock is still enforced, silently
+    ("/login?error=true", no password check), and failures count under both (the address only once).
   - **The API token form checks the owner's lock** (`LoginThrottle.isLockedForOwner`, 2026-12-07): the per-(account,
     address) and per-address locks only, as for a known device. The username-wide ceiling, which anyone can fill from
     other addresses, no longer stops a signed-in owner from making a token; wrong passwords there still count, and the

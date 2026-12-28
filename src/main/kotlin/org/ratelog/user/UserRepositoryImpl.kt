@@ -27,6 +27,12 @@ class UserRepositoryImpl(
     override fun findByEmailIgnoringCase(email: Email): User? =
         userDAO.findByEmailIgnoringCase(email.value).getOrNull()?.toDomain()
 
+    override fun findUpToTwoByEmailIgnoringCase(email: Email): List<User> =
+        userDAO.findUpToTwoByEmailIgnoringCase(email.value).map { it.toDomain() }
+
+    override fun findUpToTwoByUsernameIgnoringCase(username: Username): List<User> =
+        userDAO.findUpToTwoByUsernameIgnoringCase(username.value).map { it.toDomain() }
+
     override fun save(user: User): User {
         val saved = user.toEntity().let(userDAO::save)
         return saved.toDomain()

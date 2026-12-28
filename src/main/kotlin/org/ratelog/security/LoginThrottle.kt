@@ -89,9 +89,14 @@ class LoginThrottle(
         return Duration.ofMillis(min(BASE_DELAY_MS shl steps, maxDelay.toMillis()))
     }
 
-    fun recordFailure(username: String?, ip: String?) {
+    /**
+     * Counts a failed sign-in for [username] from [ip]. [countAddress] false leaves the address's own counter alone (fork
+     * 2026-12-28: a sign-in by email counts once against the address, under the account, and again under the typed
+     * email for what that visitor is shown, see LoginThrottleFilter).
+     */
+    fun recordFailure(username: String?, ip: String?, countAddress: Boolean = true) {
         val now = clock.millis()
-        lockingKeys(username, ip).forEach { (key, limit) ->
+        lockingKeys(username, ip).filter { countAddress || !it.first.startsWith("ip:") }.forEach { (key, limit) ->
             if (count(key, limit, now)) logLock(key, limit)
         }
         usernameKey(username)?.let { user ->

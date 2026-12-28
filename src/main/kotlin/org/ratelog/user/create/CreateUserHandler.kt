@@ -43,7 +43,8 @@ class CreateUserHandler(
         ensure(userRepository.findByUsernameIgnoringCase(command.username) == null) {
             CreateUserHandlerError.UsernameAlreadyExists
         }
-        ensure(userRepository.findByEmail(command.email) == null) {
+        // Fork (2026-12-28): emails too, now that sign-in accepts one in any capitals (security/LoginName).
+        ensure(userRepository.findByEmailIgnoringCase(command.email) == null) {
             CreateUserHandlerError.EmailAlreadyExists
         }
 

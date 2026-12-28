@@ -88,6 +88,27 @@ class LoginLockIntegrationTest {
     }
 
     @Test
+    fun `an email never shows that its account is locked, it is refused like an unknown email without the password check`() {
+        val user = aUser()
+        val address = "203.0.11.$net"
+        repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME) { login(user.username.value, "wrong", address) }
+        assertEquals("/login?error=locked", login(user.username.value, "correct-horse", address).redirectedUrl)
+
+        // The right password by email from the same address: the same answer an unknown email gets, and no sign-in.
+        assertEquals("/login?error=true", login(user.email.value, "correct-horse", address).redirectedUrl)
+        assertEquals("/login?error=true", login("nobody-${counter++}@example.com", "correct-horse", address).redirectedUrl)
+    }
+
+    @Test
+    fun `an email signing in after the account's own lock ends works, and emails are counted under themselves too`() {
+        val user = aUser()
+        val address = "203.0.12.$net"
+        repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME - 1) { login(user.email.value, "wrong", address) }
+
+        assertEquals("/", login(user.email.value, "correct-horse", address).redirectedUrl, "one short of the limit: still signs in")
+    }
+
+    @Test
     fun `failures from one address lock that address only, and the right password from elsewhere signs in`() {
         val user = aUser()
         repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME) { login(user.username.value, "wrong", "203.0.1.$net") }

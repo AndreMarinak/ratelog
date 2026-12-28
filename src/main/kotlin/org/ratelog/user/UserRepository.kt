@@ -26,6 +26,10 @@ interface UserRepository {
     fun findByEmail(email: Email): User?
     /** Fork (2026-12-28): sign-in accepts the email in any capitals (security/LoginName). */
     fun findByEmailIgnoringCase(email: Email): User?
+    /** Every account whose email matches ignoring case, at most two (enough to tell one from several). */
+    fun findUpToTwoByEmailIgnoringCase(email: Email): List<User>
+    /** Every account whose username matches ignoring case, at most two (enough to tell one from several). */
+    fun findUpToTwoByUsernameIgnoringCase(username: Username): List<User>
     fun save(user: User): User
     fun findByUsernameContaining(username: Username): List<User>
     fun findByUsernameContaining(username: Username, followerId: User.Id): List<User>

@@ -41,6 +41,13 @@ interface UserDAO : CrudRepository<UserEntity, Long> {
     @Query("SELECT * FROM users WHERE LOWER(email) = LOWER(:email) ORDER BY id LIMIT 1")
     fun findByEmailIgnoringCase(email: String): Optional<UserEntity>
 
+    // Fork (2026-12-28): sign-in resolves a name or email only when exactly one account matches (LoginName).
+    @Query("SELECT * FROM users WHERE LOWER(email) = LOWER(:email) ORDER BY id LIMIT 2")
+    fun findUpToTwoByEmailIgnoringCase(email: String): List<UserEntity>
+
+    @Query("SELECT * FROM users WHERE LOWER(username) = LOWER(:username) ORDER BY id LIMIT 2")
+    fun findUpToTwoByUsernameIgnoringCase(username: String): List<UserEntity>
+
     // Fork: case-insensitive, and `_` / `%` typed by the user match only themselves (see UsernameSearch.likePattern).
     @Query("SELECT * FROM users WHERE LOWER(username) LIKE LOWER(:pattern) ESCAPE '!' ORDER BY LOWER(username), id")
     fun findByUsernameContaining(pattern: String): List<UserEntity>

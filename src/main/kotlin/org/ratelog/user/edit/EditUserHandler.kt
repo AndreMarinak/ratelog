@@ -68,8 +68,8 @@ class EditUserHandler(
             EditUserHandlerError.UsernameAlreadyExists
         }
 
-        val existingByEmail = userRepository.findByEmail(command.newEmail)
-        ensure(existingByEmail == null || existingByEmail.id == command.targetUserId) {
+        // Fork (2026-12-28): taken ignoring case, like usernames (sign-in accepts the email in any capitals).
+        ensure(userRepository.findUpToTwoByEmailIgnoringCase(command.newEmail).all { it.id == command.targetUserId }) {
             EditUserHandlerError.EmailAlreadyExists
         }
 
