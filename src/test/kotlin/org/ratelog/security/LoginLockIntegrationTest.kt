@@ -94,9 +94,15 @@ class LoginLockIntegrationTest {
         repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME) { login(user.username.value, "wrong", address) }
         assertEquals("/login?error=locked", login(user.username.value, "correct-horse", address).redirectedUrl)
 
-        // The right password by email from the same address: the same answer an unknown email gets, and no sign-in.
-        assertEquals("/login?error=true", login(user.email.value, "correct-horse", address).redirectedUrl)
-        assertEquals("/login?error=true", login("nobody-${counter++}@example.com", "correct-horse", address).redirectedUrl)
+        // The right password by email from the same address: the same answer an unknown email gets, and no sign-in,
+        // down to the status and the cookies set (the remember-me cookie is cleared on both).
+        val known = login(user.email.value, "correct-horse", address)
+        val unknown = login("nobody-${counter++}@example.com", "correct-horse", address)
+        assertEquals("/login?error=true", known.redirectedUrl)
+        assertEquals(unknown.redirectedUrl, known.redirectedUrl)
+        assertEquals(unknown.status, known.status)
+        assertEquals(unknown.getHeaders("Set-Cookie").map { it.substringBefore('=') }.sorted(),
+            known.getHeaders("Set-Cookie").map { it.substringBefore('=') }.sorted())
     }
 
     @Test

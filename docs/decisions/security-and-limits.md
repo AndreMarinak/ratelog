@@ -117,7 +117,9 @@ issues). What changed and why:
     edit, and migration `V1158` adds a unique index on `LOWER(email)` when existing data allows (like `V1148`). Typed as
     an email, the lock *notice* follows the email's own counters, exactly as for an email that matches no account, so
     the answers never show which emails belong to a locked account; the account's lock is still enforced, silently
-    ("/login?error=true", no password check), and failures count under both (the address only once).
+    (the sign-in goes on under a name no account can hold, so the normal failure path runs: same password-hashing
+    work, same cleared remember-me cookie, same redirect and timing as an unknown email; counted under the email
+    only), and failures count under both (the address only once).
   - **"Remember me" is ticked by default** (2026-12-28, user: "do I have to relogin every time there's a deployment?").
     Sessions are kept in the app's memory, so every deploy ended them. The remember-me cookie (90 days since 2026-12-28, was 30; signed with a
     key stored in the database, `RememberMeKeyProvider`) survives deploys and signs the browser back in. Untick it on
