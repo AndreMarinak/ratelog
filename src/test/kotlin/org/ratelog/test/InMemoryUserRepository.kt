@@ -24,6 +24,9 @@ class InMemoryUserRepository : UserRepository {
     override fun findByEmail(email: Email): User? =
         store.values.find { it.email == email }
 
+    override fun findByEmailIgnoringCase(email: Email): User? =
+        store.values.filter { it.email.value.equals(email.value, ignoreCase = true) }.minByOrNull { it.id!!.value }
+
     override fun save(user: User): User {
         val userToSave = if (user.id == null) {
             user.copy(id = User.Id(idGenerator.getAndIncrement()))

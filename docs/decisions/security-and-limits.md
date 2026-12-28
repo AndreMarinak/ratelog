@@ -106,6 +106,12 @@ issues). What changed and why:
     before the password check (counted as a failed sign-in under that key, "/login?error=true"); usernames are
     `[a-zA-Z0-9_-]{3,50}` on signup, account creation and rename (`Username.parse`), so no account can hold one, and
     authentication reads the same trimmed name the lock does.
+  - **Username or email, any capitals** (2026-12-28, `security/LoginName`). The box always said "Username or Email" but
+    sign-in matched the username exactly. Now text with `@` is looked up as an email ignoring case (no username can hold
+    `@`); anything else is the exact username, then the same letters in other capitals. `LoginThrottleFilter` swaps what
+    was typed for the account's own username *before* the lock, known-device and password checks, so every spelling of
+    one account shares one set of counters, and authentication still looks up the exact name. Unknown text is left as
+    typed and fails like any wrong password. The field has `autocapitalize="none"` so phones don't capitalize it.
   - **The API token form checks the owner's lock** (`LoginThrottle.isLockedForOwner`, 2026-12-07): the per-(account,
     address) and per-address locks only, as for a known device. The username-wide ceiling, which anyone can fill from
     other addresses, no longer stops a signed-in owner from making a token; wrong passwords there still count, and the
@@ -132,7 +138,7 @@ issues). What changed and why:
   accepted); `tools/export-account.py` needs `https://` (plain http only for localhost), never sends the token on a
   redirect to another host or scheme, and prefixes spreadsheet cells that start with `=`, `+`, `-`, `@` with `'`; usernames
   are unique ignoring case on create and rename (migration `V1148` adds a unique index on `LOWER(username)` only when no
-  such pair exists, so it can't fail on existing data; sign-in stays an exact match); a list holds **at most 1,000
+  such pair exists, so it can't fail on existing data; sign-in ignores case since 2026-12-28, see "Username or email"); a list holds **at most 1,000
   titles** ("This list is full..." in the add-to-list sheet and list page, `list_full` per item in the API), and the list
   page reads its titles and the viewer's follows in a few queries per list instead of two per title.
 

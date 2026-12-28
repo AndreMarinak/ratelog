@@ -3,6 +3,7 @@ package org.ratelog
 import org.ratelog.customlist.share.SharePaths
 import org.ratelog.customlist.share.SharedListAccess
 import org.ratelog.security.ClientIpResolver
+import org.ratelog.security.LoginName
 import org.ratelog.security.LoginThrottle
 import org.ratelog.security.ClientIpConfig
 import org.ratelog.security.KnownDeviceSuccessHandler
@@ -125,7 +126,10 @@ class SecurityConfig(
 
         // Fork: refuse sign-ins for a locked username/IP before the password is checked.
         http.addFilterBefore(
-            LoginThrottleFilter(loginThrottle, clientIp, LOGIN_PROCESSING_URL, LOCKED_URL, knownDevice = knownDevices::isKnown),
+            LoginThrottleFilter(
+                loginThrottle, clientIp, LOGIN_PROCESSING_URL, LOCKED_URL, knownDevice = knownDevices::isKnown,
+                resolve = LoginName(userRepository)::canonical,
+            ),
             UsernamePasswordAuthenticationFilter::class.java,
         )
         // Fork: role changes, deletions and password changes apply to open sessions (and remember-me logins) at once.

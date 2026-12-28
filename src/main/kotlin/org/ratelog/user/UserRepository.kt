@@ -24,6 +24,8 @@ interface UserRepository {
     /** Fork (2026-12-06): `Admin` finds `admin`. Sign-in stays an exact match; this is for "is the name taken". */
     fun findByUsernameIgnoringCase(username: Username): User?
     fun findByEmail(email: Email): User?
+    /** Fork (2026-12-28): sign-in accepts the email in any capitals (security/LoginName). */
+    fun findByEmailIgnoringCase(email: Email): User?
     fun save(user: User): User
     fun findByUsernameContaining(username: Username): List<User>
     fun findByUsernameContaining(username: Username, followerId: User.Id): List<User>

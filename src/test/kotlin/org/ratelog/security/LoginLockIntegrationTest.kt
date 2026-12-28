@@ -71,6 +71,23 @@ class LoginLockIntegrationTest {
     }
 
     @Test
+    fun `the email or the username in other capitals signs in, and wrong guesses that way count against the one account`() {
+        val user = users.save(UserFactory.aUser(username = "Nick${System.nanoTime() % 1_000_000}x${counter++}",
+            passwordHash = passwordEncoder.encode("correct-horse")))
+        val email = user.email.value.uppercase()
+
+        assertEquals("/", login(user.username.value.lowercase(), "correct-horse", "203.0.7.$net").redirectedUrl)
+        assertEquals("/", login(" $email ", "correct-horse", "203.0.8.$net").redirectedUrl)
+        assertEquals("/login?error=true", login("nobody-${counter++}@example.com", "correct-horse", "203.0.9.$net").redirectedUrl)
+
+        // Mixing the email and the name's capitals is still one account: the pair locks at the usual limit.
+        repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME) { i ->
+            login(if (i % 2 == 0) email else user.username.value.uppercase(), "wrong", "203.0.10.$net")
+        }
+        assertEquals("/login?error=locked", login(user.username.value, "correct-horse", "203.0.10.$net").redirectedUrl)
+    }
+
+    @Test
     fun `failures from one address lock that address only, and the right password from elsewhere signs in`() {
         val user = aUser()
         repeat(LoginThrottle.MAX_FAILURES_PER_USERNAME) { login(user.username.value, "wrong", "203.0.1.$net") }

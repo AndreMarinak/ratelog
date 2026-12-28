@@ -158,6 +158,13 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **A friend couldn't sign in** (user, 2026-12-28). His username is `Nicholas`; the live request log shows four failed
+  sign-ins, then two more right after an admin reset of his account. Sign-in matched the username exactly (capitals
+  included) and ignored emails, although the box says "Username or Email", so `nicholas` or his email address both
+  failed with "Invalid username or password." Fix: `security/LoginName` (email or any capitals, one lock per account) and
+  no auto-capitalize on the field. Also found: an *admin* (not superadmin) resetting someone else's password must enter
+  their own current password; the form says so only to superadmins.
+
 - **Community "Load more" scrolled you back to the top** (user, 2026-12-20: "load more on community makes u scroll up").
   Cause: it was a plain link `/community?limit=N+10`, which reloads the page; the feed is re-queried from the start with a
   bigger `limit`, so it isn't a "page 2" that `data-append` could simply add. Fix: `inplace.js` `data-append-more` fetches

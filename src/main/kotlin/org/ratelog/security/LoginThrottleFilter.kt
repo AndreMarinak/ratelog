@@ -29,6 +29,8 @@ class LoginThrottleFilter(
     private val knownDevice: (HttpServletRequest, String?) -> Boolean = { _, _ -> false },
     private val busyUrl: String = "/login?error=busy",
     private val failureUrl: String = "/login?error=true",
+    /** Fork (2026-12-28): the typed name or email to the account's username, null if none ([LoginName]). */
+    private val resolve: (String) -> String? = { null },
 ) : OncePerRequestFilter() {
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean =
@@ -37,7 +39,12 @@ class LoginThrottleFilter(
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
         val raw = request.getParameter(USERNAME_PARAMETER)
         val ip = clientIp.resolve(request)
-        val locked = { throttle.isLocked(raw, ip) { knownDevice(request, raw) } }
+        // Fork (2026-12-28): an email or other capitals become the account's username first (LoginName), so the lock,
+        // the known-device check and authentication all see one name per account. Names with hidden characters aren't
+        // resolved: they are refused below.
+        val resolved = if (LoginUsername.hasHidden(raw)) null else LoginUsername.trimmed(raw)?.takeIf { it.isNotEmpty() }?.let(resolve)
+        val name = resolved ?: raw
+        val locked = { throttle.isLocked(name, ip) { knownDevice(request, name) } }
         if (locked()) {
             response.sendRedirect(request.contextPath + lockedUrl)
             return
@@ -56,7 +63,7 @@ class LoginThrottleFilter(
             return
         }
         // Authentication, the success / failure handlers and the lock all read the same trimmed name.
-        val username = LoginUsername.trimmed(raw)
+        val username = resolved ?: LoginUsername.trimmed(raw)
         val normalized = if (username == null || username == raw) request else LoginUsername.withUsername(request, USERNAME_PARAMETER, username)
         // Fork (2026-12-06): one sign-in per username at a time, the delay (failures from other addresses) inside it, so
         // parallel requests wait their turn instead of each paying the delay at once.
