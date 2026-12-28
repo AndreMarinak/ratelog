@@ -32,7 +32,9 @@
             </div>
 
             <div class="checkbox-group">
-                <input type="checkbox" id="remember-me" name="remember-me">
+                <!--/* Fork (2026-12-28): ticked by default. Sessions live in the app's memory and end with every deploy; the
+                     remember-me cookie (90 days, signed with a key kept in the database) signs you back in after one. */-->
+                <input type="checkbox" id="remember-me" name="remember-me" checked>
                 <label for="remember-me" th:text="#{auth.remember.me}">Remember me</label>
             </div>
 

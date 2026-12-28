@@ -118,6 +118,11 @@ issues). What changed and why:
     an email, the lock *notice* follows the email's own counters, exactly as for an email that matches no account, so
     the answers never show which emails belong to a locked account; the account's lock is still enforced, silently
     ("/login?error=true", no password check), and failures count under both (the address only once).
+  - **"Remember me" is ticked by default** (2026-12-28, user: "do I have to relogin every time there's a deployment?").
+    Sessions are kept in the app's memory, so every deploy ended them. The remember-me cookie (90 days since 2026-12-28, was 30; signed with a
+    key stored in the database, `RememberMeKeyProvider`) survives deploys and signs the browser back in. Untick it on
+    a shared computer. Moving sessions into the database (Spring Session JDBC) would also work, but adds a table and a
+    write per request for no gain here.
   - **The API token form checks the owner's lock** (`LoginThrottle.isLockedForOwner`, 2026-12-07): the per-(account,
     address) and per-address locks only, as for a known device. The username-wide ceiling, which anyone can fill from
     other addresses, no longer stops a signed-in owner from making a token; wrong passwords there still count, and the

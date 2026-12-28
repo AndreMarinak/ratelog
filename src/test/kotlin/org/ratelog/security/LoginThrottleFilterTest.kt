@@ -46,6 +46,22 @@ class LoginThrottleFilterTest {
     }
 
     @Test
+    fun `an email whose account is locked gets the unknown-email answer, after the same password work`() {
+        var checks = 0
+        val byEmail = LoginThrottleFilter(throttle, clientIp, "/login/process", "/login?error=locked",
+            resolve = { if (it == "a@example.com") "admin" else null }, dummyPasswordCheck = { checks++ })
+        repeat(2) { fail() }
+        val chain = MockFilterChain()
+        val response = MockHttpServletResponse()
+
+        byEmail.doFilter(loginPost("a@example.com"), response, chain)
+
+        assertNull(chain.request, "authentication never ran")
+        assertEquals("/login?error=true", response.redirectedUrl)
+        assertEquals(1, checks, "a dummy password check stands in for the real one")
+    }
+
+    @Test
     fun `a locked username is refused before the password is checked`() {
         repeat(2) { fail() }
         val chain = MockFilterChain()

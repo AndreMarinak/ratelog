@@ -172,6 +172,12 @@ class ShareTemplatesTest {
     }
 
     @Test
+    fun `Remember me is ticked by default, so a deploy doesn't sign anyone out`() {
+        val html = render("login", "input#remember-me", emptyMap())
+        assertTrue(html.contains("""<input type="checkbox" id="remember-me" name="remember-me" checked>"""), html)
+    }
+
+    @Test
     fun `an unnumbered list has no ranks`() {
         assertFalse(page("list-shared", mapOf("sharedList" to sharedList(numbered = false), "shareMeta" to share)).contains("list-rank"))
     }

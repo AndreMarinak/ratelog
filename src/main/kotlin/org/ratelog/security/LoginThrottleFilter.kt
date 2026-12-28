@@ -31,6 +31,8 @@ class LoginThrottleFilter(
     private val failureUrl: String = "/login?error=true",
     /** Fork (2026-12-28): the typed name or email to the account's username, null if none ([LoginName]). */
     private val resolve: (String) -> String? = { null },
+    /** Fork (2026-12-28): a password check against a dummy hash, so a quiet refusal takes as long as a real one. */
+    private val dummyPasswordCheck: (String?) -> Unit = {},
 ) : OncePerRequestFilter() {
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean =
@@ -78,8 +80,11 @@ class LoginThrottleFilter(
         val ran = throttle.oneAtATime(username, GATE_WAIT) {
             when {
                 locked() -> response.sendRedirect(request.contextPath + lockedUrl)
-                // The account is locked but the typed email isn't: refused like a wrong password for an unknown email.
+                // The account is locked but the typed email isn't: refused like a wrong password for an unknown email,
+                // with the same delay and the same password-hashing work, so neither the answer nor its timing differs.
                 accountLockedQuietly() -> {
+                    throttle.delayFor(shown, ip).takeIf { !it.isZero }?.let(pause)
+                    dummyPasswordCheck(request.getParameter("password"))
                     throttle.recordFailure(typed, ip)
                     val next = LoginNext.safe(request.getParameter(LoginNext.PARAMETER))
                     val target = when {

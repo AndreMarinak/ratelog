@@ -64,6 +64,12 @@ class SecurityConfig(
         return authenticationConfiguration.authenticationManager
     }
 
+    /** BCrypt work equal to a real check, against a hash made once (LoginThrottleFilter's quiet refusal). */
+    private fun dummyPasswordCheck(encoder: PasswordEncoder): (String?) -> Unit {
+        val hash by lazy { encoder.encode("ratelog-dummy-password") }
+        return { password -> encoder.matches(password ?: "", hash) }
+    }
+
     @Bean
     fun loginThrottle(): LoginThrottle = LoginThrottle()
 
@@ -120,7 +126,7 @@ class SecurityConfig(
         http.rememberMe { remember ->
             remember
                 .key(rememberMeKeyProvider.key())
-                .tokenValiditySeconds(86400 * 30)
+                .tokenValiditySeconds(86400 * 90) // Fork (2026-12-28): 90 days (user), was 30
                 .rememberMeParameter("remember-me")
         }
 
@@ -129,6 +135,7 @@ class SecurityConfig(
             LoginThrottleFilter(
                 loginThrottle, clientIp, LOGIN_PROCESSING_URL, LOCKED_URL, knownDevice = knownDevices::isKnown,
                 resolve = LoginName(userRepository)::canonical,
+                dummyPasswordCheck = dummyPasswordCheck(passwordEncoder()),
             ),
             UsernamePasswordAuthenticationFilter::class.java,
         )
