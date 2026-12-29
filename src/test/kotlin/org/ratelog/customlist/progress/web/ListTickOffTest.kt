@@ -173,6 +173,9 @@ class ListTickOffTest {
         assertTrue(ticking.contains("list-tick-bar"))
         assertTrue(ticking.contains("Tap the posters you"))
         assertTrue(ticking.contains("""class="btn primary list-tick-done" href="/list/${list.id!!.value}""""))
+        assertTrue(ticking.contains("""action="/list/${list.id!!.value}/tick-undo" hidden"""), "Cancel, shown by list-tick.js")
+        assertTrue(ticking.contains("""data-confirm-many="Undo the {n} changes you made?""""))
+        assertTrue(ticking.contains("""data-list-id="${list.id!!.value}""""))
         // The progress line sits on the header's meta line now (fragments/list-progress :: line); the tick bar's count is here.
         assertEquals(1, Regex("data-progress-text").findAll(ticking).count(), "the tick bar's count updates")
         assertFalse(ticking.contains("??"))

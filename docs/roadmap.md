@@ -318,6 +318,7 @@ profile pictures `V1157` (`user_avatars`). Next free: `V1158`.
   once, wins over `MDBLIST_API_KEY`). See [decisions/api-and-external-data.md](decisions/api-and-external-data.md).
 - [x] **24. "All seen" in list tick-off mode** (requested 2026-11-23): one tap (after a confirmation) marks every unseen,
   released title in the list as seen, with the same rules as the poster eye. No migration.
+  Cancel beside Done (requested and built 2026-12-28) puts the session's changes back.
 - [x] **25. Poster actions that don't cover the poster** (requested 2026-11-23, "these buttons cover a lot of the tiles"): at
   rest a poster only shows the Seen eye (when seen) and "★ 8.5" (when rated), small, bottom right. Phones and tablets get one
   "⋯" button per poster that opens a chooser (Watchlist, Seen, Rate, Add to list; a bottom sheet on phones); with a mouse the

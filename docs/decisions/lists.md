@@ -114,6 +114,23 @@ item 20. Code: `org.ratelog.customlist.suggest`, `fragments/list-suggest.html`, 
   Dropped become Watched. In place (`data-inplace="#listRegion"`), one request however long the list. No "Rate it?" prompts for
   the bulk action; rate later from the posters or the To rate tab. On phones (≤420px) the hint text hides so both buttons fit.
 
+- **Cancel in tick-off mode** (user, 2026-12-28: "when mass marking ones ive seen thers no cancel button"): Cancel beside
+  Done puts back everything changed since the mode was entered (taps both ways and "All seen"), then leaves to the same tab.
+  Done keeps everything, as before; taps still save at once. Nothing changed: it just leaves. Otherwise it asks first with
+  the app's `data-confirm` ("Undo the 4 changes you made?").
+  - **Restores the old state, not a second toggle.** Toggling Seen back loses things: marking seen takes a title off the
+    watchlist and replaces Watching / Dropped, and re-marking gives a new date. So the bar carries each title's state
+    (status and date, watchlist entry; `data-tick-snapshot`), `list-tick.js` keeps the first one in `sessionStorage` per
+    list (it survives tab switches, "All seen" and reloads; Done, Cancel and a fresh entry clear it), and Cancel posts the
+    changed titles' old state to `POST /list/{id}/tick-undo` (`customlist/progress/tick`).
+  - **One request, one transaction**, so it is never half undone; if it fails, a toast says so and the mode stays. Only the
+    titles tapped or whose Seen changed are sent, only the viewer's own status and watchlist entry are written, only where
+    they differ; rated (locked) titles are left alone, including one rated from the "Rate it?" prompt during the session
+    (Cancel never removes a rating, and the question doesn't count it). A change to one of those titles made elsewhere during the session
+    (another tab or device) is put back too.
+  - Phones (≤520px): the hint and icons hide and Cancel is a ✕ (labelled "Cancel"), so All seen / ✕ / Done stay on one row
+    at 375px; all three are at least 44px.
+
 - **List cap: 50 per account, 200 for admins** (user, 2026-11-23: "Admin cap maybe raise for now"). Upstream capped everyone at 50;
   the admin curates the site's researched and official lists and had reached 47. `ListLimitPolicy` reads the role from the
   database (`RoleListLimitPolicy`); managers count as users. The API's `list_limit` error names both numbers.
