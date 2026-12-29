@@ -59,6 +59,7 @@ class CommunityHandlerTest {
         score = score?.let(::Score),
         review = toReview(reviewTitle, reviewText),
         username = Username(username),
+        userId = User.Id(2),
         createdAtEpochMs = createdAtEpochMs,
         mediaType = mediaType,
         seasonNumber = seasonNumber?.let(::SeasonNumber),

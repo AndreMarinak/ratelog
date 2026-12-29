@@ -21,6 +21,39 @@
   margin: 0 0 12px;
 }
 
+/* Activity: the poster's picture and name open their profile. */
+.feed-avatar-link {
+  display: flex;
+  justify-content: center;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+}
+
+/* 44px tall to tap: the padding reaches up into the space above the post, so nothing below moves. */
+.feed-user-link {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  margin-top: -20px;
+  padding-top: 20px;
+  border-radius: var(--radius);
+
+  &:hover .username {
+    color: var(--accent);
+  }
+}
+
+.feed-avatar-link:focus-visible,
+.feed-user-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .community-people-head {
   display: flex;
   align-items: baseline;

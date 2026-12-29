@@ -6,6 +6,8 @@
 //     fetch per step), it ends with 25 items and no link, and a reload keeps all 25 (the URL carries the limit).
 //   - With auto-loading off (no IntersectionObserver) the link still loads in place: scroll position unchanged, 10 new items.
 //   - Without JavaScript the link is a plain /community?limit=20 link.
+//   - A post's name and picture (first page and appended ones) link to the poster's profile, are 44px tall, the name takes
+//     keyboard focus with a ring, and a tap on either opens the profile (2026-12-28).
 // Laptop (Chrome 1536x730 @1.25), iPhone 13 / 13 mini (375) / 14 Pro Max (430) in WebKit. No console or CSP errors.
 //   node tools/uitest/gates/community-more.js --base http://localhost:PORT [--out dir]
 const crypto = require('crypto');
@@ -117,6 +119,34 @@ runGate('community-more', async (g) => {
         const last = [...document.querySelectorAll('#communityItems > div')].pop();
         return !!last && !!last.querySelector('.avatar') ;
       }));
+      // Every post, appended ones too, links its picture and name to the poster's profile.
+      const links = await p.evaluate((href) => [...document.querySelectorAll('#communityItems > div')].map((d) => {
+        const name = d.querySelector('a.feed-user-link');
+        const pic = d.querySelector('a.feed-avatar-link');
+        const box = (e) => e ? e.getBoundingClientRect() : { width: 0, height: 0 };
+        return { ok: !!name && !!pic && name.getAttribute('href') === href && pic.getAttribute('href') === href
+          && !!pic.querySelector('.avatar[data-avatar-user], .avatar'), h: Math.min(box(name).height, box(pic).height) };
+      }), '/profile/' + adminId);
+      check(label, "every post's name and picture link to the poster's profile", links.length >= 25 && links.every((l) => l.ok), `${links.filter((l) => l.ok).length}/${links.length}`);
+      check(label, 'the links are at least 44px tall', links.every((l) => l.h >= 43.5), String(Math.min(...links.map((l) => l.h))));
+      if (label === 'laptop') {
+        await p.evaluate(() => window.scrollTo(0, 0));
+        // Tab from the link just before the first name, so the ring shows as it does for a keyboard user.
+        await p.evaluate(() => document.querySelector('a.feed-user-link').focus());
+        await p.keyboard.press('Shift+Tab');
+        await p.keyboard.press('Tab');
+        const focus = await p.evaluate(() => ({ cls: document.activeElement.className, ring: getComputedStyle(document.activeElement).outlineStyle }));
+        check(label, 'the name takes keyboard focus with a ring', focus.cls === 'feed-user-link' && focus.ring !== 'none', JSON.stringify(focus));
+      }
+      for (const [what, selector] of [['name', 'a.feed-user-link'], ['picture', 'a.feed-avatar-link']]) {
+        await p.goto(base + '/community');
+        const target = p.locator('#communityItems ' + selector).first();
+        await Promise.all([
+          p.waitForURL((u) => u.pathname === '/profile/' + adminId, { timeout: 10000 }).catch(() => {}),
+          dev === 'laptop' ? target.click() : target.tap(),
+        ]);
+        check(label, `tapping the ${what} opens their profile`, new URL(p.url()).pathname === '/profile/' + adminId, p.url());
+      }
       errors.stop();
       check(label, 'no console or CSP errors', errors.length === 0, errors.slice(0, 3).join(' | '));
       await p.context().close();

@@ -52,6 +52,7 @@ class PrivateRatingsFeedTest {
             score = Score(7.0),
             review = null,
             username = Username(name),
+            userId = owner,
             createdAtEpochMs = clock,
             mediaType = if (season == null) MediaType.movie else MediaType.tvshow,
             seasonNumber = season?.let(::SeasonNumber),
@@ -76,6 +77,7 @@ class PrivateRatingsFeedTest {
         assertEquals(listOf(949), result.feed.map { it.tmdbId.value })
         assertFalse(result.hasMore)
         assertTrue(result.feed.none { it.isPrivate })
+        assertEquals(listOf(alice), result.feed.map { it.userId })
     }
 
     @Test

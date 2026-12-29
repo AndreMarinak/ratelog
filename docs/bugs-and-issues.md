@@ -158,6 +158,12 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Under Community you couldn't open someone else's profile** (user, 2026-12-28: "Under community tab I cant click
+  someone elses profile"). The Activity feed showed the poster's name as plain text and drew the avatar without a user id
+  (the feed query carried only the username; initials or a picture looked up by name). Only the People panel linked to
+  profiles. Fix: the feed carries the poster's id and the picture and name link to `/profile/{id}`
+  ([decision](decisions/community-and-accounts.md#activity-posts-link-to-the-posters-profile-2026-12-28)).
+
 - **A friend couldn't sign in** (user, 2026-12-28). His username is `Nicholas`; the live request log shows four failed
   sign-ins, then two more right after an admin reset of his account. Sign-in matched the username exactly (capitals
   included) and ignored emails, although the box says "Username or Email", so `nicholas` or his email address both

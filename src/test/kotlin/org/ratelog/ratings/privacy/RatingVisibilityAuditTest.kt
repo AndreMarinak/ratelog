@@ -77,6 +77,12 @@ class RatingVisibilityAuditTest {
     }
 
     @Test
+    fun `every feed branch carries the poster's id (the Community feed links to their profile)`() {
+        val parts = branches(queries(FeedDAO::class.java, "findAll").single())
+        parts.forEach { assertTrue(it.contains("u.id AS user_id"), it) }
+    }
+
+    @Test
     fun `People counts leave out private ratings (the viewer is never listed)`() {
         val sql = queries(CommunityPeopleDAO::class.java, "findAllExcept").single()
         assertTrue(sql.contains("u.id <> :viewerId"), sql)

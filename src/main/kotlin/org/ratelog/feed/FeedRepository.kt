@@ -17,6 +17,8 @@ data class FeedItem(
     val score: Score?,
     val review: Review?,
     val username: Username,
+    /** Fork: the poster (the Community feed links to their profile). */
+    val userId: User.Id,
     val createdAtEpochMs: Long,
     val mediaType: MediaType,
     val seasonNumber: SeasonNumber?,
