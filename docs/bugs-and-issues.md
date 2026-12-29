@@ -158,6 +158,12 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Test clash: the admin-users check hit the write limit** (2026-12-28, first gates run after merging tick-cancel and
+  admin-users). Both run as the same admin account; tick-cancel's saves just before spent most of the account's write
+  bucket (60 a minute, burst 30), so 11 of admin-users' 22 account creations got `429`. Not an app bug. Fix: the check
+  waits for `Retry-After` and retries (up to 5 times), then pauses 45 s so the bucket refills before its later edits,
+  deletes and picture changes (a refused delete was the second symptom).
+
 - **Under Community you couldn't open someone else's profile** (user, 2026-12-28: "Under community tab I cant click
   someone elses profile"). The Activity feed showed the poster's name as plain text and drew the avatar without a user id
   (the feed query carried only the username; initials or a picture looked up by name). Only the People panel linked to

@@ -60,12 +60,21 @@ runGate('admin-users', async (g) => {
         const body = new URLSearchParams(new FormData(form));
         body.set('username', n); body.set('email', `mail${digits}n${n.slice(-2)}@example.com`);
         body.set('password', 'gate-pass-' + digits); body.set('role', 'USER');
-        const r = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin' });
+        // The account's write limit (60 a minute) may be spent by the gates before this one: wait as told and retry.
+        let r = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin' });
+        for (let tries = 0; r.status === 429 && tries < 5; tries++) {
+          const wait = Math.min(Number(r.headers.get('Retry-After')) || 5, 30);
+          await new Promise((done) => setTimeout(done, wait * 1000));
+          r = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin' });
+        }
         if (r.ok) ok += 1;
       }
       return ok;
     }, { names, digits });
     check('setup', '22 throwaway accounts', made === 22, `${made} made`);
+    // Those 22 writes (and the gates before this one, as the same admin) empty the account's write bucket, which refills at
+    // one a second: let it refill before the edits, deletes and picture changes below.
+    await new Promise((done) => setTimeout(done, 45000));
 
     // ---------- laptop
     const label = 'laptop';
@@ -173,7 +182,9 @@ runGate('admin-users', async (g) => {
     };
     await picChange(admin, label, names[21], false);
     check(label, 'nothing wider than the screen', (await admin.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1);
-    check(label, 'no console or CSP errors', adminErrors.length === 0, adminErrors.slice(0, 3).join(' | '));
+    // The setup's account creations may get 429 (write limit) and wait it out: the browser logs those, they aren't the page's.
+    const realErrors = adminErrors.filter((e) => !/status of 429/.test(e));
+    check(label, 'no console or CSP errors', realErrors.length === 0, realErrors.slice(0, 3).join(' | '));
 
     // ---------- iPhones
     const phoneTargets = { iphone13: names[20], iphone375: names[19], iphone430: names[18] };
