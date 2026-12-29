@@ -264,6 +264,11 @@ profile pictures `V1157` (`user_avatars`). Next free: `V1158`.
   cache: the user would rather spend requests than Railway memory), and a busy TMDB budget
   answers at once without the busy page. Details in
   [decisions/home-and-discover.md](decisions/home-and-discover.md#live-search-while-typing-2026-12-27).
+- [x] **48. Admin > Users** (asked by the user 2026-12-28: "have user settings be under its own button users, with search
+  bar and pagination for users"; "user settings under admin should also allow changing users photo"): accounts moved from
+  Configuration to their own Users tab with a search by name or email, 20 a page (database paging), the search and page
+  kept in the URL and after every action, and an admin can change or remove an account's picture. No migration. Details in
+  [decisions/community-and-accounts.md](decisions/community-and-accounts.md#admin--users-its-own-tab-a-search-and-pages-2026-12-28).
 
 ## Fixes and housekeeping done
 

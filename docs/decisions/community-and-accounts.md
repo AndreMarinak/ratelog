@@ -55,7 +55,7 @@ better". So big photos are shrunk, never refused for their file size. Roadmap it
   picture on the page (header, your posts, the header menu) is swapped from a fresh copy of the page and a toast says
   "Profile picture updated." Remove does not ask first (nothing is lost that can't be uploaded again).
 - **Where it shows:** the profile header (80 px) and its posts, Community > People and the Activity feed (40 px), the
-  people search dropdown, Admin > Users, and the header: on the laptop the profile link shows your picture (26 px) instead
+  people search dropdown, Admin > Users (where an admin can also change or remove it, 2026-12-28, see below), and the header: on the laptop the profile link shows your picture (26 px) instead
   of the person icon; on a phone the menu sheet's Profile item does (the top bar has no room for one more icon). Not on list
   cards ("by andre"): a tile has no room. Since 2026-12-20 a secret share link shows its owner's picture beside "A list
   by andre" ([below](#the-owners-picture-on-a-share-link-2026-12-20)). Without a picture
@@ -125,3 +125,33 @@ Asked by the user on 2026-12-20: "I want to be able to see prof picture of perso
   outside that one browser can fetch it, and the cache is `private` (no shared proxy keeps it).
 - **No extra lookups:** the page reads the owner's picture version with one primary-key query (`AvatarRepository.version`);
   still no TMDB or MDBList call. The CSP is unchanged (`img-src 'self'`).
+
+## Admin > Users: its own tab, a search and pages (2026-12-28)
+
+Asked by the user on 2026-12-28: "have user settings be under its own button users, with search bar and pagination for
+users", then "user settings under admin should also allow changing users photo". Roadmap item 48.
+
+- **Its own tab.** The admin area has three tabs on all three pages: Configuration (now only the general settings: the TMDB
+  and MDBList keys), **Users** (`/admin/users`, `admin/users.html`) and Usage. Everything about accounts moved to Users:
+  the cards, Create user, Edit, Revoke API tokens and Delete. The header's admin link still opens Configuration.
+- **Search by name or email** (contains, any capitals; a typed `_` or `%` matches only itself, as in the people search).
+  A plain GET form: type and press Enter or Search; the ✕ inside the box goes back to everyone. On phones the box takes the width beside a small Search button. Not live while typing: on an iPhone
+  each keystroke would reload the page under the keyboard, and an admin search is a deliberate lookup.
+- **20 accounts a page, newest first**, with Previous / Next and page links (first, last and the pages next to the
+  current one, "..." between). On phones Previous / Next keep only their arrows so the row fits at 375 px. The database
+  does the work: one `LIMIT 20 OFFSET n` query and one `COUNT(*)` with the same filter (`UserDAO.findPageMatching` /
+  `countMatching`), never every account in memory. A page past the end shows the last one. A line says "57 accounts" or
+  "3 accounts match "ana"", plus "showing 21-40" when there are several pages; nothing matching says "No users match".
+- **The URL keeps the place.** `?q=&page=` (left out when empty / page 1), so a reload and the Back button work; every
+  form on a card appends them to its action, and Edit, Delete, Revoke API tokens and the picture actions redirect back
+  to the same search and page with their usual success or error message (`AdminUsersLinks`). Create user goes back to the
+  plain list, where the new account is the first card.
+- **An admin can change or remove someone's picture** from the card: the card's picture (or initial) carries the same
+  camera badge and menu as your own profile's (`fragments/avatar-editor :: editorAt`, `avatar-upload.js`), shrunk in the
+  browser and stored by the same handlers (256 px square, EXIF stripped, same 2 MB and type limits). Endpoints
+  `POST /admin/users/{id}/avatar` and `/admin/users/{id}/avatar/delete` (CSRF; in place with JS, a plain form post
+  without). **Who may:** the same as editing that account: a superadmin anyone; an admin themself, users and managers, not
+  another admin or a superadmin (`AdminAvatarHandler`, the card shows no menu then); managers and users never (the
+  `/admin/**` rule stops them first).
+- **Permissions are unchanged:** `/admin/**` stays ADMIN / SUPERADMIN, and each card's buttons follow the same handler rules
+  as before.

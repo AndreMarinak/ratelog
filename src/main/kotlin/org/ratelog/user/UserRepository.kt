@@ -39,6 +39,10 @@ interface UserRepository {
     fun toggleFollow(followerId: User.Id, followedId: User.Id)
 
     fun findAll(): List<User>
+    /** Fork (2026-12-28): Admin > Users. Accounts whose name or email contains [text] (any capitals), newest first. */
+    fun findPageMatching(text: String, limit: Int, offset: Long): List<User>
+    /** How many accounts [findPageMatching] can page through. */
+    fun countMatching(text: String): Long
     fun deleteById(id: User.Id)
     fun updateRole(id: User.Id, role: Role)
     fun updateCredentials(id: User.Id, username: Username, email: Email, passwordHash: String)

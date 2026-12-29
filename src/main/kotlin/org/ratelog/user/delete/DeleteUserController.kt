@@ -2,10 +2,12 @@ package org.ratelog.user.delete
 
 import org.ratelog.annotations.CurrentUser
 import org.ratelog.user.User
+import org.ratelog.user.adminlist.AdminUsersLinks
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 @Controller
@@ -17,6 +19,8 @@ class DeleteUserController(
     fun delete(
         @CurrentUser currentUser: User,
         @PathVariable("id") id: Long,
+        @RequestParam("q", required = false) q: String?,
+        @RequestParam("page", required = false) page: String?,
         redirectAttributes: RedirectAttributes,
     ): String {
         return DeleteUserCommand(currentUser, User.Id(id))
@@ -25,7 +29,7 @@ class DeleteUserController(
             .fold(
                 { msg ->
                     redirectAttributes.addFlashAttribute("error", msg)
-                    "redirect:/admin/configuration"
+                    AdminUsersLinks.redirect(q, page)
                 },
                 {
                     if (currentUser.id!!.value == id) {
@@ -34,7 +38,7 @@ class DeleteUserController(
                         "redirect:/login?deleted=true"
                     } else {
                         redirectAttributes.addFlashAttribute("success", "admin.success.user.deleted")
-                        "redirect:/admin/configuration"
+                        AdminUsersLinks.redirect(q, page)
                     }
                 }
             )

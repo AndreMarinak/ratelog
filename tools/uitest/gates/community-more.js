@@ -36,14 +36,14 @@ runGate('community-more', async (g) => {
   }
   check('setup', 'enough fresh ratings for three pages', created.length >= 21, `${created.length} seeded`);
 
-  await admin.goto(base + '/admin/configuration');
+  await admin.goto(base + '/admin/users?q=' + encodeURIComponent(name));
   await admin.evaluate(async ({ name, password }) => {
     const form = document.querySelector('form[action="/admin/users/create"]');
     const body = new URLSearchParams(new FormData(form));
     body.set('username', name); body.set('email', `${name}@example.com`); body.set('password', password); body.set('role', 'USER');
     await fetch(form.action, { method: 'POST', body, credentials: 'same-origin' });
   }, { name, password });
-  await admin.goto(base + '/admin/configuration');
+  await admin.goto(base + '/admin/users?q=' + encodeURIComponent(name));
   userId = await admin.evaluate((n) => {
     const card = [...document.querySelectorAll('.user-card')].find((c) => (c.querySelector('h4')?.textContent || '').trim() === n);
     const link = card && card.querySelector('a[href^="/profile/"]');
@@ -161,9 +161,9 @@ runGate('community-more', async (g) => {
       await u.context().close();
     } catch (e) { /* the delete below reports it */ }
     for (const id of created) await g.api.call('DELETE', `/ratings/movie/${id}`, undefined, [204, 404]).catch(() => {});
-    await admin.goto(base + '/admin/configuration');
+    await admin.goto(base + '/admin/users?q=' + encodeURIComponent(name));
     const deleted = await admin.evaluate(async (id) => {
-      const form = document.querySelector(`form[action="/admin/users/${id}/delete"]`);
+      const form = document.querySelector(`form[action^="/admin/users/${id}/delete"]`);
       if (!form) return false;
       const r = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin' });
       return r.ok;

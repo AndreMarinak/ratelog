@@ -85,18 +85,19 @@
     return own ? own.getAttribute('data-avatar-user') : null;
   };
 
-  async function refresh(userId) {
+  // Fork (2026-12-28): a page can hold several menus (Admin > Users has one per card), each with its own id.
+  async function refresh(userId, editorId) {
     const response = await fetch(window.location.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
     if (!response.ok) throw new Error('not loaded');
     const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
     const selector = '[data-avatar-user="' + CSS.escape(userId) + '"]';
     const current = [...document.querySelectorAll(selector)];
     const next = [...fresh.querySelectorAll(selector)];
-    const editor = document.getElementById('avatarEditor');
-    const nextEditor = fresh.getElementById('avatarEditor');
+    const editor = document.getElementById(editorId);
+    const nextEditor = fresh.getElementById(editorId);
     if (current.length !== next.length || !editor || !nextEditor) { window.location.reload(); return; }
     current.forEach((el, i) => el.replaceWith(document.importNode(next[i], true)));
-    document.getElementById('avatarEditor').replaceWith(document.importNode(nextEditor, true));
+    document.getElementById(editorId).replaceWith(document.importNode(nextEditor, true));
     if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
   }
 
@@ -130,7 +131,7 @@
     try {
       const data = await work();
       if (!data) return;
-      await refresh(userId);
+      await refresh(userId, editor.id);
       toast(data.message, false);
     } catch (err) {
       toast(editor.dataset.errorNetwork, true);
