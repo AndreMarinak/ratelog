@@ -188,7 +188,7 @@ a.btn.list-tick-start {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: min(560px, calc(100vw - 32px));
+  width: min(640px, calc(100vw - 32px));
   padding: 10px 10px 10px 16px;
   border: 1px solid hsl(140 16% 70% / 0.45);
   border-radius: 14px;
@@ -225,19 +225,24 @@ a.btn.list-tick-start {
 
 .list-tick-done {
   flex-shrink: 0;
+  min-height: 44px;
   padding: 10px 20px;
   font-size: 1.05rem;
 }
 
-/* "All seen" beside Done (fork, 2026-11-23). */
-.list-tick-all {
+/* "All seen" (fork, 2026-11-23) and Cancel (2026-12-28) beside Done. */
+.list-tick-all,
+.list-tick-cancel {
   flex-shrink: 0;
   margin: 0;
 
   button {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 10px 14px;
     white-space: nowrap;
 
@@ -248,10 +253,40 @@ a.btn.list-tick-start {
   }
 }
 
-@media (max-width: 420px) {
-  /* Phones: the bar is narrow, so the hint goes and the buttons stay. */
-  .list-tick-bar:has(.list-tick-all) .list-tick-hint {
-    display: none;
+.list-tick-cancel[hidden] {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  /* Phones: the bar is narrow, so the hint and icons go, Cancel is just its ✕ and everything stays on one row. */
+  .list-tick-bar {
+    gap: 6px;
+    padding-left: 12px;
+
+    & > svg,
+    .list-tick-hint,
+    .list-tick-all svg,
+    .list-tick-cancel span {
+      display: none;
+    }
+  }
+
+  /* Without their icons the two quiet buttons need an outline to read as buttons. */
+  .list-tick-all button,
+  .list-tick-cancel button {
+    border: 1px solid var(--border-strong);
+  }
+
+  .list-tick-all button {
+    padding: 10px;
+  }
+
+  .list-tick-cancel button {
+    padding: 10px 0;
+  }
+
+  .list-tick-done {
+    padding: 10px 14px;
   }
 }
 

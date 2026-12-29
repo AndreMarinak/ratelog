@@ -73,8 +73,10 @@
 
     <div th:if="${progress.emptyKey != null}" class="empty-state" th:text="#{${progress.emptyKey}}">Nothing here.</div>
 
-    <!--/* Tick-off mode: a bar fixed to the bottom of the screen (above the phone tab bar) with the count and Done. */-->
-    <div th:if="${progress.tick}" class="list-tick-bar" role="region" th:aria-label="#{list.tick.aria}">
+    <!--/* Tick-off mode: a bar fixed to the bottom of the screen (above the phone tab bar) with the count, Cancel and Done.
+           Cancel puts back everything changed since the mode was entered (list-tick.js, progress/tick). */-->
+    <div th:if="${progress.tick}" class="list-tick-bar" role="region" th:aria-label="#{list.tick.aria}"
+         th:data-list-id="${progress.listId}" th:data-tick-snapshot="${tickSnapshot}">
         <i data-lucide="list-checks" aria-hidden="true"></i>
         <span class="list-tick-text">
             <span class="list-tick-hint" th:text="#{list.tick.hint}">Tap the posters you've seen.</span>
@@ -90,6 +92,16 @@
             <button type="submit" class="secondary" th:title="#{list.tick.all.title}">
                 <i data-lucide="check-check" aria-hidden="true"></i>
                 <span th:text="#{list.tick.all}">All seen</span>
+            </button>
+        </form>
+        <!--/* Shown by list-tick.js: without it every tap has already saved and there is nothing to track. */-->
+        <form class="list-tick-cancel" method="post" th:action="|/list/${progress.listId}/tick-undo|" hidden
+              th:data-confirm-one="#{list.tick.cancel.confirm.one}" th:data-confirm-many="#{list.tick.cancel.confirm.many}"
+              th:data-failed="#{list.tick.cancel.failed}">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <button type="submit" class="secondary" th:title="#{list.tick.cancel.title}" th:aria-label="#{list.tick.cancel}">
+                <i data-lucide="x" aria-hidden="true"></i>
+                <span th:text="#{list.tick.cancel}">Cancel</span>
             </button>
         </form>
         <a class="btn primary list-tick-done" th:href="${progress.doneHref}" th:text="#{list.tick.done}">Done</a>
