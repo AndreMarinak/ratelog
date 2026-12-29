@@ -12,6 +12,7 @@ import org.ratelog.Username
 import org.ratelog.annotations.CurrentUser
 import org.ratelog.user.AppUserDetails
 import org.ratelog.user.User
+import org.ratelog.user.adminlist.AdminUsersLinks
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
@@ -84,11 +85,14 @@ class EditUserController(
         @RequestParam("currentPassword", required = false) currentPassword: String?,
         @RequestParam("newPassword", required = false) newPassword: String?,
         @RequestParam("role", required = false) role: String?,
+        // Fork (2026-12-28): Admin > Users' search and page, so the save comes back to the same place.
+        @RequestParam("q", required = false) q: String?,
+        @RequestParam("page", required = false) page: String?,
         redirectAttributes: RedirectAttributes,
     ): String {
         val input = parseInput(username, email, currentPassword, newPassword, role).getOrElse { errorKey ->
             redirectAttributes.addFlashAttribute("error", errorKey)
-            return "redirect:/admin/configuration"
+            return AdminUsersLinks.redirect(q, page)
         }
 
         return EditUserCommand(
@@ -104,7 +108,7 @@ class EditUserController(
             .fold(
                 { errorKey ->
                     redirectAttributes.addFlashAttribute("error", errorKey)
-                    "redirect:/admin/configuration"
+                    AdminUsersLinks.redirect(q, page)
                 },
                 { edited ->
                     if (user.id!!.value == id) {
@@ -112,7 +116,7 @@ class EditUserController(
                     }
                     redirectAttributes.addFlashAttribute("success",
                         if (edited.revokedApiTokens > 0) "admin.success.user.updated.tokens.revoked" else "admin.success.user.updated")
-                    "redirect:/admin/configuration"
+                    AdminUsersLinks.redirect(q, page)
                 }
             )
     }

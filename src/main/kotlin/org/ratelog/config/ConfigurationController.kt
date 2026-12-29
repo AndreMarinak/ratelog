@@ -8,8 +8,6 @@ import org.ratelog.config.updategeneralconfig.UpdateGeneralConfigCommand
 import org.ratelog.config.updategeneralconfig.UpdateGeneralConfigHandler
 import org.ratelog.config.updategeneralconfig.UpdateGeneralConfigHandlerError
 import org.ratelog.user.User
-import org.ratelog.user.listusers.ListUsersHandler
-import org.ratelog.user.listusers.ListUsersQuery
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -18,9 +16,9 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
+/** Admin > Configuration: the general settings. Fork (2026-12-28): the accounts moved to Admin > Users (user/adminlist). */
 @Controller
 class ConfigurationController(
-    private val listUsersHandler: ListUsersHandler,
     private val getGeneralConfigHandler: GetGeneralConfigHandler,
     private val updateGeneralConfigHandler: UpdateGeneralConfigHandler,
     /** Fork: only to tell the admin page that the MDBList key currently comes from the environment. Never sent to the page. */
@@ -31,17 +29,7 @@ class ConfigurationController(
     fun dashboard(
         @CurrentUser currentUser: User,
         model: Model,
-        redirectAttributes: RedirectAttributes,
     ): String {
-        val users = listUsersHandler.handle(ListUsersQuery(currentUser))
-            .mapLeft { "admin.error.forbidden" }
-            .fold(
-                { msg ->
-                    redirectAttributes.addFlashAttribute("error", msg)
-                    emptyList()
-                },
-                { it }
-            )
         val generalConfigs = getGeneralConfigHandler.handle(GetGeneralConfigQuery(currentUser))
             .getOrElse { emptyList() }
         val tmdbApiKeyValue = generalConfigs
@@ -53,9 +41,6 @@ class ConfigurationController(
             ?.value
             ?.trim()
             .orEmpty()
-        model.addAttribute("users", users)
-        model.addAttribute("currentUserId", currentUser.id!!.value)
-        model.addAttribute("currentUserRole", currentUser.role.name)
         // Fork: secrets never go back to the browser; the page only shows whether a key is set and its last characters.
         model.addAttribute("tmdbApiKeyConfigured", tmdbApiKeyValue.isNotEmpty())
         model.addAttribute("tmdbApiKeyHint", maskedHint(tmdbApiKeyValue))

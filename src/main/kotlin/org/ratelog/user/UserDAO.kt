@@ -55,6 +55,16 @@ interface UserDAO : CrudRepository<UserEntity, Long> {
     @Query("SELECT * FROM users ORDER BY created_at_epoch_ms DESC, id DESC")
     fun findAllOrdered(): List<UserEntity>
 
+    // Fork (2026-12-28): Admin > Users' search and pages (user/adminlist). `:pattern` comes from UsernameSearch.likePattern
+    // ("%%" when nothing is typed), so the name or email contains the text, any capitals, `_` / `%` only themselves.
+    @Query("""SELECT * FROM users
+        WHERE LOWER(username) LIKE LOWER(:pattern) ESCAPE '!' OR LOWER(email) LIKE LOWER(:pattern) ESCAPE '!'
+        ORDER BY created_at_epoch_ms DESC, id DESC LIMIT :limit OFFSET :offset""")
+    fun findPageMatching(pattern: String, limit: Int, offset: Long): List<UserEntity>
+
+    @Query("SELECT COUNT(*) FROM users WHERE LOWER(username) LIKE LOWER(:pattern) ESCAPE '!' OR LOWER(email) LIKE LOWER(:pattern) ESCAPE '!'")
+    fun countMatching(pattern: String): Long
+
     @org.springframework.data.jdbc.repository.query.Modifying
     @Query("DELETE FROM users WHERE id = :id")
     fun deleteByIdRaw(id: Long)

@@ -10,7 +10,6 @@ import org.ratelog.config.updategeneralconfig.UpdateGeneralConfigHandler
 import org.ratelog.test.InMemoryGeneralConfigRepository
 import org.ratelog.test.InMemoryUserRepository
 import org.ratelog.test.UserFactory
-import org.ratelog.user.listusers.ListUsersHandler
 import org.springframework.ui.ExtendedModelMap
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap
 
@@ -19,13 +18,13 @@ class ConfigurationControllerTest {
 
     private val configs = InMemoryGeneralConfigRepository()
     private val users = InMemoryUserRepository()
-    private val controller = ConfigurationController(ListUsersHandler(users), GetGeneralConfigHandler(configs), UpdateGeneralConfigHandler(configs))
+    private val controller = ConfigurationController(GetGeneralConfigHandler(configs), UpdateGeneralConfigHandler(configs))
     private val admin = users.save(UserFactory.aUser(role = Role.ADMIN))
     private val tmdbKey = "0123456789abcdef0123456789abcdef"
 
     private fun store(key: ConfigKey, value: String) = configs.save(GeneralConfig(null, key, value, 0))
 
-    private fun page(): ExtendedModelMap = ExtendedModelMap().also { controller.dashboard(admin, it, RedirectAttributesModelMap()) }
+    private fun page(): ExtendedModelMap = ExtendedModelMap().also { controller.dashboard(admin, it) }
 
     @Test
     fun `the page shows only the last 4 characters of the TMDB key and no other secret`() {
@@ -100,8 +99,8 @@ class ConfigurationControllerTest {
     @Test
     fun `a key that only comes from the environment is mentioned but never shown`() {
         val envKey = "env-mdblist-key-value-9999"
-        val withEnv = ConfigurationController(ListUsersHandler(users), GetGeneralConfigHandler(configs), UpdateGeneralConfigHandler(configs), envKey)
-        val model = ExtendedModelMap().also { withEnv.dashboard(admin, it, RedirectAttributesModelMap()) }
+        val withEnv = ConfigurationController(GetGeneralConfigHandler(configs), UpdateGeneralConfigHandler(configs), envKey)
+        val model = ExtendedModelMap().also { withEnv.dashboard(admin, it) }
 
         assertEquals(false, model["mdblistApiKeyConfigured"])
         assertEquals(true, model["mdblistApiKeyFromEnv"])

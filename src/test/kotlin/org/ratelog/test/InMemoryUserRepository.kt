@@ -66,6 +66,15 @@ class InMemoryUserRepository : UserRepository {
     override fun findAll(): List<User> =
         store.values.sortedByDescending { it.createdAtEpochMs }
 
+    private fun matching(text: String): List<User> =
+        store.values.filter { it.username.value.contains(text, ignoreCase = true) || it.email.value.contains(text, ignoreCase = true) }
+            .sortedWith(compareByDescending<User> { it.createdAtEpochMs }.thenByDescending { it.id!!.value })
+
+    override fun findPageMatching(text: String, limit: Int, offset: Long): List<User> =
+        matching(text).drop(offset.toInt()).take(limit)
+
+    override fun countMatching(text: String): Long = matching(text).size.toLong()
+
     override fun deleteById(id: User.Id) {
         store.remove(id)
     }

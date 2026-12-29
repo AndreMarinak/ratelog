@@ -31,7 +31,7 @@ runGate('share-avatar', async (g) => {
   await g.login(admin);
 
   // The throwaway account, made through Admin > Users.
-  await admin.goto(base + '/admin/configuration');
+  await admin.goto(base + '/admin/users?q=' + encodeURIComponent(name));
   const created = await admin.evaluate(async ({ name, password }) => {
     const form = document.querySelector('form[action="/admin/users/create"]');
     const body = new URLSearchParams(new FormData(form));
@@ -39,7 +39,7 @@ runGate('share-avatar', async (g) => {
     const r = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin' });
     return r.ok;
   }, { name, password });
-  await admin.goto(base + '/admin/configuration');
+  await admin.goto(base + '/admin/users?q=' + encodeURIComponent(name));
   userId = await admin.evaluate((name) => {
     const card = [...document.querySelectorAll('.user-card')].find((c) => (c.querySelector('h4')?.textContent || '').trim() === name);
     const link = card && card.querySelector('a[href^="/profile/"]');
@@ -184,14 +184,14 @@ runGate('share-avatar', async (g) => {
     await owner.context().close();
   } finally {
     // Delete the throwaway account (its list, token and picture go with it, ON DELETE CASCADE).
-    await admin.goto(base + '/admin/configuration');
+    await admin.goto(base + '/admin/users?q=' + encodeURIComponent(name));
     const deleted = await admin.evaluate(async (id) => {
-      const form = document.querySelector(`form[action="/admin/users/${id}/delete"]`);
+      const form = document.querySelector(`form[action^="/admin/users/${id}/delete"]`);
       if (!form) return false;
       const r = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin' });
       return r.ok;
     }, userId);
-    await admin.goto(base + '/admin/configuration');
+    await admin.goto(base + '/admin/users?q=' + encodeURIComponent(name));
     const left = await admin.locator(`.user-card a[href="/profile/${userId}"]`).count();
     check('cleanup', 'the throwaway account is deleted', deleted && left === 0);
   }

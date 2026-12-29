@@ -2,14 +2,16 @@ package org.ratelog.apitoken.admin
 
 import org.ratelog.annotations.CurrentUser
 import org.ratelog.apitoken.ApiTokenRepository
-import org.ratelog.config.ConfigurationController
 import org.ratelog.user.User
+import org.ratelog.user.adminlist.AdminUsersController
+import org.ratelog.user.adminlist.AdminUsersLinks
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /** Fork (2026-12-07): Admin > Users' "Revoke API tokens" button. */
@@ -21,6 +23,8 @@ class AdminApiTokensController(
     fun revokeAll(
         @CurrentUser currentUser: User,
         @PathVariable("id") id: Long,
+        @RequestParam("q", required = false) q: String?,
+        @RequestParam("page", required = false) page: String?,
         redirectAttributes: RedirectAttributes,
     ): String {
         handler.handle(RevokeAllApiTokensCommand(currentUser, User.Id(id))).fold(
@@ -32,12 +36,12 @@ class AdminApiTokensController(
             },
             { redirectAttributes.addFlashAttribute("success", "admin.api.tokens.revoked") }
         )
-        return "redirect:/admin/configuration"
+        return AdminUsersLinks.redirect(q, page)
     }
 }
 
-/** Adds `apiTokenCounts` (account id -> number of API tokens) to Admin > Configuration, one grouped query. */
-@ControllerAdvice(assignableTypes = [ConfigurationController::class])
+/** Adds `apiTokenCounts` (account id -> number of API tokens) to Admin > Users, one grouped query. */
+@ControllerAdvice(assignableTypes = [AdminUsersController::class])
 class AdminApiTokenCountsAdvice(
     private val apiTokenRepository: ApiTokenRepository,
 ) {

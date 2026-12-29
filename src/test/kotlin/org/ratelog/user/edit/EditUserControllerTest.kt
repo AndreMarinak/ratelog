@@ -207,11 +207,13 @@ class EditUserControllerTest {
             null,
             "NewPass1!",
             null,
+            null,
+            null,
             redirectAttributes,
         )
 
         // Then
-        assertEquals("redirect:/admin/configuration", view)
+        assertEquals("redirect:/admin/users", view)
         assertNull(redirectAttributes.getFlashAttributes()["error"])
         val persisted = userRepository.findById(target.id!!)!!
         assertEquals("encoded_NewPass1!", persisted.passwordHash)
@@ -235,11 +237,13 @@ class EditUserControllerTest {
             null,
             "NewPass1!",
             null,
+            null,
+            null,
             redirectAttributes,
         )
 
         // Then
-        assertEquals("redirect:/admin/configuration", view)
+        assertEquals("redirect:/admin/users", view)
         assertEquals("edit.error.missing.current.password", redirectAttributes.getFlashAttributes()["error"])
         assertEquals("encoded_password", userRepository.findById(target.id!!)!!.passwordHash)
     }
@@ -261,11 +265,13 @@ class EditUserControllerTest {
             "password",
             null,
             "GOD",
+            null,
+            null,
             redirectAttributes,
         )
 
         // Then
-        assertEquals("redirect:/admin/configuration", view)
+        assertEquals("redirect:/admin/users", view)
         assertEquals("admin.error.invalid.role", redirectAttributes.getFlashAttributes()["error"])
         assertEquals("old@example.com", userRepository.findById(target.id!!)!!.email.value)
     }
@@ -287,11 +293,13 @@ class EditUserControllerTest {
             null,
             null,
             "USER",
+            null,
+            null,
             redirectAttributes,
         )
 
         // Then
-        assertEquals("redirect:/admin/configuration", view)
+        assertEquals("redirect:/admin/users", view)
         assertEquals("admin.error.cannot.change.superadmin.role", redirectAttributes.getFlashAttributes()["error"])
         assertEquals(Role.SUPERADMIN, userRepository.findById(target.id!!)!!.role)
     }

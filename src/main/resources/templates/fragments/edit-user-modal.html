@@ -60,7 +60,8 @@
                 const form = modal.querySelector('#editUserForm');
                 const roleSection = modal.querySelector('#editRoleSection');
 
-                if (form) form.action = '/admin/users/' + trigger.dataset.id;
+                // Fork (2026-12-28): Admin > Users gives the full action (with its ?q=&page=), so the save comes back there.
+                if (form) form.action = trigger.dataset.action || ('/admin/users/' + trigger.dataset.id);
                 const usernameInput = modal.querySelector('input[name="username"]');
                 const emailInput = modal.querySelector('input[name="email"]');
                 if (usernameInput) usernameInput.value = trigger.dataset.username || '';

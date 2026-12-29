@@ -62,6 +62,12 @@ class UserRepositoryImpl(
     override fun findAll(): List<User> =
         userDAO.findAllOrdered().map { it.toDomain() }
 
+    override fun findPageMatching(text: String, limit: Int, offset: Long): List<User> =
+        userDAO.findPageMatching(UsernameSearch.likePattern(text), limit, offset).map { it.toDomain() }
+
+    override fun countMatching(text: String): Long =
+        userDAO.countMatching(UsernameSearch.likePattern(text))
+
     override fun deleteById(id: User.Id) {
         userDAO.deleteByIdRaw(id.value)
     }

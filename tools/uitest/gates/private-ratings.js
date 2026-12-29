@@ -55,7 +55,7 @@ runGate('private-ratings', async (g) => {
 
     // ---------- Account B: created by the admin, follows A ----------
     await g.login(admin);
-    await admin.goto(`${base}/admin/configuration`);
+    await admin.goto(`${base}/admin/users`);
     const created = await admin.evaluate(async ({ user, pass }) => {
       const csrf = document.querySelector('input[name="_csrf"]');
       const body = new URLSearchParams({ _csrf: csrf.value, username: user, email: `${user}@example.com`, password: pass, role: 'USER', lang: 'en' });
@@ -304,7 +304,7 @@ runGate('private-ratings', async (g) => {
           await fetch('/user/follow/set', { method: 'POST', body: new URLSearchParams({ _csrf: csrf.value, id: String(id), following: 'false' }), credentials: 'same-origin' });
         }, (await api.call('GET', '/me')).id);
         await bAgain.context().close();
-        await admin.goto(`${base}/admin/configuration`);
+        await admin.goto(`${base}/admin/users`);
         const ok = await admin.evaluate(async (id) => {
           const csrf = document.querySelector('input[name="_csrf"]');
           const r = await fetch(`/admin/users/${id}/delete`, { method: 'POST', body: new URLSearchParams({ _csrf: csrf.value }), credentials: 'same-origin' });
