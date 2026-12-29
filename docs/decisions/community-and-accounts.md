@@ -4,6 +4,15 @@
 
 - **Manager role** (user request, 2026-11-23: "there's two types of accounts, admins and users, I want a third called managers, whose only diff between a normal user is that they can add accounts"). `Role.MANAGER` (stored as text in `users.role`, no migration needed) has the USER and MANAGER authorities, never ADMIN. Managers get an "Add account" entry (header icon and the phone menu sheet) leading to `/accounts/new`, a plain form (username, email, password) that always creates a USER account: `CreateUserHandler` refuses any other role from a manager, whatever the request says. Nothing else changes for them: no user list, no editing or deleting other accounts, no configuration, no official lists (those checks use `isAdminLike`). Admins and superadmins give or take the role in the existing admin create and edit forms (labelled "Manager"); an ADMIN may switch accounts only between USER and MANAGER, and may edit or delete managers like users. Role changes apply to open sessions at once (session revalidation). `GET /api/v1/me` reports `MANAGER`.
 
+## Activity posts link to the poster's profile (2026-12-28)
+
+User: "Under community tab I cant click someone elses profile". In the Activity feed the poster's picture and name both
+open `/profile/{id}` (your own posts too). The name is the one keyboard stop, with a visible focus ring; the picture is a
+second tap target for touch and mouse (`tabindex="-1"`, hidden from screen readers, so the link isn't read twice). Both are
+at least 44px tall; the name's extra height is padding into the space above the post, so the layout is unchanged. The feed
+rows carry the poster's id (`FeedItem.userId`). Profiles stay signed-in only, and private ratings still reach only their
+owner. No API change (`/api/v1` doesn't use the feed rows).
+
 ## Community: People and Follow buttons (2026-11-23)
 
 Requested by the user on 2026-11-23: "Community: list every user with a follow button? --> Yes and replace current follow

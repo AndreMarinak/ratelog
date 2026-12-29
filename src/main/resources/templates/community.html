@@ -19,10 +19,13 @@
                     <div th:each="item : ${feed}">
                         <div class="flex gap separate">
                             <div class="flex gap">
-                                <th:block th:replace="~{fragments/avatar :: avatar(null, ${item.username}, 'sm')}"></th:block>
+                                <!--/* Fork: the picture and the name open the poster's profile; the picture link is a second
+                                       tap target only, so the keyboard stops once. */-->
+                                <a class="feed-avatar-link" th:href="@{'/profile/' + ${item.userId}}" tabindex="-1" aria-hidden="true">
+                                    <th:block th:replace="~{fragments/avatar :: avatar(${item.userId}, ${item.username}, 'sm')}"></th:block>
+                                </a>
                                 <div>
-                                    <span class="username" th:text="${item.username}"></span>
-                                    <br>
+                                    <a class="feed-user-link" th:href="@{'/profile/' + ${item.userId}}"><span class="username" th:text="${item.username}"></span></a>
                                     <a th:href="${item.mediaType == 'movie'} ? @{'/movie/' + ${item.tmdbId}} : @{'/tv/' + ${item.tmdbId}}">
                                         <h4 th:text="${item.title}">Title</h4>
                                     </a>

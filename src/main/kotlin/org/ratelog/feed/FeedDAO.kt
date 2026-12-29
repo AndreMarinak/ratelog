@@ -15,6 +15,8 @@ data class FeedItemEntity(
     val mediaType: String,
     val seasonNumber: Int?,
     val isPrivate: Boolean = false,
+    /** Fork: the poster, for the link to their profile and their picture. */
+    val userId: Long,
 )
 
 class FeedMarker
@@ -37,6 +39,7 @@ interface FeedDAO : Repository<FeedMarker, Long> {
             mr.review_title AS review_title,
             mr.review_text AS review_text,
             u.username AS username,
+            u.id AS user_id,
             mr.created_at_epoch_ms AS date,
             'movie' AS media_type,
             NULL AS season_number,
@@ -56,6 +59,7 @@ interface FeedDAO : Repository<FeedMarker, Long> {
             sr.review_title AS review_title,
             sr.review_text AS review_text,
             u.username AS username,
+            u.id AS user_id,
             sr.created_at_epoch_ms AS date,
             'tvshow' AS media_type,
             sr.season_number AS season_number,
@@ -77,6 +81,7 @@ interface FeedDAO : Repository<FeedMarker, Long> {
             NULL AS review_title,
             NULL AS review_text,
             u.username AS username,
+            u.id AS user_id,
             COALESCE(r.show_rated_at_epoch_ms, r.created_at_epoch_ms) AS date,
             'tvshow' AS media_type,
             NULL AS season_number,

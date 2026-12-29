@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 
 data class FeedResponse(
+    val userId: Long,
     val username: String,
     val title: String,
     val tmdbId: Int,
@@ -60,6 +61,7 @@ class CommunityController(
     }
 
     private fun toResponse(row: FeedItem) = FeedResponse(
+        userId = row.userId.value,
         username = row.username.value,
         title = row.title.value,
         tmdbId = row.tmdbId.value,

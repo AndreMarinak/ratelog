@@ -6,6 +6,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.ratelog.Role
+import org.ratelog.avatar.AvatarVersion
+import org.ratelog.avatar.web.AvatarLookup
+import org.ratelog.feed.community.FeedResponse
 import org.ratelog.test.UserFactory
 import org.ratelog.user.AppUserDetails
 import org.springframework.context.i18n.LocaleContextHolder
@@ -160,6 +163,26 @@ class CommunityPeopleTemplatesTest {
             mapOf("feed" to emptyList<Any>(), "limit" to 10, "communityPeople" to people, "error" to "error.user.not.found"))
 
         assertTrue(html.contains("""<div class="feedback error">User not found.</div>"""))
+    }
+
+    private fun post(userId: Long, username: String) = FeedResponse(
+        userId = userId, username = username, title = "Heat", tmdbId = 949, mediaType = "movie", type = "movie",
+        seasonNumber = null, score = 4.0, reviewTitle = null, reviewText = null, reviewTextPreview = null,
+        hasFullReview = false, ratedAt = "2026-12-28", createdAtEpochMs = 0,
+    )
+
+    @Test
+    fun `an Activity post's picture and name open the poster's profile`() {
+        val avatars = AvatarLookup { listOf(AvatarVersion(8, "marisol", "abcdef0123456789")) }
+        val html = render("community", "/community", mapOf("feed" to listOf(post(8, "marisol"), post(9, "zed")),
+            "hasMore" to false, "limit" to 10,
+            "communityPeople" to CommunityPeopleView(emptyList(), 0), "avatars" to avatars))
+
+        assertTrue(html.contains("""<a class="feed-user-link" href="/profile/8"><span class="username">marisol</span></a>"""), html)
+        assertTrue(html.contains("""<a class="feed-user-link" href="/profile/9"><span class="username">zed</span></a>"""))
+        assertTrue(Regex("""<a class="feed-avatar-link" href="/profile/8" tabindex="-1" aria-hidden="true">\s*<img[^>]*src="/avatar/8\?v=abcdef0123456789"""")
+            .containsMatchIn(html), "the picture, by user id, inside the link")
+        assertTrue(Regex("""href="/profile/9"[^>]*>\s*<span class="avatar sm"[^>]*data-avatar-user="9"[^>]*>Z</span>""").containsMatchIn(html))
     }
 
     private fun profile(isLoggedUser: Boolean, isFollowed: Boolean) = render(
