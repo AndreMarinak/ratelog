@@ -40,7 +40,8 @@ class ProfileController(
                 {
                     model.addAttribute("followId", it.userId.value)
                     model.addAttribute("username", it.username.value)
-                    model.addAttribute("email", it.email.value)
+                    // Fork (2026-12-28, bug sweep): the email only for your own profile, never someone else's.
+                    if (it.userId == user.id) model.addAttribute("email", it.email.value)
                     model.addAttribute("memberSince", it.memberSince)
                     model.addAttribute("currentLang", it.lang.name)
                     model.addAttribute("currentMetadataLang", it.metadataLang.name)

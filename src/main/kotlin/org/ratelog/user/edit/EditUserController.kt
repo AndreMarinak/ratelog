@@ -136,11 +136,14 @@ class EditUserController(
             raise("edit.error.invalid.email.format")
         }
 
-        val parsedCurrentPassword = currentPassword?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        // Fork (2026-12-28, bug sweep): passwords are not trimmed. Sign-in and account creation use them exactly as
+        // typed, so trimming here saved a password that then failed at sign-in (a space at either end). Blank still
+        // means "not filled in".
+        val parsedCurrentPassword = currentPassword?.takeIf { it.isNotBlank() }?.let {
             Password(it)
         }
 
-        val parsedNewPassword = newPassword?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        val parsedNewPassword = newPassword?.takeIf { it.isNotBlank() }?.let {
             Password.parse(it).getOrElse { error ->
                 raise(passwordErrorKey(error, "edit.error.invalid.new.password"))
             }

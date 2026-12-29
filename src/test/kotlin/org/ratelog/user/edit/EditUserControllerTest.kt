@@ -63,6 +63,36 @@ class EditUserControllerTest {
     }
 
     @Test
+    fun `a new password with a space at either end is saved exactly as typed, so it works at sign-in`() {
+        // Given (bug sweep 2026-12-28: the edit form trimmed passwords, sign-in and account creation don't)
+        val user = userRepository.save(UserFactory.aUser(username = "normal"))
+        authenticate(user)
+        val redirectAttributes = RedirectAttributesModelMap()
+
+        // When
+        controller.editProfile(user, "normal", user.email.value, "password", "  spaced pass1  ", redirectAttributes)
+
+        // Then
+        assertNull(redirectAttributes.getFlashAttributes()["error"])
+        assertEquals("encoded_  spaced pass1  ", userRepository.findById(user.id!!)!!.passwordHash)
+    }
+
+    @Test
+    fun `a current password is checked exactly as typed, like sign-in`() {
+        // Given
+        val user = userRepository.save(UserFactory.aUser(username = "normal"))
+        authenticate(user)
+        val redirectAttributes = RedirectAttributesModelMap()
+
+        // When: the stored password is "password"; a trailing space is a different password, as it is at sign-in
+        controller.editProfile(user, "normal", user.email.value, "password ", "NewPass1!", redirectAttributes)
+
+        // Then
+        assertNotNull(redirectAttributes.getFlashAttributes()["error"])
+        assertEquals("encoded_password", userRepository.findById(user.id!!)!!.passwordHash)
+    }
+
+    @Test
     fun `given a user editing their profile without current password then missing current password error is flashed`() {
         // Given
         val user = userRepository.save(UserFactory.aUser(username = "normal"))

@@ -5,6 +5,12 @@ spring:
     hiddenmethod:
       filter:
         enabled: true
+    # Fork (2026-12-28, bug sweep): Spring's FormContentFilter read every urlencoded PUT/PATCH/DELETE body into memory
+    # with no size limit, before sign-in and before the API's 1 MB cap (ApiBodyLimitFilter). No page sends one (forms
+    # are POST; PUT/PATCH/DELETE exist only on /api/v1, which takes JSON or raw image bytes), so it is switched off.
+    formcontent:
+      filter:
+        enabled: false
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:ratelog}
     username: ${POSTGRES_USER:postgres}

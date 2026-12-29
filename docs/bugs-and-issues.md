@@ -158,6 +158,16 @@ Problems found while building and running the fork: what happened, the cause, an
 
 ## Fixed
 
+- **Bug sweep, first fixes** (2026-12-28; a code review of the whole app in 20 parts, findings kept privately):
+  - *The edit-profile form only on your own profile.* It was included, hidden, on every profile page and filled in with
+    that account's details. Now it, and the email, are only on your own (`profile.html`, `ProfileController`).
+  - *Passwords are used exactly as typed in the edit form.* It trimmed spaces at either end, while sign-in and account
+    creation don't, so such a password was saved one way and checked another (`EditUserController`).
+  - *Spring's form-body filter for PUT/PATCH/DELETE is off* (`spring.mvc.formcontent.filter.enabled: false`). Nothing
+    used it (pages post forms; PUT/PATCH/DELETE exist only on `/api/v1`, which takes JSON or image bytes), and it read
+    those bodies with no size limit before the API's own cap. It also emptied an avatar `PUT` sent with curl's default
+    content type.
+
 - **Test clash: the admin-users check hit the write limit** (2026-12-28, first gates run after merging tick-cancel and
   admin-users). Both run as the same admin account; tick-cancel's saves just before spent most of the account's write
   bucket (60 a minute, burst 30), so 11 of admin-users' 22 account creations got `429`. Not an app bug. Fix: the check
